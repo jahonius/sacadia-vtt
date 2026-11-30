@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.3.9
+
+Fixes from a design review of the character sheet.
+
+- **The Story reads as written.** The Character tab's Story (and an NPC's notes) is formatted text now: The Breach's
+  pregens showed their story as raw HTML (`<p><em>Fatebound, level 5…`). The pen opens the editor. A story typed
+  as plain text keeps its paragraphs.
+- **The Character tab keeps its place.** It jumped back to the top after every edit.
+- **Keyboard.** Every control on the sheet can be reached with Tab and used with Enter or Space: the tabs, an
+  ability's icon, a Trait's or talent's roll, a condition's − and +, the basic actions, the rests, the limbs. The
+  focus returns to the control you used once the sheet has redrawn.
+- **Abilities tab.**
+  - The groups are in the order they're reached for in a fight: Active, Reactions & Boosts, Lore, Basic Actions &
+    Reactions, then Passive (it sat second, ten cards between your actions and your reactions).
+  - A group with nothing in it isn't shown (every non-Lore character had an empty Lore list).
+  - Click a group's heading, or the Basic Actions heading, to fold it away. The sheet remembers, per character, in
+    your browser.
+  - "+ Ability" moved from its own row at the top to the foot of the tab, beside the Combat Skill Points.
+- **One Kick.** The Basic Actions buttons for **Attack**, **Kick**, **Rend Armor** and **Help** now use your own
+  ability of that name (they carry a d20): before, the button only spent the AP while the card of the same name
+  rolled and spent it again. Attack asks which attack when you have several.
+- **A defense that's been moved shows it.** A defense that conditions, a token state (Prone, Cover) or another
+  creature's buff is changing is red (down) or green (up) in the header, and its tooltip has a **Conditions** line.
+  On an NPC, whose boxes hold the stat block's numbers, what attacks roll against is beside the box ("16 → 14").
+- **Easier to read.**
+  - One scale of six type sizes on the sheet in place of thirty-three, and nothing below 11px (the limb labels were
+    8px; they're in sentence case now so they fit).
+  - Secondary text is a step lighter, and the olive, dark-gold and red used for small text have lighter versions that
+    pass 4.5:1 on a panel. A condition's − and +, its d20 and a talent's Trait tag are no longer faded out.
+- **Easier to hit.** A condition's − and +, a talent's checkbox and every row's icons are 24px targets. An inventory
+  row's edit, sell and delete sit in a column of fixed width, so the slot counts line up, and they're always shown on
+  a touch screen (they appeared on hover only).
+- **A sheet can't be squeezed until it breaks.** An actor sheet stops narrowing at 690px (it opens at 720): below
+  that the tabs ran off their bar and the header's Health line ran into AP, Reaction and Lore.
+
 ## 0.3.8
 
 - **Personal goods** (rulebook pp.197–212), in three new compendiums in the Equipment folder, a folder per table:

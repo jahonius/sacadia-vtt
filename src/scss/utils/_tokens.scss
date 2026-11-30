@@ -17,15 +17,28 @@
 
   // inks
   --sac-text: #ead9b0;       // parchment ink
-  --sac-dim: #a08c68;        // secondary text, labels
+  --sac-dim: #a8946f;        // secondary text, labels (4.9:1 on a panel, so small text may use it)
 
   // accent + semantics
   --sac-gold: #d4a53c;
   --sac-gold-hi: #f0d078;
-  --sac-gold-lo: #8a6a1d;
-  --sac-olive: #8a8552;
-  --sac-blood: #c05055;
+  --sac-gold-lo: #8a6a1d;    // borders and rules only: too dark for text or a glyph on a panel
+  --sac-gold-mid: #b8922f;   // quiet gold that still reads: small glyphs, counts, prices
+  --sac-olive: #8a8552;      // borders and fills
+  --sac-olive-hi: #a5a068;   // olive as text (tag words)
+  --sac-blood: #c05055;      // borders, icons, large numerals
+  --sac-blood-hi: #e08a8e;   // blood as small text
   --sac-blood-deep: #911d20;
+  --sac-success: #6fbf85;
+  --sac-success-hi: #94d4a6; // "helping" as text
+
+  // The type scale: six sizes, and nothing on the sheet below the first (11px at Foundry's default font size).
+  --sac-fs-micro: 0.6875rem; // labels, tags, chips
+  --sac-fs-xs: 0.75rem;      // facts, secondary lines
+  --sac-fs-sm: 0.8125rem;    // rows, running text
+  --sac-fs-md: 1rem;         // names
+  --sac-fs-lg: 1.25rem;      // readout numerals
+  --sac-fs-xl: 1.5rem;       // the name, and the numbers that matter
 
   // type. The display face ships with the system (utils/_fonts.scss); the rest of the stack is a fallback.
   --sac-font-display: "Alegreya", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;

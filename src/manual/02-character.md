@@ -19,7 +19,8 @@ sums the build up under your name. Your level and profession set these for you:
 - **Move Speed** (header): 30ft, adjusted by your abilities, Heavy Armor, a Tower Shield, and Slowed.
 
 Your Heritage, Ancestry and Culture go on the **Character** tab too, under **Identity** (next section), and your
-backstory prompts under **Background**.
+backstory prompts under **Background**. The **Story** there is formatted text: it reads as written, and the pen
+in its corner opens the editor (headings, lists, links to journals and items).
 
 ## Heritage, ancestry and culture
 

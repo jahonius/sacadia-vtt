@@ -13,6 +13,24 @@
   </div>
   {{/inline}}
 
+  {{!-- The Story (and an NPC's notes) is rich text: `biography` is an HTML field, and an adventure writes it formatted
+       (The Breach's pregens, its demons). Read as written; the pen opens the editor. --}}
+  {{#*inline "storyField"}}
+  <div class="bio-section bio-story">
+    <div class="bio-head">
+      <span class="bio-label">{{label}}</span>
+      {{#if hint}}<span class="bio-hint">{{hint}}</span>{{/if}}
+    </div>
+    {{#if editable}}
+    <prose-mirror name="system.biography" value="{{story.value}}" button="true" toggled="true" aria-label="{{label}}">
+      {{{story.enriched}}}
+    </prose-mirror>
+    {{else}}
+    <div class="prose">{{{story.enriched}}}</div>
+    {{/if}}
+  </div>
+  {{/inline}}
+
   {{#if isCharacter}}
   {{!-- Build: what's set once and changed on level-up. The header shows a one-line summary of it. --}}
   <h3>{{localize 'SACADIA.Header.Build'}}</h3>
@@ -171,7 +189,7 @@
 
   {{!-- The overarching narrative (shared `biography` field) + carried mementos. --}}
   <div class="bio-sections">
-    {{> bioField editable=editable name="system.biography" value=system.biography
+    {{> storyField editable=editable story=story
         label=(localize 'SACADIA.Background.Story') hint=(localize 'SACADIA.Background.StoryHint')}}
     {{> bioField editable=editable name="system.background.mementos" value=system.background.mementos
         label=(localize 'SACADIA.Background.Mementos') hint=(localize 'SACADIA.Background.MementosHint')}}
@@ -179,8 +197,7 @@
 
   {{else}}
   {{!-- NPCs keep a single freeform notes field. --}}
-  {{> bioField editable=editable name="system.biography" value=system.biography
-      label=(localize 'SACADIA.Tab.Biography')}}
+  {{> storyField editable=editable story=story label=(localize 'SACADIA.Tab.Biography')}}
   {{/if}}
 
 </section>

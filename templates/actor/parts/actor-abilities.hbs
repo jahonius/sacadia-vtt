@@ -1,11 +1,5 @@
 <section class="tab {{tabs.abilities.cssClass}}" data-group="primary" data-tab="abilities">
 
-  <div class="abilities-top">
-    <a class="add-ability" data-action="createDoc" data-document-class="Item" data-type="ability">
-      <i class="fa-solid fa-plus"></i> {{localize 'TYPES.Item.ability'}}
-    </a>
-  </div>
-
   {{!-- Core combat panel: the frequently-referenced live state, grouped as one unit — AP + the
        per-turn counters up top, then limb exhaustion beside the action log, with focus / marks /
        grants appearing only when live. Shared by both actor types (NPC Max AP is editable). --}}
@@ -118,22 +112,26 @@
     </div>
     {{/if}}
     {{!-- The palette in its groups: movement, offense, utility. Nearly all cost 1 AP, so only the Boosts say so; each
-         chip's tooltip says what it does. --}}
-    <div class="aux-group basic-actions-group">
+         chip's tooltip says what it does. A chip with a d20 uses the character's own ability of that name (Kick, Rend
+         Armor, Help, a weapon's attack), so nothing is paid twice; the others note the action in the turn's log. The
+         heading folds the palette away (remembered per character, in this browser). --}}
+    <div class="aux-group basic-actions-group{{#if sections.palette}} collapsed{{/if}}">
       <div class="ba-head">
-        <span class="sac-label">{{localize 'SACADIA.Economy.BasicActions'}}</span>
-        <span class="ba-note"><i class="fa-solid fa-bolt"></i> {{localize 'SACADIA.BasicAction.ApNote'}}</span>
+        <a class="sac-label section-toggle" data-action="toggleSection" data-section="palette" aria-expanded="{{#if sections.palette}}false{{else}}true{{/if}}"><i class="fa-solid fa-chevron-{{#if sections.palette}}right{{else}}down{{/if}}"></i> {{localize 'SACADIA.Economy.BasicActions'}}</a>
+        {{#unless sections.palette}}<span class="ba-note"><i class="fa-solid fa-bolt"></i> {{localize 'SACADIA.BasicAction.ApNote'}}</span>{{/unless}}
       </div>
+      {{#unless sections.palette}}
       {{#each basicActionGroups as |group|}}
       <div class="ba-row" data-kind="{{group.kind}}">
         <span class="ba-kind">{{localize group.label}}</span>
         <div class="basic-actions">
           {{#each group.actions as |a|}}
-          <a class="basic-action" data-action="logBasicAction" data-basic="{{a.key}}" data-tooltip-html="{{a.tip}}" data-tooltip-direction="UP">{{localize a.label}}{{#if a.boost}} <small class="boost">{{localize 'SACADIA.BasicAction.Boost'}}</small>{{/if}}</a>
+          <a class="basic-action{{#if a.rolls}} rolls{{/if}}" data-action="logBasicAction" data-basic="{{a.key}}" data-tooltip-html="{{a.tip}}" data-tooltip-direction="UP">{{#if a.rolls}}<i class="fa-solid fa-dice-d20"></i> {{/if}}{{localize a.label}}{{#if a.boost}} <small class="boost">{{localize 'SACADIA.BasicAction.Boost'}}</small>{{/if}}</a>
           {{/each}}
         </div>
       </div>
       {{/each}}
+      {{/unless}}
     </div>
   </div>
 
@@ -152,8 +150,9 @@
   {{/if}}
 
   {{#each abilityGroups as |group key|}}
-  <div class="ability-group" data-group="{{key}}">
-    <h3>{{localize group.label}}{{#if group.items.length}} <span class="count">{{group.items.length}}</span>{{/if}}</h3>
+  <div class="ability-group{{#if group.collapsed}} collapsed{{/if}}" data-group="{{key}}">
+    <h3><a class="section-toggle" data-action="toggleSection" data-section="{{key}}" aria-expanded="{{#if group.collapsed}}false{{else}}true{{/if}}"><i class="fa-solid fa-chevron-{{#if group.collapsed}}right{{else}}down{{/if}}"></i> {{localize group.label}} <span class="count">{{group.items.length}}</span></a></h3>
+    {{#unless group.collapsed}}
     <ol class="ability-list">
       {{#each group.items as |ability|}}
       <li class="ability-card {{#if ability.expanded}}expanded{{/if}} {{#if ability.armed}}armed{{/if}} draggable" data-item-id="{{ability.id}}">
@@ -197,20 +196,28 @@
         <div class="ability-drawer">{{{ability.enrichedDescription}}}</div>
         {{/if}}
       </li>
-      {{else}}
-      <li class="ability-empty">{{localize 'SACADIA.Ability.Empty'}}</li>
       {{/each}}
     </ol>
+    {{/unless}}
   </div>
+  {{else}}
+  <p class="ability-empty">{{localize 'SACADIA.Ability.Empty'}}</p>
   {{/each}}
 
   {{!-- CSP is a progression budget, referenced far less often than the live combat state — parked
-       at the tab's foot rather than crowding the top. --}}
-  {{#if isCharacter}}
-  <div class="csp-footer">
-    <label>{{localize 'SACADIA.Progression.Csp'}}</label>
-    <span class="csp-values"><b>{{system.csp.current}}</b> / {{system.csp.max}} <small>({{localize 'SACADIA.Progression.CspSpent'}}: {{system.csp.spent}})</small></span>
+       at the tab's foot rather than crowding the top, with "+ Ability" beside it. --}}
+  <div class="abilities-foot">
+    {{#if isCharacter}}
+    <div class="csp-footer">
+      <label>{{localize 'SACADIA.Progression.Csp'}}</label>
+      <span class="csp-values"><b>{{system.csp.current}}</b> / {{system.csp.max}} <small>({{localize 'SACADIA.Progression.CspSpent'}}: {{system.csp.spent}})</small></span>
+    </div>
+    {{/if}}
+    {{#if editable}}
+    <a class="add-ability" data-action="createDoc" data-document-class="Item" data-type="ability">
+      <i class="fa-solid fa-plus"></i> {{localize 'TYPES.Item.ability'}}
+    </a>
+    {{/if}}
   </div>
-  {{/if}}
 
 </section>

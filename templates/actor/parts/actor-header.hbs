@@ -134,14 +134,17 @@
     <div class="readouts">
       <div class="defense-plate">
       {{#each system.defenses as |def key|}}
-      <div class="readout defense {{#if def.supersededByAd}}superseded{{/if}} {{#if def.cappedStat}}capped{{/if}}"
-           {{#if @root.isCharacter}}data-tooltip-html="{{lookup @root.defTooltips key}}"{{else}}data-tooltip="{{def.label}}{{#if def.supersededByAd}} — {{localize 'SACADIA.Defense.AD'}}{{/if}}{{#if def.cappedStat}} — {{localize 'SACADIA.Armor.MaxStat'}}{{/if}}"{{/if}}>
+      {{!-- `shifted-down` / `shifted-up`: conditions, token states and others' buffs are moving this number right now
+           (the tooltip itemizes them), so a defense that isn't its usual self shows it. --}}
+      <div class="readout defense {{#if def.supersededByAd}}superseded{{/if}} {{#if def.cappedStat}}capped{{/if}} {{lookup @root.defShifts key}}"
+           {{#if @root.isCharacter}}data-tooltip-html="{{lookup @root.defTooltips key}}"{{else}}data-tooltip="{{lookup @root.npcDefTips key}}"{{/if}}>
         <span class="sac-label">{{lookup @root.defShort key}}</span>
         {{#if @root.isCharacter}}
         <span class="readout-value">{{def.value}}{{#if def.cappedStat}}<sup>*</sup>{{/if}}{{#if def.supersededByAd}}<sup class="ad-mark" title="{{localize 'SACADIA.Defense.TipSuperseded'}}">{{localize 'SACADIA.Defense.ADShort'}}</sup>{{/if}}</span>
         {{else}}
-        <input type="number" class="readout-value ghost" name="system.defenses.{{key}}" value="{{def.base}}" min="0"
-               aria-label="{{def.label}}"/>
+        {{!-- An NPC's box edits the stat block's number; what attacks roll against, when it differs, is beside it. --}}
+        <span class="npc-defense"><input type="number" class="readout-value ghost" name="system.defenses.{{key}}" value="{{def.base}}" min="0"
+               aria-label="{{def.label}}"/>{{#if (lookup @root.defShifts key)}}<span class="now" aria-label="{{localize 'SACADIA.Defense.Now'}} {{def.value}}">{{def.value}}</span>{{/if}}</span>
         {{/if}}
       </div>
       {{/each}}

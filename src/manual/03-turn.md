@@ -29,7 +29,16 @@ you've already exhausted, it costs **+1 AP**. The **Abilities** tab shows:
 - the **actions you've taken this turn**, each with an **Undo** that refunds its AP and limb.
 
 The **Basic Actions** buttons (Move, 5ft Adjust, Climb, Drop, Hurdle, Disengage, Switch Item, Steady, Hide,
-Make Trait Check, and so on) spend AP and limbs for actions that aren't abilities.
+Make Trait Check, and so on) spend AP and limbs for actions that aren't abilities. A button with a d20 (**Attack**,
+**Kick**, **Rend Armor**, **Help**) uses your own ability of that name, the same as clicking its card: it rolls and
+pays once. With more than one weapon at hand, Attack asks which attack to make.
+
+The abilities are listed in the order you reach for them: **Active**, **Reactions & Boosts**, **Lore**, **Basic
+Actions & Reactions**, then **Passive**. Click a heading (or the Basic Actions heading) to fold that section away;
+the sheet remembers it for that character in your browser.
+
+**From the keyboard:** Tab moves through every control on the sheet, and Enter or Space uses the one in focus (an
+ability's icon, a tab, a condition's − and +, a limb).
 
 ## Using an ability
 

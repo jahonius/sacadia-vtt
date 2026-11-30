@@ -27,13 +27,24 @@
   --sac-line: #4a3a22;
   --sac-line-strong: #63512e;
   --sac-text: #ead9b0;
-  --sac-dim: #a08c68;
+  --sac-dim: #a8946f;
   --sac-gold: #d4a53c;
   --sac-gold-hi: #f0d078;
   --sac-gold-lo: #8a6a1d;
+  --sac-gold-mid: #b8922f;
   --sac-olive: #8a8552;
+  --sac-olive-hi: #a5a068;
   --sac-blood: #c05055;
+  --sac-blood-hi: #e08a8e;
   --sac-blood-deep: #911d20;
+  --sac-success: #6fbf85;
+  --sac-success-hi: #94d4a6;
+  --sac-fs-micro: 0.6875rem;
+  --sac-fs-xs: 0.75rem;
+  --sac-fs-sm: 0.8125rem;
+  --sac-fs-md: 1rem;
+  --sac-fs-lg: 1.25rem;
+  --sac-fs-xl: 1.5rem;
   --sac-font-display: "Alegreya", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sac-font-ui: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --sac-font-mono: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
@@ -1057,7 +1068,7 @@
 .sacadia select::placeholder,
 .sacadia textarea::placeholder {
   color: var(--sac-dim);
-  opacity: 0.7;
+  opacity: 1;
 }
 .sacadia select option {
   background: var(--sac-inset);
@@ -1137,8 +1148,8 @@
   border-radius: 4px;
 }
 .sacadia .sac-label {
-  font-size: 0.62rem;
-  letter-spacing: 0.13em;
+  font-size: var(--sac-fs-micro);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--sac-dim);
   font-weight: 600;
@@ -1147,7 +1158,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1159,7 +1170,7 @@
 }
 .sacadia .sac-chip.tag {
   border-color: var(--sac-olive);
-  color: var(--sac-olive);
+  color: var(--sac-olive-hi);
 }
 .sacadia .sac-chip.ap {
   border-color: var(--sac-gold-lo);
@@ -1167,11 +1178,11 @@
 }
 .sacadia .sac-chip.mad {
   border-color: #6e181b;
-  color: var(--sac-blood);
+  color: var(--sac-blood-hi);
 }
 .sacadia .sac-chip.warn {
   border-color: var(--sac-blood-deep);
-  color: var(--sac-blood);
+  color: var(--sac-blood-hi);
 }
 .sacadia .sac-chip.pool {
   background: var(--sac-gold-lo);
@@ -1180,7 +1191,7 @@
 }
 .sacadia .sac-chip.live {
   border-color: var(--sac-olive);
-  color: var(--sac-olive);
+  color: var(--sac-olive-hi);
 }
 .sacadia .sac-chip.live::before {
   content: "●";
@@ -1188,7 +1199,7 @@
 }
 .sacadia .sac-chip.warn {
   border-color: var(--sac-blood);
-  color: var(--sac-blood);
+  color: var(--sac-blood-hi);
 }
 .sacadia .sac-pips {
   display: flex;
@@ -1222,7 +1233,7 @@
   align-items: center;
   justify-content: center;
   color: var(--sac-blood);
-  font-size: 0.68rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
 }
 .sacadia .sac-meter {
@@ -1251,7 +1262,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.66rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   color: var(--sac-text);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
@@ -1338,14 +1349,14 @@
 .sacadia .effects-list .items-header .effect-name {
   flex: 2;
   margin: 0;
-  font-size: 0.74rem;
+  font-size: var(--sac-fs-xs);
   color: var(--sac-gold);
   text-align: left;
 }
 .sacadia .effects-list .items-header .effect-source,
 .sacadia .effects-list .items-header .effect-duration {
   flex: 1;
-  font-size: 0.6rem;
+  font-size: var(--sac-fs-micro);
   letter-spacing: 0.05em;
   color: var(--sac-dim);
 }
@@ -1353,6 +1364,10 @@
   flex: 0 0 auto;
 }
 .sacadia .effects-list .items-header .item-controls a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   color: var(--sac-dim);
   cursor: pointer;
 }
@@ -1392,7 +1407,7 @@
 }
 .sacadia .effects-list .item.effect .effect-name h4 {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1402,7 +1417,7 @@
 .sacadia .effects-list .item.effect .effect-duration {
   flex: 1;
   min-width: 0;
-  font-size: 0.72rem;
+  font-size: var(--sac-fs-xs);
   color: var(--sac-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -1411,9 +1426,13 @@
 .sacadia .effects-list .item.effect .item-controls {
   flex: 0 0 auto;
   display: flex;
-  gap: 0.55rem;
+  gap: 0.1rem;
 }
 .sacadia .effects-list .item.effect .item-controls a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   color: var(--sac-dim);
   cursor: pointer;
 }
@@ -1477,7 +1496,7 @@
   background: var(--sac-blood-deep);
   color: #f3d9da;
   font-family: var(--sac-font-ui);
-  font-size: 0.65rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   vertical-align: 0.1em;
   line-height: 1;
@@ -1509,7 +1528,7 @@
   height: auto;
   padding: 0;
   font-family: var(--sac-font-display);
-  font-size: 1.45rem;
+  font-size: var(--sac-fs-xl);
   font-weight: 700;
   line-height: 1.25;
   color: var(--sac-gold-hi);
@@ -1528,7 +1547,7 @@
 .sacadia .sheet-header .identity-line {
   margin-top: -0.45rem;
   font-family: var(--sac-font-display);
-  font-size: 0.95rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-text);
   white-space: nowrap;
   overflow: hidden;
@@ -1576,7 +1595,7 @@
   gap: 0.3rem;
 }
 .sacadia .sheet-header .vital .vital-num {
-  font-size: 1.05rem;
+  font-size: var(--sac-fs-md);
   font-weight: bold;
   color: var(--sac-gold-hi);
   font-variant-numeric: lining-nums tabular-nums;
@@ -1598,12 +1617,12 @@
   font-weight: 700;
 }
 .sacadia .sheet-header .hp-readout .hp-cur {
-  font-size: 1.65rem;
+  font-size: var(--sac-fs-xl);
   line-height: 1;
   color: var(--sac-gold-hi);
 }
 .sacadia .sheet-header .hp-readout .hp-max {
-  font-size: 1rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-dim);
 }
 .sacadia .sheet-header .hp-readout .hp-cur, .sacadia .sheet-header .hp-readout input.hp-max {
@@ -1630,7 +1649,7 @@
   align-self: center;
   cursor: help;
   font-family: var(--sac-font-ui);
-  font-size: 0.68rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   color: var(--sac-gold-hi);
   background: rgba(212, 165, 60, 0.16);
@@ -1654,7 +1673,7 @@
   gap: 0.1rem;
 }
 .sacadia .sheet-header .ap-pip {
-  font-size: 0.95rem;
+  font-size: var(--sac-fs-md);
   line-height: 1;
   color: var(--sac-line-strong);
 }
@@ -1678,7 +1697,7 @@
   text-align: right;
 }
 .sacadia .sheet-header .vital.lore .vital-num small {
-  font-size: 0.75rem;
+  font-size: var(--sac-fs-xs);
   font-weight: 400;
   color: var(--sac-dim);
 }
@@ -1701,11 +1720,11 @@
   height: 0.72rem;
 }
 .sacadia .sheet-header .madness-track .insane-note {
-  font-size: 0.66rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--sac-blood);
+  color: var(--sac-blood-hi);
 }
 .sacadia .sheet-header .readout {
   flex: 1 1 0;
@@ -1720,7 +1739,7 @@
 }
 .sacadia .sheet-header .readout .readout-value {
   font-family: var(--sac-font-display);
-  font-size: 1.15rem;
+  font-size: var(--sac-fs-lg);
   font-weight: 700;
   line-height: 1.1;
   color: var(--sac-text);
@@ -1729,7 +1748,7 @@
 }
 .sacadia .sheet-header .readout .readout-value small {
   font-family: var(--sac-font-ui);
-  font-size: 0.66rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 400;
   color: var(--sac-dim);
 }
@@ -1759,7 +1778,7 @@
   border-left: 1px solid var(--sac-line);
 }
 .sacadia .sheet-header .defense-plate .readout-value {
-  font-size: 1.3rem;
+  font-size: var(--sac-fs-lg);
 }
 .sacadia .sheet-header .ledger {
   min-width: 0;
@@ -1773,15 +1792,50 @@
   border-left: 1px solid var(--sac-line);
 }
 .sacadia .sheet-header .ledger .readout-value {
-  font-size: 1.05rem;
+  font-size: var(--sac-fs-md);
 }
 .sacadia .sheet-header .readout.superseded .readout-value {
   color: var(--sac-dim);
 }
+.sacadia .sheet-header .readout.shifted-down span.readout-value {
+  color: var(--sac-blood-hi);
+}
+.sacadia .sheet-header .readout.shifted-up span.readout-value {
+  color: var(--sac-success-hi);
+}
+.sacadia .sheet-header .npc-defense {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.15rem;
+  width: 100%;
+}
+.sacadia .sheet-header .npc-defense input.readout-value {
+  flex: 0 1 2.6rem;
+  min-width: 1.6rem;
+}
+.sacadia .sheet-header .npc-defense .now {
+  font-family: var(--sac-font-ui);
+  font-size: var(--sac-fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.sacadia .sheet-header .npc-defense .now::before {
+  content: "→ ";
+  font-weight: 400;
+  color: var(--sac-dim);
+}
+.sacadia .sheet-header .readout.shifted-down .now {
+  color: var(--sac-blood-hi);
+}
+.sacadia .sheet-header .readout.shifted-up .now {
+  color: var(--sac-success-hi);
+}
 .sacadia .sheet-header .ad-mark {
   margin-left: 0.1rem;
   font-family: var(--sac-font-ui);
-  font-size: 0.5rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--sac-gold);
@@ -1800,6 +1854,9 @@
 }
 .sacadia .sheet-header .npc-row .sac-field.narrow {
   flex: 0 0 4.2rem;
+}
+.sacadia.actor {
+  min-width: 690px;
 }
 .sacadia.actor .sheet-header {
   align-items: stretch;
@@ -1871,7 +1928,7 @@
   justify-content: center;
   background: rgba(20, 14, 6, 0.55);
   color: var(--sac-gold-hi);
-  font-size: 1.2rem;
+  font-size: var(--sac-fs-lg);
   opacity: 0;
   transition: opacity 0.12s ease;
 }
@@ -1890,7 +1947,7 @@
   gap: 0.05rem;
 }
 .sacadia .stats-grid .stat .stat-name {
-  font-size: 0.68rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1909,7 +1966,7 @@
   padding: 0;
   text-align: left;
   font-family: var(--sac-font-display);
-  font-size: 1.45rem;
+  font-size: var(--sac-fs-xl);
   font-weight: 700;
   line-height: 1.1;
   color: var(--sac-text);
@@ -1942,7 +1999,7 @@
   margin: 0;
 }
 .sacadia .trait-expertise .expertise-slot .expertise-icon {
-  font-size: 1.1rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-dim);
   transition: color 0.12s ease, filter 0.12s ease;
 }
@@ -1954,12 +2011,12 @@
 }
 .sacadia .trait-expertise .expertise-slot .expertise-trait {
   font-family: var(--sac-font-display);
-  font-size: 0.9rem;
+  font-size: var(--sac-fs-md);
   letter-spacing: 0.03em;
   color: var(--sac-text);
 }
 .sacadia .trait-expertise .expertise-slot .expertise-sub {
-  font-size: 0.6rem;
+  font-size: var(--sac-fs-micro);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--sac-dim);
@@ -1988,7 +2045,7 @@
 }
 .sacadia .trait-expertise .expertise-empty {
   margin: 0.2rem 0;
-  font-size: 0.78rem;
+  font-size: var(--sac-fs-xs);
   font-style: italic;
   color: var(--sac-dim);
 }
@@ -2008,13 +2065,13 @@
 }
 .sacadia .held .held-name {
   font-family: var(--sac-font-display);
-  font-size: 0.98rem;
+  font-size: var(--sac-fs-md);
   font-weight: 700;
   color: var(--sac-gold-hi);
   cursor: pointer;
 }
 .sacadia .held .held-name .resist-cue {
-  font-size: 0.65rem;
+  font-size: var(--sac-fs-micro);
   color: var(--sac-dim);
 }
 .sacadia .held .held-name:hover .resist-cue {
@@ -2022,20 +2079,20 @@
 }
 .sacadia .held .held-level {
   font-family: var(--sac-font-display);
-  font-size: 1.25rem;
+  font-size: var(--sac-fs-lg);
   font-weight: 700;
   line-height: 1;
   text-align: center;
   color: var(--sac-blood);
 }
 .sacadia .held .held-rule {
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   line-height: 1.35;
   color: var(--sac-text);
 }
 .sacadia .held.state .held-level, .sacadia .held.buff .held-level {
   font-family: var(--sac-font-ui);
-  font-size: 0.6rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -2069,7 +2126,7 @@
 }
 .sacadia .held-empty {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   font-style: italic;
   color: var(--sac-dim);
 }
@@ -2080,7 +2137,7 @@
   margin: 0 0 0.3rem;
   padding-bottom: 0.15rem;
   font-family: var(--sac-font-ui);
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -2097,7 +2154,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.14rem 0.45rem;
+  padding: 0 0.15rem 0 0.45rem;
   border: 1px solid transparent;
   border-radius: 4px;
   background: var(--sac-panel);
@@ -2110,7 +2167,7 @@
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-dim);
   white-space: nowrap;
   overflow: hidden;
@@ -2121,26 +2178,28 @@
   color: var(--sac-text);
 }
 .sacadia .condition-grid .condition .condition-name:hover .resist-cue {
-  opacity: 0.9;
   color: var(--sac-gold);
 }
 .sacadia .condition-grid .condition .resist-cue {
-  font-size: 0.62rem;
-  opacity: 0.28;
-  transition: opacity 0.1s, color 0.1s;
+  font-size: var(--sac-fs-micro);
+  color: var(--sac-dim);
+  transition: color 0.1s;
 }
 .sacadia .condition-grid .condition .condition-track {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0;
   flex: 0 0 auto;
 }
 .sacadia .condition-grid .condition .condition-track a {
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
-  font-size: 0.68rem;
+  font-size: var(--sac-fs-micro);
   color: var(--sac-dim);
-  opacity: 0.4;
-  padding: 0 0.1rem;
+  border-radius: 3px;
 }
 .sacadia .condition-grid .condition .condition-track .condition-value {
   min-width: 1.1rem;
@@ -2149,11 +2208,9 @@
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--sac-dim);
 }
-.sacadia .condition-grid .condition:hover .condition-track a {
-  opacity: 1;
-}
-.sacadia .condition-grid .condition:hover .condition-track a:hover {
+.sacadia .condition-grid .condition .condition-track a:hover {
   color: var(--sac-gold-hi);
+  background: rgba(212, 165, 60, 0.1);
 }
 .sacadia .condition-grid .condition.active {
   border-color: var(--sac-blood);
@@ -2172,7 +2229,7 @@
   margin: 0 0 0.3rem;
   padding-bottom: 0.15rem;
   font-family: var(--sac-font-ui);
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 600;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -2191,8 +2248,8 @@
 .sacadia .talents .talent {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.08rem 0.3rem;
+  gap: 0.2rem;
+  padding: 0 0.3rem 0 0.1rem;
   border-radius: 4px;
 }
 .sacadia .talents .talent:hover {
@@ -2200,6 +2257,11 @@
 }
 .sacadia .talents .talent .prof-toggle {
   display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  cursor: pointer;
 }
 .sacadia .talents .talent .prof-toggle input {
   width: 0.8rem;
@@ -2210,7 +2272,7 @@
 .sacadia .talents .talent .talent-name {
   flex: 1;
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-dim);
   cursor: pointer;
   white-space: nowrap;
@@ -2222,11 +2284,10 @@
 }
 .sacadia .talents .talent .talent-stat {
   flex: 0 0 auto;
-  font-size: 0.58rem;
+  font-size: var(--sac-fs-micro);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--sac-dim);
-  opacity: 0.65;
 }
 .sacadia .talents .talent:has(input:checked) .talent-name {
   color: var(--sac-gold-hi);
@@ -2263,15 +2324,19 @@
   border-radius: 3px;
   color: var(--sac-text);
   font-family: var(--sac-font-display);
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .identity-band .id-field input:focus, .sacadia .identity-band .id-field select:focus {
   border-color: var(--sac-gold-lo);
   outline: none;
 }
 .sacadia .identity-band .id-field .sac-label a {
-  margin-left: 0.3rem;
-  color: var(--sac-gold-lo);
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin: -0.4rem 0 -0.4rem 0.1rem;
+  color: var(--sac-gold-mid);
 }
 .sacadia .identity-band .id-field .sac-label a:hover {
   color: var(--sac-gold);
@@ -2282,7 +2347,7 @@
   gap: 0.35rem;
   margin: -0.3rem 0 0.7rem;
   padding: 0 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .origin-details .origin-line {
   display: flex;
@@ -2310,7 +2375,7 @@
 .sacadia .origin-details .origin-laws h4 {
   margin: 0.2rem 0;
   font-family: var(--sac-font-display);
-  font-size: 0.9rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-gold-lo);
   border: none;
 }
@@ -2339,13 +2404,13 @@
 }
 .sacadia .bio-section .bio-label {
   font-family: var(--sac-font-display);
-  font-size: 0.9rem;
+  font-size: var(--sac-fs-md);
   letter-spacing: 0.03em;
   color: var(--sac-gold);
 }
 .sacadia .bio-section .bio-hint {
   min-width: 0;
-  font-size: 0.68rem;
+  font-size: var(--sac-fs-micro);
   font-style: italic;
   color: var(--sac-dim);
 }
@@ -2362,7 +2427,7 @@
   border-radius: 4px;
   color: var(--sac-text);
   font-family: var(--sac-font-ui);
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   line-height: 1.45;
 }
 .sacadia .bio-section .bio-input:focus {
@@ -2388,6 +2453,10 @@
   gap: 0.5rem;
 }
 .sacadia .inv-group .inv-head a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -2403,9 +2472,9 @@
   gap: 0.2rem;
 }
 .sacadia .inv-group .inv-empty {
-  opacity: 0.55;
   font-style: italic;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
+  color: var(--sac-dim);
   padding: 0.15rem 0;
 }
 .sacadia .inv-row {
@@ -2423,6 +2492,11 @@
 }
 .sacadia .inv-row .equip-toggle {
   flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-left: -0.2rem;
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -2461,7 +2535,7 @@
   white-space: nowrap;
 }
 .sacadia .inv-row .inv-qty {
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-dim);
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -2469,7 +2543,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.6rem;
-  font-size: 0.72rem;
+  font-size: var(--sac-fs-xs);
   color: var(--sac-dim);
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -2477,16 +2551,20 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-size: 0.64rem;
-  color: var(--sac-olive);
+  font-size: var(--sac-fs-micro);
+  color: var(--sac-olive-hi);
 }
 .sacadia .inv-row .inv-controls {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.15rem;
 }
 .sacadia .inv-row .inv-controls a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -2495,12 +2573,19 @@
 }
 .sacadia .inv-row .hover-controls {
   display: flex;
-  gap: 0.45rem;
+  justify-content: flex-end;
+  gap: 0;
+  min-width: 4.5rem;
   opacity: 0;
   transition: opacity 0.12s ease;
 }
 .sacadia .inv-row:hover .hover-controls, .sacadia .inv-row:focus-within .hover-controls {
   opacity: 1;
+}
+@media (hover: none) {
+  .sacadia .inv-row .hover-controls {
+    opacity: 1;
+  }
 }
 .sacadia .inv-row .sac-chip.signature {
   color: var(--sac-gold-hi);
@@ -2509,20 +2594,25 @@
 .sacadia .inv-row .sac-chip.signature i {
   color: var(--sac-gold);
 }
-.sacadia .inv-row .storage-toggle {
-  font-size: 0.72rem;
+.sacadia .inv-row a.storage-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  min-height: 1.5rem;
+  font-size: var(--sac-fs-xs);
   font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
   color: var(--sac-text);
 }
-.sacadia .inv-row .storage-toggle i {
+.sacadia .inv-row a.storage-toggle i {
   color: var(--sac-gold);
   margin-right: 0.1rem;
 }
-.sacadia .inv-row .storage-toggle.sis {
+.sacadia .inv-row a.storage-toggle.sis {
   color: var(--sac-dim);
 }
-.sacadia .inv-row .storage-toggle.sis i {
+.sacadia .inv-row a.storage-toggle.sis i {
   color: var(--sac-dim);
 }
 .sacadia .purse {
@@ -2531,7 +2621,7 @@
   align-items: center;
   gap: 0.35rem 0.7rem;
   margin: 0.15rem 0 0.35rem;
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-dim);
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -2553,6 +2643,10 @@
   color: var(--sac-text);
 }
 .sacadia .purse a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -2566,7 +2660,7 @@
   color: var(--sac-gold-hi);
 }
 .sacadia .inv-facts .fact-price {
-  color: var(--sac-gold-lo);
+  color: var(--sac-gold-mid);
 }
 .sacadia .inv-row .light-toggle {
   color: var(--sac-dim);
@@ -2607,7 +2701,7 @@
 .sacadia .gear-fields .unit {
   flex: 0 0 auto;
   color: var(--sac-dim);
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .gear-fields .rune-choices select {
   flex: 0 0 5rem;
@@ -2621,11 +2715,15 @@
   margin: 0.3rem 0 0;
   color: var(--sac-dim);
   font-style: italic;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia h3 .h-add {
-  margin-left: 0.4rem;
-  font-size: 0.8rem;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin: -0.3rem 0 -0.3rem 0.2rem;
+  font-size: var(--sac-fs-sm);
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -2658,7 +2756,7 @@
   cursor: pointer;
   color: var(--sac-dim);
   white-space: nowrap;
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .influence-list .influence-row a:hover {
   color: var(--sac-gold-hi);
@@ -2668,7 +2766,7 @@
   pointer-events: none;
 }
 .sacadia .influence-list .influence-empty {
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-dim);
   font-style: italic;
 }
@@ -2678,7 +2776,7 @@
   gap: 0.4rem 1.2rem;
   align-items: center;
   margin: 0.15rem 0 0.2rem;
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--sac-dim);
 }
@@ -2699,11 +2797,15 @@
   color: var(--sac-text);
 }
 .sacadia .item-slots.overburdened .slot-count b {
-  color: var(--sac-blood);
+  color: var(--sac-blood-hi);
 }
 .sacadia .talent-group.specialties h4 a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin: -0.35rem 0 -0.35rem 0.1rem;
   cursor: pointer;
-  margin-left: 0.3rem;
 }
 .sacadia .talent-group.specialties .talent-list {
   grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
@@ -2722,7 +2824,7 @@
 .sacadia .talent-group.specialties .specialty select {
   flex: 0 0 7.5rem;
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .talent-group.specialties .specialty .rank {
   flex: 0 0 2.6rem;
@@ -2731,6 +2833,10 @@
 }
 .sacadia .talent-group.specialties .specialty a {
   flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -2760,10 +2866,10 @@
 }
 .sacadia.item .sheet-header .charname {
   font-family: var(--sac-font-display);
-  font-size: 1.3rem;
+  font-size: var(--sac-fs-lg);
 }
 .sacadia.item .sheet-header .item-type {
-  font-size: 0.65rem;
+  font-size: var(--sac-fs-micro);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--sac-gold);
@@ -2788,19 +2894,83 @@
   border: 1px solid var(--sac-line);
   border-radius: 4px;
 }
-.sacadia .abilities-top {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
+.sacadia .bio-story prose-mirror, .sacadia .bio-story > .prose {
+  display: block;
+  min-height: 6rem;
+  padding: 0.35rem 0.45rem;
+  background: var(--sac-inset);
+  border: 1px solid var(--sac-line);
+  border-radius: 4px;
+  font-size: var(--sac-fs-sm);
+  line-height: 1.45;
+  color: var(--sac-text);
 }
-.sacadia .abilities-top .add-ability {
+.sacadia .bio-story prose-mirror.active {
+  min-height: 16rem;
+}
+.sacadia .bio-story .editor-content h1, .sacadia .bio-story .editor-content h2, .sacadia .bio-story .editor-content h3, .sacadia .bio-story .editor-content h4, .sacadia .bio-story > .prose h1, .sacadia .bio-story > .prose h2, .sacadia .bio-story > .prose h3, .sacadia .bio-story > .prose h4 {
+  margin: 0.6rem 0 0.25rem;
+  padding: 0;
+  border: none;
+  font-size: var(--sac-fs-md);
+}
+.sacadia .bio-story .editor-content p, .sacadia .bio-story > .prose p {
+  margin: 0.3rem 0;
+}
+.sacadia .bio-story .editor-content ul, .sacadia .bio-story .editor-content ol, .sacadia .bio-story > .prose ul, .sacadia .bio-story > .prose ol {
+  margin: 0.3rem 0;
+  padding-left: 1.3rem;
+}
+.sacadia .bio-story .editor-content > :first-child, .sacadia .bio-story > .prose > :first-child {
+  margin-top: 0;
+}
+.sacadia .section-toggle {
+  cursor: pointer;
+  color: inherit;
+}
+.sacadia .section-toggle > i {
+  display: inline-block;
+  width: 0.85rem;
+  font-size: 0.6rem;
+  color: var(--sac-gold-mid);
+}
+.sacadia .section-toggle:hover {
+  color: var(--sac-text);
+}
+.sacadia .section-toggle:hover > i {
+  color: var(--sac-gold);
+}
+.sacadia .ability-group.collapsed {
+  margin-bottom: 0;
+}
+.sacadia .tab > .ability-empty {
+  margin: 0.6rem 0;
+  font-style: italic;
+  font-size: var(--sac-fs-sm);
+  color: var(--sac-dim);
+}
+.sacadia .abilities-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--sac-line);
+}
+.sacadia .abilities-foot .add-ability {
+  margin-left: auto;
   cursor: pointer;
   white-space: nowrap;
+  font-size: var(--sac-fs-sm);
+  color: var(--sac-dim);
+}
+.sacadia .abilities-foot .add-ability:hover {
+  color: var(--sac-gold-hi);
 }
 .sacadia .statblock-prompt .hint {
   margin: 0 0 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   opacity: 0.85;
 }
 .sacadia .statblock-prompt textarea {
@@ -2808,12 +2978,12 @@
   min-height: 14rem;
   resize: vertical;
   font-family: var(--sac-font-mono, monospace);
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   line-height: 1.4;
 }
 .sacadia .statblock-prompt .statblock-help {
   margin-top: 0.5rem;
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .statblock-prompt .statblock-help summary {
   cursor: pointer;
@@ -2843,7 +3013,7 @@
   border: 1px solid var(--sac-line);
   border-radius: 4px;
   font-family: var(--sac-font-mono, monospace);
-  font-size: 0.78rem;
+  font-size: var(--sac-fs-xs);
   line-height: 1.4;
   white-space: pre;
   user-select: text;
@@ -2854,7 +3024,7 @@
   flex: 0 0 auto;
   cursor: pointer;
   white-space: nowrap;
-  font-size: 0.72rem;
+  font-size: var(--sac-fs-xs);
   padding: 0.05rem 0.5rem;
   width: auto;
 }
@@ -2891,7 +3061,7 @@
   gap: 0.25rem;
 }
 .sacadia .combat-panel .cp-pools .cp-pool label {
-  font-size: 0.6rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2907,14 +3077,14 @@
 }
 .sacadia .combat-panel .cp-pools .cp-pool input.pool-cur {
   width: 1.9rem !important;
-  font-size: 1.45rem;
+  font-size: var(--sac-fs-xl);
   line-height: 1;
   color: var(--sac-gold-hi);
   text-align: right;
 }
 .sacadia .combat-panel .cp-pools .cp-pool input.pool-max {
   width: 1.5rem !important;
-  font-size: 0.95rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-dim);
   text-align: left;
 }
@@ -2939,7 +3109,7 @@
   flex: 0 0 auto;
   width: auto !important;
   padding: 0.05rem 0.3rem;
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-text);
   background: transparent;
   border: 1px solid transparent;
@@ -2958,7 +3128,7 @@
   color: var(--sac-gold);
 }
 .sacadia .combat-panel .ap-readout > label {
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -2966,13 +3136,13 @@
 }
 .sacadia .combat-panel .ap-readout .ap-values {
   font-family: var(--sac-font-display);
-  font-size: 0.95rem;
+  font-size: var(--sac-fs-md);
   font-weight: 700;
   color: var(--sac-dim);
   font-variant-numeric: lining-nums;
 }
 .sacadia .combat-panel .ap-readout .ap-values b {
-  font-size: 1.55rem;
+  font-size: var(--sac-fs-xl);
   line-height: 1;
   color: var(--sac-gold-hi);
 }
@@ -2981,16 +3151,19 @@
   text-align: center;
   padding: 0.02rem 0.2rem;
   font-family: var(--sac-font-display);
-  font-size: 1rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-gold-hi);
   background: var(--sac-inset);
   border: 1px solid var(--sac-line);
   border-radius: 3px;
 }
 .sacadia .combat-panel .ap-readout .reset-turn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   opacity: 0.7;
-  margin-left: 0.1rem;
 }
 .sacadia .combat-panel .ap-readout .reset-turn:hover {
   opacity: 1;
@@ -3006,11 +3179,11 @@
   display: inline-flex;
   align-items: baseline;
   gap: 0.3rem;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   font-variant-numeric: lining-nums tabular-nums;
 }
 .sacadia .combat-panel .cp-counters .cp-counter label {
-  font-size: 0.58rem;
+  font-size: var(--sac-fs-micro);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--sac-dim);
@@ -3059,17 +3232,24 @@
   border: 1px solid var(--sac-line);
   background: var(--sac-inset);
   color: var(--sac-dim);
-  font-size: 0.52rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  position: relative;
+  font-size: var(--sac-fs-micro);
+  font-weight: 600;
   line-height: 1.1;
-  text-transform: uppercase;
   text-align: center;
   white-space: nowrap;
   cursor: pointer;
 }
 .sacadia .combat-panel .limb input {
-  display: none;
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+.sacadia .combat-panel .limb:has(input:focus-visible) {
+  outline: 2px solid var(--sac-gold);
+  outline-offset: 1px;
 }
 .sacadia .combat-panel .limb i {
   font-size: 0.95rem;
@@ -3095,15 +3275,15 @@
   padding: 0;
 }
 .sacadia .combat-panel .log-empty {
-  opacity: 0.55;
   font-style: italic;
-  font-size: 0.75rem;
+  font-size: var(--sac-fs-xs);
+  color: var(--sac-dim);
 }
 .sacadia .combat-panel .log-entry {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   padding: 0.05rem 0;
 }
 .sacadia .combat-panel .log-entry .log-label {
@@ -3114,6 +3294,10 @@
   font-variant-numeric: lining-nums tabular-nums;
 }
 .sacadia .combat-panel .log-entry a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   opacity: 0.7;
 }
@@ -3124,7 +3308,7 @@
   display: flex;
   align-items: baseline;
   gap: 0.45rem;
-  font-size: 0.78rem;
+  font-size: var(--sac-fs-xs);
   padding: 0.08rem 0;
 }
 .sacadia .combat-panel .cs-line .cs-name {
@@ -3133,7 +3317,7 @@
 }
 .sacadia .combat-panel .cs-line .cs-detail {
   color: var(--sac-dim);
-  font-size: 0.7rem;
+  font-size: var(--sac-fs-micro);
 }
 .sacadia .combat-aux {
   display: flex;
@@ -3170,6 +3354,9 @@
 .sacadia .combat-aux .basic-actions-group {
   flex: 1 1 100%;
 }
+.sacadia .combat-aux .basic-actions-group.collapsed .ba-head {
+  margin-bottom: 0;
+}
 .sacadia .combat-aux .basic-actions-group .ba-head {
   display: flex;
   align-items: baseline;
@@ -3180,7 +3367,7 @@
   margin: 0;
 }
 .sacadia .combat-aux .basic-actions-group .ba-note {
-  font-size: 0.66rem;
+  font-size: var(--sac-fs-micro);
   color: var(--sac-dim);
 }
 .sacadia .combat-aux .basic-actions-group .ba-note i {
@@ -3198,11 +3385,11 @@
 .sacadia .combat-aux .basic-actions-group .ba-kind {
   flex: 0 0 4rem;
   padding-top: 0.22rem;
-  font-size: 0.6rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--sac-olive);
+  color: var(--sac-olive-hi);
 }
 .sacadia .combat-aux .basic-actions {
   flex: 1;
@@ -3214,7 +3401,7 @@
 .sacadia .combat-aux .basic-action {
   cursor: pointer;
   white-space: nowrap;
-  font-size: 0.76rem;
+  font-size: var(--sac-fs-xs);
   padding: 0.12rem 0.55rem;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -3223,38 +3410,44 @@
 }
 .sacadia .combat-aux .basic-action small.boost {
   margin-left: 0.15rem;
-  font-size: 0.6rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--sac-olive);
+  color: var(--sac-olive-hi);
+}
+.sacadia .combat-aux .basic-action.rolls > i {
+  margin-right: 0.1rem;
+  font-size: 0.62rem;
+  color: var(--sac-gold-mid);
 }
 .sacadia .combat-aux .basic-action:hover {
   background: rgba(212, 165, 60, 0.14);
   border-color: var(--sac-gold-lo);
 }
+.sacadia .combat-aux .basic-action:hover.rolls > i {
+  color: var(--sac-gold);
+}
 .sacadia .csp-footer {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-  margin-top: 0.6rem;
-  padding-top: 0.4rem;
-  border-top: 1px solid var(--sac-line);
 }
 .sacadia .csp-footer label {
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--sac-dim);
 }
 .sacadia .csp-footer .csp-values {
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
 }
 .sacadia .csp-footer .csp-values b {
-  font-size: 1.05rem;
+  font-size: var(--sac-fs-md);
   color: var(--sac-gold-hi);
 }
 .sacadia .csp-footer .csp-values small {
+  font-size: var(--sac-fs-micro);
   color: var(--sac-dim);
   margin-left: 0.25rem;
 }
@@ -3272,7 +3465,7 @@
 .sacadia .boost-tray .boost-tray-label {
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-size: 0.7rem;
+  font-size: var(--sac-fs-micro);
   color: var(--sac-gold-hi);
   margin-right: 0.2rem;
 }
@@ -3317,13 +3510,6 @@
   gap: 0.5rem;
   align-items: start;
 }
-.sacadia .ability-group .ability-empty {
-  opacity: 0.55;
-  font-style: italic;
-  font-size: 0.8rem;
-  padding: 0.15rem 0;
-  grid-column: 1/-1;
-}
 .sacadia .ability-group[data-group=passive] .meta-tag {
   display: none;
 }
@@ -3338,7 +3524,7 @@
 .sacadia .npc-controls a {
   cursor: pointer;
   white-space: nowrap;
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   opacity: 0.85;
 }
 .sacadia .rest-controls a:hover,
@@ -3391,7 +3577,7 @@
   border: 1px solid var(--sac-gold-lo);
   border-radius: 6px;
   background: rgba(212, 165, 60, 0.08);
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   color: var(--sac-text);
 }
 .sacadia .refresh-notice i {
@@ -3462,7 +3648,7 @@
   align-items: center;
   gap: 0.05rem;
   padding: 0 0.22rem;
-  font-size: 0.66rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   line-height: 1.35;
   color: #14100a;
@@ -3480,15 +3666,15 @@
   justify-content: center;
   background: rgba(20, 14, 6, 0.55);
   color: var(--sac-gold-hi);
-  font-size: 1.2rem;
+  font-size: var(--sac-fs-lg);
   opacity: 0;
   transition: opacity 0.12s ease;
 }
-.sacadia .ability-row .ability-use:hover {
+.sacadia .ability-row .ability-use:hover, .sacadia .ability-row .ability-use:focus-visible {
   border-color: var(--sac-gold);
   box-shadow: 0 0 6px rgba(212, 165, 60, 0.45);
 }
-.sacadia .ability-row .ability-use:hover .use-overlay {
+.sacadia .ability-row .ability-use:hover .use-overlay, .sacadia .ability-row .ability-use:focus-visible .use-overlay {
   opacity: 1;
 }
 .sacadia .ability-row .ability-main {
@@ -3500,7 +3686,7 @@
 }
 .sacadia .ability-row .ability-name {
   font-family: var(--sac-font-display);
-  font-size: 0.98rem;
+  font-size: var(--sac-fs-md);
   font-weight: 600;
   line-height: 1.15;
   cursor: pointer;
@@ -3518,21 +3704,21 @@
   display: none;
 }
 .sacadia .ability-row .meta-tag {
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--sac-olive);
+  color: var(--sac-olive-hi);
 }
 .sacadia .ability-row .meta-fact {
-  font-size: 0.74rem;
+  font-size: var(--sac-fs-xs);
   color: var(--sac-dim);
   white-space: nowrap;
 }
 .sacadia .ability-row .meta-fact i {
   margin-right: 0.12rem;
   font-size: 0.62rem;
-  color: var(--sac-gold-lo);
+  color: var(--sac-gold-mid);
 }
 .sacadia .ability-row .meta-pick {
   display: inline-flex;
@@ -3578,7 +3764,7 @@
   padding-top: 3px;
 }
 .sacadia .ability-row .ability-summary {
-  font-size: 0.78rem;
+  font-size: var(--sac-fs-xs);
   line-height: 1.3;
   color: var(--sac-dim);
   display: -webkit-box;
@@ -3587,7 +3773,7 @@
   overflow: hidden;
 }
 .sacadia .ability-row .out-of-range {
-  font-size: 0.62rem;
+  font-size: var(--sac-fs-micro);
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 0.02em;
@@ -3602,7 +3788,7 @@
 }
 .sacadia .ability-row .ability-controls {
   display: flex;
-  gap: 0.45rem;
+  gap: 0;
   align-items: center;
   flex: 0 0 auto;
   align-self: flex-start;
@@ -3610,6 +3796,10 @@
   transition: opacity 0.12s ease;
 }
 .sacadia .ability-row .ability-controls a {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   cursor: pointer;
   color: var(--sac-dim);
 }
@@ -3619,11 +3809,16 @@
 .sacadia .ability-row:hover .ability-controls, .sacadia .ability-row:focus-within .ability-controls {
   opacity: 1;
 }
+@media (hover: none) {
+  .sacadia .ability-row .ability-controls {
+    opacity: 1;
+  }
+}
 .sacadia .ability-drawer {
   border-top: 1px solid var(--sac-line);
   background: var(--sac-inset);
   padding: 0.5rem 0.7rem;
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
   line-height: 1.5;
   color: var(--sac-dim);
 }
@@ -3668,7 +3863,7 @@
   flex: 1 1 100%;
   min-height: 3.4rem;
   font-family: var(--sac-font-ui);
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
   resize: vertical;
 }
 .sacadia .origin-fields .origin-options input.key {
@@ -3704,7 +3899,7 @@
 .sacadia .origin-fields fieldset legend {
   padding: 0 0.35rem;
   font-family: var(--sac-font-display);
-  font-size: 0.72rem;
+  font-size: var(--sac-fs-xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--sac-gold);
@@ -3770,7 +3965,7 @@
 .sacadia .modifier .modifier-effect label {
   display: flex;
   flex-direction: column;
-  font-size: 0.7rem;
+  font-size: var(--sac-fs-micro);
   opacity: 0.85;
   flex: 1 1 6rem;
 }
@@ -3778,7 +3973,7 @@
   margin-top: 0.3rem;
 }
 .sacadia .modifier .modifier-predicate > span {
-  font-size: 0.72rem;
+  font-size: var(--sac-fs-xs);
   text-transform: uppercase;
   opacity: 0.75;
 }
@@ -3804,7 +3999,7 @@
 .sacadia .damage-parts .damage-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.75rem;
+  font-size: var(--sac-fs-xs);
   opacity: 0.8;
 }
 .sacadia .damage-parts .damage-head a {
@@ -4560,7 +4755,7 @@
   margin: 0.9rem 0 0.45rem;
   padding: 0 0 0.25rem;
   font-family: var(--sac-font-display);
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -4570,7 +4765,7 @@
 .sacadia .ability-group > h3 .count {
   margin-left: 0.3rem;
   letter-spacing: 0;
-  color: var(--sac-gold-lo);
+  color: var(--sac-gold-mid);
 }
 .sacadia .tab > h3:first-child,
 .sacadia .tab > div:first-child > h3:first-child,

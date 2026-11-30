@@ -34,6 +34,8 @@
       "SupersededByAd": "Superseded by AD ({value})",
       "TipSuperseded": "All Defense is higher, so it applies here instead.",
       "TipBase": "Base",
+      "TipConditions": "Conditions",
+      "Now": "Now",
       "TipCapped": "Stat capped by Max Stat {cap}",
       "TipTotal": "Total",
       "PDShort": "PD",
@@ -101,6 +103,8 @@
       "SpecialtyGranted": "One rank of this comes from your culture or Heritage, and needs no general talent. Ranks you buy stack on it."
     },
     "Condition": {
+      "Raise": "Raise {name} by a level",
+      "Lower": "Lower {name} by a level",
       "TurnDamage": "Condition damage",
       "Nausea": "Nausea",
       "Pinned": "Pinned",
@@ -701,6 +705,10 @@
       "NextAttackHint": "Armed Boosts and banked buffs ride on your next matching attack, then are used up. Unused Boosts clear at the start of your turn."
     },
     "BasicAction": {
+      "UsesAbility": "Uses your {name}: its roll is made and its cost paid.",
+      "UsesOneOf": "Asks which of your attacks to use, then uses it.",
+      "PickTitle": "Which attack?",
+      "PickHint": "Choose the attack to make.",
       "Move": "Move",
       "FiveFootAdjust": "5-Foot Adjust",
       "Climb": "Climb",
