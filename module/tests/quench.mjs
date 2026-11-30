@@ -17,13 +17,14 @@ import { resolveRequests } from '../rules/requests.mjs';
 import { resetActionEconomy } from '../rules/turn.mjs';
 import { applyDamageTo } from '../rules/damage.mjs';
 import { onSaveRoll } from '../rules/saves.mjs';
-import { PREFIX, until, fromCatalog, stubDialogs, fixture } from './support.mjs';
+import { PREFIX, until, fromCatalog, stubDialogs, fixture, scrollingTextDone } from './support.mjs';
 import { standingAdvantage, traitBonusParts } from '../helpers/roll-breakdown.mjs';
 import { shortRest, fitfulRest } from '../rules/rest.mjs';
 import { moveLegacySentinelPicks, migratePicks } from '../helpers/legacy-picks.mjs';
 import { registerSweeps } from './sweep.mjs';
 import { registerFlows } from './flows.mjs';
 import { registerAdventure, registerAdventureLook } from './adventure.mjs';
+import { registerBreachFight } from './breach-fight.mjs';
 import { registerIdentity } from './identity.mjs';
 import { registerDowntime } from './downtime.mjs';
 import { registerGoods } from './goods.mjs';
@@ -465,6 +466,7 @@ function registerBatches(quench) {
         dummy = await fx.actor('Dummy', 'npc', { health: { value: 50, max: 50 }, defenses: { ad: 0, pd: 0, td: 0, md: 0, dr: 0 },
           stats: { finesse: { value: 0 } } }, linked(-1));
         const scene = fx.track(await Scene.create({ name: `${PREFIX} Arena`, width: 1200, height: 1200, grid: { size: 100, distance: 5 } }));
+        await scrollingTextDone();
         await scene.view();
         await until(() => canvas.ready && canvas.scene?.id === scene.id, { timeout: 20000, what: 'the canvas' });
         const place = [[fighter, 200, 200, 1], [dummy, 300, 200, -1], [ally1, 200, 300, 1], [ally2, 300, 300, 1]];
@@ -679,6 +681,7 @@ Hooks.on('quenchReady', (quench) => {
   registerDowntime(quench);
   registerGoods(quench);
   registerAdventure(quench);
+  registerBreachFight(quench);
   registerAdventureLook(quench);
   registerSweeps(quench);
 });

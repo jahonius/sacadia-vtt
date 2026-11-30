@@ -20,6 +20,14 @@ export function completionist(numbers) {
 /** An item's catalog id (its compendium identity), or '' for a homebrew item. */
 export const catalogIdOf = (item) => item?.flags?.sacadia?.catalogId ?? '';
 
+/**
+ * A document uuid as the key of a stored object (`combatState.hitsByTarget`). Foundry expands dotted keys at every depth
+ * of an update, so a uuid used as a key ("Scene.a.Token.b") is stored as nested objects and can't be read back by the
+ * uuid: the tally never counted past 1. The key has its dots swapped out; `tallyUuid` gives the uuid back.
+ */
+export const tallyKey = (uuid) => String(uuid ?? '').replaceAll('.', '~');
+export const tallyUuid = (key) => String(key ?? '').replaceAll('~', '.');
+
 /** Does the actor own this ability (by catalog id)? */
 export function ownsAbility(actor, id) {
   return !!id && !!actor?.items?.some?.((i) => i.type === 'ability' && catalogIdOf(i) === id);

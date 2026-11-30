@@ -39,6 +39,30 @@
         "predicate": [
           {
             "atom": "self:combat:consecutive-hits>=1"
+          },
+          {
+            "atom": "!self:attack:ability:thug_pained_bash"
+          }
+        ]
+      },
+      {
+        "label": "Consecutive Threat (Bloodthreat)",
+        "target": "damageDice",
+        "mode": "add",
+        "scope": "melee",
+        "value": "(min(@combat.consecutiveHits, @proficiency))d4",
+        "predicate": [
+          {
+            "atom": "self:combat:consecutive-hits>=1"
+          },
+          {
+            "atom": "self:attack:ability:thug_pained_bash"
+          },
+          {
+            "atom": "self:ability:thug_bloodthreat"
+          },
+          {
+            "atom": "target:hits>=4"
           }
         ]
       }
@@ -48,7 +72,7 @@
   "flags": {
     "sacadia": {
       "catalogId": "thug_consecutive_threat",
-      "buildHash": "3445adad0083"
+      "buildHash": "c420240dcc91"
     }
   }
 }

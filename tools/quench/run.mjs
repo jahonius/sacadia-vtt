@@ -6,6 +6,7 @@
  *   npm test                         # every "sacadia.*" batch
  *   npm test -- sacadia.canvas       # one batch (several: sacadia.combat,sacadia.flows)
  *   npm test -- sacadia.sweep.abilities Witch   # the ability sweep, limited to names or packs matching "Witch"
+ *   npm run seats                    # The Breach from two seats: a GM and a player, a browser each (seats.mjs)
  *
  * It builds a throwaway Foundry data folder (~/.cache/sacadia-quench, outside the repo — Foundry serves a system's
  * files, and this folder holds a copy of your licence): the licence, this repo linked in as the system, the Quench
@@ -21,6 +22,8 @@
  *   QUENCH_ALL_ERRORS=1  print every browser error after the run, not only the system's
  *   QUENCH_SYSTEM the system folder to test; default this repo (point it at an unpacked release zip to test what ships)
  *   QUENCH_SCREENSHOTS=<dir>  let tests save screenshots there (`window.__quenchScreenshot(name)`)
+ *
+ * Each browser error printed after the run says which test or hook was running when it came.
  *
  * Close any Foundry server that has this system's world loaded first: the compendium files can only be open once.
  */
@@ -128,7 +131,7 @@ try {
   // Foundry works out its invitation links just after it starts listening; a client that joins before then gets a world
   // that fails to load. Give it a moment.
   await new Promise((r) => setTimeout(r, 8000));
-  exitCode = await runBatches();
+  exitCode = pattern === 'seats' ? await runSeats() : await runBatches();
 } catch (err) {
   console.error(err.message ?? err);
   exitCode = 2;
@@ -139,17 +142,27 @@ process.exit(exitCode);
 
 /* ---- the browser -------------------------------------------------------------------------------------------------- */
 
-async function openGame(chromium) {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+/**
+ * Join the world as the user whose name matches `who` (the Gamemaster by default), in a browser of its own — or, given
+ * `browser`, in a separate session of that one (a second seat).
+ */
+async function openGame(chromium, { who = 'gamemaster', browser = null } = {}) {
+  browser ??= await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const page = await context.newPage();
+  // Each error remembers what was running when it came (`during`, which runBatches keeps up to date).
   const errors = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  page.on('pageerror', (e) => errors.push(`${e.message}\n${e.stack ?? ''}`));
-  page.on('response', (r) => { if (r.status() === 404) errors.push(`404 ${r.url()}`); });
+  const where = { now: 'loading the world' };
+  const record = (text) => errors.push({ text, during: where.now });
+  page.on('console', (m) => { if (m.type() === 'error') record(m.text()); });
+  page.on('pageerror', (e) => record(`${e.message}\n${e.stack ?? ''}`));
+  page.on('response', (r) => { if (r.status() === 404) record(`404 ${r.url()}`); });
   await page.goto(`http://localhost:${port}/join`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('select[name="userid"]', { timeout: 60000 });
-  const gm = await page.$$eval('select[name="userid"] option', (os2) => os2.find((o) => /gamemaster/i.test(o.textContent))?.value ?? os2.find((o) => o.value)?.value);
-  await page.selectOption('select[name="userid"]', gm);
+  const user = await page.$$eval('select[name="userid"] option', (os2, name) => os2.find((o) => new RegExp(name, 'i').test(o.textContent))?.value
+    ?? (name === 'gamemaster' ? os2.find((o) => o.value)?.value : null), who);
+  if (!user) throw new Error(`no user "${who}" to join as`);
+  await page.selectOption('select[name="userid"]', user);
   await Promise.all([page.waitForURL(/\/game/, { timeout: 60000 }), page.click('button[name="join"]')]);
   try {
     await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 60000 }).catch(async () => {
@@ -157,30 +170,39 @@ async function openGame(chromium) {
       await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 90000 });
     });
   } catch (err) {
-    console.error('The world never finished loading. Browser errors:', errors.slice(0, 10).join('\n') || '(none)');
+    console.error('The world never finished loading. Browser errors:', errors.slice(0, 10).map((e) => e.text).join('\n') || '(none)');
     console.error('Server log (tail):', serverLog.slice(-1500));
     throw err;
   }
   // Headless, the notifications area isn't drawn and Foundry's queue throws on every notification; draw it.
   await page.evaluate(async () => { if (!ui.notifications?.element) await ui.notifications?.render?.({ force: true }); });
-  return { browser, page, errors };
+  return { browser, context, page, errors, where };
+}
+
+/** The Breach from two seats (seats.mjs): a Gamemaster and a player, each in a session of their own. */
+async function runSeats() {
+  let chromium;
+  try { ({ chromium } = await import('playwright')); } catch { fail('Playwright is missing: run `npm install && npx playwright install chromium` in tools/quench'); }
+  const { runSeats: run } = await import('./seats.mjs');
+  return run({ chromium, openGame, dataDir });
 }
 
 async function runBatches() {
   let chromium;
   try { ({ chromium } = await import('playwright')); } catch { fail('Playwright is missing: run `npm install && npx playwright install chromium` in tools/quench'); }
-  let { browser, page, errors } = await openGame(chromium);
+  let { browser, page, errors, where } = await openGame(chromium);
   if (!(await page.evaluate(() => game.modules.get('quench')?.active))) {
     // First run: enable Quench in the test world, then log in again.
     await page.evaluate(async () => game.settings.set('core', 'moduleConfiguration', { ...game.settings.get('core', 'moduleConfiguration'), quench: true }));
     await browser.close();
-    ({ browser, page, errors } = await openGame(chromium));
+    ({ browser, page, errors, where } = await openGame(chromium));
   }
   await page.waitForFunction(() => !!window.quench, null, { timeout: 60000 });
   // Quench's reporter writes into its results window, so it has to be open.
   await page.evaluate(async () => { await quench.app.render({ force: true }); });
   await page.waitForFunction(() => !!quench.app.element, null, { timeout: 30000 });
   await page.exposeFunction('__quenchProgress', (line) => console.log(line));
+  await page.exposeFunction('__quenchWhere', (now) => { where.now = now; });
   // QUENCH_SCREENSHOTS=<dir>: tests may call `window.__quenchScreenshot(name)` to save the page as <dir>/<name>.png.
   if (process.env.QUENCH_SCREENSHOTS) {
     const dir = path.resolve(process.env.QUENCH_SCREENSHOTS);
@@ -191,6 +213,9 @@ async function runBatches() {
   const json = await page.evaluate((pat) => new Promise(async (resolve) => {
     Hooks.once('quenchReports', ({ json: j }) => resolve(j));
     const runner = await quench.runBatches(pat.split(','));
+    const title = (t) => t.fullTitle().replace(/^\S+_root /, '');
+    runner.on('test', (t) => window.__quenchWhere(title(t)));
+    runner.on('hook', (h) => window.__quenchWhere(`${h.title.replace(/ for ".*/, '')}: ${h.parent ? title(h.parent) : ''}`));
     runner.on('pass', (t) => window.__quenchProgress(`  ✔ ${t.fullTitle().replace(/^\S+_root /, '')} (${t.duration} ms)`));
     runner.on('fail', (t, err) => window.__quenchProgress(`  ✘ ${t.fullTitle().replace(/^\S+_root /, '')}\n      ${err?.message}`));
   }), pattern);
@@ -198,8 +223,12 @@ async function runBatches() {
   console.log(`\nQuench: ${stats.passes ?? 0} passed, ${stats.failures ?? 0} failed, ${stats.pending ?? 0} pending (${stats.duration ?? '?'} ms)`);
   // Errors from the system's own code (Foundry's headless notification glitch and the tests' deliberate failures aside).
   // QUENCH_ALL_ERRORS=1 prints every browser error, not only the system's.
-  const ours = process.env.QUENCH_ALL_ERRORS ? errors : errors.filter((e) => /systems\/sacadia|^404/.test(e) && !/timed out waiting|is not iterable/.test(e));
-  if (ours.length) { console.log('\nErrors from the system:'); for (const e of ours.slice(0, process.env.QUENCH_ALL_ERRORS ? 200 : 20)) console.log(`  ${e.slice(0, 500)}`); }
+  const ours = process.env.QUENCH_ALL_ERRORS ? errors
+    : errors.filter((e) => /systems\/sacadia|^404/.test(e.text) && !/timed out waiting|is not iterable/.test(e.text));
+  if (ours.length) {
+    console.log('\nErrors from the system:');
+    for (const e of ours.slice(0, process.env.QUENCH_ALL_ERRORS ? 200 : 20)) console.log(`  ${e.text.slice(0, 500)}\n    (during: ${e.during})`);
+  }
   await browser.close();
   return (stats.failures ?? 0) > 0 || !stats.tests ? 1 : 0;
 }

@@ -8,6 +8,7 @@
     "watch": "sass src/scss/sacadia.scss css/sacadia-skin.css --style=expanded --source-map --watch",
     "test": "node --test",
     "test:quench": "npm --prefix tools/quench test",
+    "test:seats": "npm --prefix tools/quench run seats",
     "release": "node tools/release.mjs",
     "icons": "node src/generate-icons.mjs"
   },
