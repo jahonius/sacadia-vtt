@@ -23,20 +23,20 @@
     .effect-name {
       flex: 2;
       margin: 0;
-      font-size: 0.74rem;
+      font-size: var(--sac-fs-xs);
       color: var(--sac-gold);
       text-align: left;
     }
     .effect-source,
     .effect-duration {
       flex: 1;
-      font-size: 0.6rem;
+      font-size: var(--sac-fs-micro);
       letter-spacing: 0.05em;
       color: var(--sac-dim);
     }
     .item-controls {
       flex: 0 0 auto;
-      a { color: var(--sac-dim); cursor: pointer; &:hover { color: var(--sac-gold-hi); } }
+      a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; color: var(--sac-dim); cursor: pointer; &:hover { color: var(--sac-gold-hi); } }
     }
   }
 
@@ -67,7 +67,7 @@
       }
       h4 {
         margin: 0;
-        font-size: 0.82rem;
+        font-size: var(--sac-fs-sm);
         color: var(--sac-text);
         white-space: nowrap;
         overflow: hidden;
@@ -78,7 +78,7 @@
     .effect-duration {
       flex: 1;
       min-width: 0;
-      font-size: 0.72rem;
+      font-size: var(--sac-fs-xs);
       color: var(--sac-dim);
       white-space: nowrap;
       overflow: hidden;
@@ -87,8 +87,8 @@
     .item-controls {
       flex: 0 0 auto;
       display: flex;
-      gap: 0.55rem;
-      a { color: var(--sac-dim); cursor: pointer; &:hover { color: var(--sac-gold-hi); } }
+      gap: 0.1rem;
+      a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; color: var(--sac-dim); cursor: pointer; &:hover { color: var(--sac-gold-hi); } }
     }
 
     // Disabled effect: muted, name italic, so on/off reads at a glance.

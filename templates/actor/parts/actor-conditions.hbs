@@ -46,9 +46,9 @@
                incoming level, take a level per fail. The d20 cue signals it's clickable. --}}
           <a class="condition-name" data-action="resistCondition" data-key="{{cond.key}}">{{localize cond.label}} <i class="fa-solid fa-dice-d20 resist-cue" title="{{localize 'SACADIA.Resist.RollFor'}}"></i></a>
           <div class="condition-track">
-            <a data-action="conditionStep" data-key="{{cond.key}}" data-dir="down"><i class="fa-solid fa-minus"></i></a>
+            <a data-action="conditionStep" data-key="{{cond.key}}" data-dir="down" aria-label="{{localize 'SACADIA.Condition.Lower' name=(localize cond.label)}}"><i class="fa-solid fa-minus"></i></a>
             <span class="condition-value">{{cond.value}}</span>
-            <a data-action="conditionStep" data-key="{{cond.key}}" data-dir="up"><i class="fa-solid fa-plus"></i></a>
+            <a data-action="conditionStep" data-key="{{cond.key}}" data-dir="up" aria-label="{{localize 'SACADIA.Condition.Raise' name=(localize cond.label)}}"><i class="fa-solid fa-plus"></i></a>
           </div>
         </div>
         {{/each}}

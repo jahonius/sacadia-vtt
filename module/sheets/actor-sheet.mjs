@@ -51,6 +51,12 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   /** Ability cards whose description drawer is open (item ids). Survives re-renders, not reopens. */
   #expandedAbilities = new Set();
 
+  /** Folded sections of the Abilities tab (an ability group's key, `palette`); read from this browser on first use. */
+  #folded = null;
+
+  /** The control a key press just used, to hand the focus back to once the sheet has drawn again. */
+  #refocus = null;
+
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ['sacadia', 'actor'],
@@ -69,6 +75,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       useAbility: SacadiaActorSheet.#onUseAbility,
       toggleBoost: SacadiaActorSheet.#onToggleBoost,
       toggleExpand: SacadiaActorSheet.#onToggleExpand,
+      toggleSection: SacadiaActorSheet.#onToggleSection,
       logBasicAction: SacadiaActorSheet.#onLogBasicAction,
       undoAction: SacadiaActorSheet.#onUndoAction,
       resetTurn: SacadiaActorSheet.#onResetTurn,
@@ -107,7 +114,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     abilities: { template: 'systems/sacadia/templates/actor/parts/actor-abilities.hbs', scrollable: [''] },
     conditions: { template: 'systems/sacadia/templates/actor/parts/actor-conditions.hbs', scrollable: [''] },
     inventory: { template: 'systems/sacadia/templates/actor/parts/actor-inventory.hbs', scrollable: [''] },
-    biography: { template: 'systems/sacadia/templates/actor/parts/actor-biography.hbs' },
+    biography: { template: 'systems/sacadia/templates/actor/parts/actor-biography.hbs', scrollable: [''] },
     effects: { template: 'systems/sacadia/templates/actor/parts/actor-effects.hbs', scrollable: [''] },
   };
 
@@ -181,11 +188,17 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       actions: Object.entries(CONFIG.SACADIA.basicActions).filter(([, p]) => p.kind === kind).map(([key, p]) => {
         const cost = [p.ap ? `${p.ap} ${loc('SACADIA.Economy.Ap')}` : loc('SACADIA.BasicAction.Boost'),
           ...(p.limbs ?? []).map((l) => loc(CONFIG.SACADIA.limbs[l] ?? l))].join(' · ');
-        return { key, label: p.label, boost: !p.ap,
+        // A chip the character has an ability for (Kick, Rend Armor, Help, a weapon's attack) uses that ability.
+        const own = this.#basicAbilities(key);
+        const uses = own.length === 1 ? game.i18n.format('SACADIA.BasicAction.UsesAbility', { name: own[0].name })
+          : (own.length ? loc('SACADIA.BasicAction.UsesOneOf') : '');
+        return { key, label: p.label, boost: !p.ap, rolls: own.length > 0,
           tip: `<div class="sac-tip sac-actiontip"><div class="tip-title">${esc(loc(p.label))}</div>`
-            + `<div class="tip-cost">${esc(cost)}</div><div class="tip-text">${esc(loc(`SACADIA.BasicAction.Hints.${key}`))}</div></div>` };
+            + `<div class="tip-cost">${esc(cost)}</div><div class="tip-text">${esc(loc(`SACADIA.BasicAction.Hints.${key}`))}</div>`
+            + `${uses ? `<div class="tip-note">${esc(uses)}</div>` : ''}</div>` };
       }),
     }));
+    context.sections = { palette: this.#foldedSections().has('palette') };
     // Buffs other creatures put on this one (grants), with who gave them and how they end.
     context.buffs = context.combatStrip.grants;
     // What rides on the next attack: armed Boosts (below) and buffs banked for it (Critical Strike's advantage …).
@@ -239,6 +252,15 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       context.defTooltips = this.#prepareDefenseTooltips();
       context.identity = this.#identityLine();
     }
+    // A defense that conditions, token states or others' buffs are moving right now is tinted (down red, up green); an
+    // NPC's tooltip (its boxes hold the stat block's numbers) says what attacks roll against meanwhile.
+    const shifts = this.#defenseShifts();
+    context.defShifts = Object.fromEntries(Object.entries(shifts).map(([k, v]) => [k, v < 0 ? 'shifted-down' : (v > 0 ? 'shifted-up' : '')]));
+    if (!context.isCharacter) {
+      context.npcDefTips = Object.fromEntries(Object.entries(actor.system.defenses ?? {}).map(([k, d]) => [k, [d.label,
+        d.supersededByAd ? game.i18n.localize('SACADIA.Defense.AD') : '',
+        shifts[k] ? `${game.i18n.localize('SACADIA.Defense.Now')} ${d.value}` : ''].filter(Boolean).join(' — ')]));
+    }
     // Short defense labels for the compact header readouts (the full name is in each tile's tooltip).
     context.defShort = Object.fromEntries(['ad', 'pd', 'td', 'md', 'dr']
       .map((k) => [k, game.i18n.localize(`SACADIA.Defense.${k.toUpperCase()}Short`)]));
@@ -253,7 +275,14 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       context.crackedRolls = actor.system.professionResources?.oracle?.cracked ?? [];
     }
 
-    // (Backstory tab uses plain textareas bound directly to the raw fields — no enrichment needed.)
+    // The Story (an NPC's notes) is rich text, shown as written; the background prompts are plain textareas bound to their
+    // fields. A story typed while its box was a plain one has no markup: its line breaks become paragraphs.
+    const story = actor.system.biography ?? '';
+    const storyHtml = /<[a-z][^>]*>/i.test(story) ? story
+      : story.split(/\n{2,}/).filter((para) => para.trim()).map((para) => `<p>${esc(para).replace(/\n/g, '<br>')}</p>`).join('');
+    context.story = { value: storyHtml,
+      enriched: await foundry.applications.ux.TextEditor.implementation.enrichHTML(storyHtml,
+        { secrets: actor.isOwner, rollData: actor.getRollData(), relativeTo: actor }) };
 
     // Active effects.
     context.effects = prepareActiveEffectCategories(actor.allApplicableEffects());
@@ -417,18 +446,20 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   }
 
   /**
-   * Group the actor's embedded `ability` Items into the four Abilities-tab sub-lists by tag.
-   * @returns {Record<string, {label: string, items: Item[]}>}
+   * Group the actor's embedded `ability` Items into the Abilities-tab sub-lists by tag, in the order they're reached
+   * for in a fight: what's used (actions, reactions and boosts, Lore, the basic actions), then what's only read (the
+   * passives). A group with nothing in it is left out; a folded one keeps its heading and count.
+   * @returns {Record<string, {label: string, items: object[], collapsed: boolean}>}
    */
   async #prepareAbilityGroups() {
     const groups = {
       active: { label: 'SACADIA.AbilityGroup.Active', items: [] },
-      passive: { label: 'SACADIA.AbilityGroup.Passive', items: [] },
       reactionsBoosts: { label: 'SACADIA.AbilityGroup.ReactionsBoosts', items: [] },
       lore: { label: 'SACADIA.AbilityGroup.Lore', items: [] },
       // The book's basic actions & reactions (Kick, Block, the Opportunity Attacks …), auto-granted to
       // every character — kept in their own list so they don't crowd the profession abilities.
       basic: { label: 'SACADIA.AbilityGroup.Basic', items: [] },
+      passive: { label: 'SACADIA.AbilityGroup.Passive', items: [] },
     };
     for (const item of this.actor.items) {
       if (item.type !== 'ability') continue;
@@ -440,7 +471,32 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       else if (['reaction', 'boost'].includes(tag)) groups.reactionsBoosts.items.push(vm);
       else if (tag === 'lore') groups.lore.items.push(vm);
     }
+    const folded = this.#foldedSections();
+    for (const [key, group] of Object.entries(groups)) {
+      if (!group.items.length) delete groups[key];
+      else group.collapsed = folded.has(key);
+    }
     return groups;
+  }
+
+  /** The Abilities tab's folded sections (ability groups, the basic-action palette), kept per character in this browser. */
+  #foldedSections() {
+    if (!this.#folded) {
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem(`sacadia.folded.${this.actor.id}`) ?? '[]'); } catch { /* unreadable: nothing folded */ }
+      this.#folded = new Set(Array.isArray(saved) ? saved : []);
+    }
+    return this.#folded;
+  }
+
+  /** Fold or unfold a section of the Abilities tab (its heading is the switch). */
+  static #onToggleSection(event, target) {
+    const key = target.dataset.section;
+    if (!key) return;
+    const folded = this.#foldedSections();
+    if (!folded.delete(key)) folded.add(key);
+    try { localStorage.setItem(`sacadia.folded.${this.actor.id}`, JSON.stringify([...folded])); } catch { /* private window: this session only */ }
+    this.render({ parts: ['abilities'] });
   }
 
   /**
@@ -713,6 +769,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
         if (v) rows.push(row(a.name, fmt(v)));
       }
       for (const el of effectLines[def] ?? []) rows.push(row(el.label, fmt(el.value)));
+      if (sys.conditionDefense?.[def]) rows.push(row(game.i18n.localize('SACADIA.Defense.TipConditions'), fmt(sys.conditionDefense[def])));
       if (entry.cappedStat && maxStat != null) {
         rows.push(`<div class="tip-note">${esc(game.i18n.format('SACADIA.Defense.TipCapped', { cap: maxStat }))}</div>`);
       }
@@ -723,6 +780,28 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       tips[def] = `<div class="sac-tip">${rows.join('')}</div>`;
     }
     return tips;
+  }
+
+  /**
+   * How far each defense is from its usual self right now. A character's: what its leveled conditions do
+   * (`conditionDefense`, base-actor.mjs) plus the Active Effects that come and go (token states such as Prone or Cover,
+   * buffs others gave it, anything with a duration); armor, runes and passives are the usual self. An NPC's: the
+   * difference from its stat block's number (conditions, effects, and Rend on its armor).
+   * @returns {Record<string, number>}
+   */
+  #defenseShifts() {
+    const sys = this.actor.system;
+    const defs = Object.entries(sys.defenses ?? {});
+    if (this.actor.type !== 'character') return Object.fromEntries(defs.map(([k, d]) => [k, (d.value ?? 0) - (d.base ?? 0)]));
+    const shifts = Object.fromEntries(defs.map(([k]) => [k, sys.conditionDefense?.[k] ?? 0]));
+    for (const e of this.actor.appliedEffects ?? []) {
+      if (e.disabled || !(e.isTemporary || e.statuses?.size || e.flags?.sacadia?.grantedBy)) continue;
+      for (const c of e.changes ?? []) {
+        const m = /^system\.bonuses\.defense\.(\w+)$/.exec(c.key ?? '');
+        if (m && m[1] in shifts) shifts[m[1]] += Number(c.value) || 0;
+      }
+    }
+    return shifts;
   }
 
   /** Group the leveled conditions by CONFIG group for the Stats-tab tracker. */
@@ -1208,8 +1287,29 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     return true;
   }
 
-  /** Log a basic action (Move/Steady/Attack/…) from the tracker's preset palette. */
+  /**
+   * The character's own abilities that carry out a basic action (its `uses`, config.mjs): a weapon's attacks for Attack,
+   * else the basic ability of that catalog id (Kick, Rend Armor, Help).
+   * @returns {Item[]}
+   */
+  #basicAbilities(key) {
+    const uses = CONFIG.SACADIA.basicActions[key]?.uses;
+    if (!uses) return [];
+    return this.actor.items.filter((i) => i.type === 'ability'
+      && (uses === 'weaponAttack' ? !!i.flags?.sacadia?.weaponAttack : i.flags?.sacadia?.catalogId === uses));
+  }
+
+  /**
+   * A basic action from the palette. With an ability of the character's own for it, the chip uses that ability (asking
+   * which, should there be several attacks), so its roll is made and its cost paid once; without one (Move, Steady, an
+   * NPC's Kick …) the action is noted in the turn's log with its AP and limbs.
+   */
   static async #onLogBasicAction(event, target) {
+    const own = this.#basicAbilities(target.dataset.basic);
+    if (own.length) {
+      const item = own.length === 1 ? own[0] : await SacadiaActorSheet.#pickAbility(own);
+      return item ? this.#use.useAbility(item) : undefined;
+    }
     const preset = CONFIG.SACADIA.basicActions[target.dataset.basic];
     // Keyed `basic:<id>` so a turn's basic actions are countable / gateable (`self:used:basic:fiveFootAdjust`,
     // `@combat.basic.fiveFootAdjust` — Glidestep, Whisperglide).
@@ -1470,6 +1570,55 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     }
   }
 
+  /**
+   * Make the sheet's action controls work from the keyboard. They are `<a data-action>` (no `href`), which Tab skips and
+   * Enter ignores: each becomes a tab stop with a button's role (a tab's, on the tab bar) and a name for a screen reader
+   * when it's only an icon; Enter and Space click the focused one. Using one redraws the sheet, so the control that was
+   * used is found again afterwards and given the focus back.
+   */
+  #keyboardControls() {
+    const root = this.element;
+    for (const el of root.querySelectorAll('a[data-action]')) {
+      if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+      const tab = !!el.closest('.sheet-tabs');
+      if (!el.hasAttribute('role')) el.setAttribute('role', tab ? 'tab' : 'button');
+      if (tab) el.setAttribute('aria-selected', String(el.classList.contains('active')));
+      // An icon alone needs a name (an ability's icon, whose only text is its AP cost, takes the ability's).
+      if (!el.hasAttribute('aria-label') && (!el.textContent.trim() || el.matches('.ability-use'))) {
+        const name = el.closest('[data-item-id]')?.querySelector('.ability-name, .inv-name')?.textContent.trim();
+        const what = el.getAttribute('title') || el.dataset.tooltip || '';
+        const label = el.matches('.ability-use') ? (name || what) : (what && name ? `${what}: ${name}` : (what || name));
+        if (label) el.setAttribute('aria-label', label);
+      }
+    }
+    root.querySelector('.sheet-tabs')?.setAttribute('role', 'tablist');
+    if (!root.dataset.sacKeys) {
+      root.dataset.sacKeys = '1';
+      root.addEventListener('keydown', (ev) => {
+        if ((ev.key !== 'Enter' && ev.key !== ' ') || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        const el = ev.target instanceof HTMLElement && ev.target.matches('a[data-action]') ? ev.target : null;
+        if (!el) return;
+        ev.preventDefault();
+        this.#refocus = { ...SacadiaActorSheet.#controlKey(el), at: Date.now() };
+        el.click();
+      });
+    }
+    // Hand the focus back to the control a key press used, now that it has been drawn again: only when the redraw left
+    // the focus nowhere (a prompt the action opened keeps it), and for each redraw the key press sets off (one action
+    // can redraw the sheet several times: the update, then what follows from it), which the two seconds cover.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (this.#refocus && lost && Date.now() - this.#refocus.at < 2000) {
+      [...root.querySelectorAll(`a[data-action="${this.#refocus.action}"]`)]
+        .find((el) => SacadiaActorSheet.#controlKey(el).id === this.#refocus.id)?.focus({ preventScroll: true });
+    }
+  }
+
+  /** What tells one action control from another across a redraw: its action, its data attributes and the item it's on. */
+  static #controlKey(el) {
+    const data = Object.entries(el.dataset).filter(([k]) => !k.startsWith('tooltip')).map(([k, v]) => `${k}=${v}`).sort().join('|');
+    return { action: el.dataset.action, id: `${data}#${el.closest('[data-item-id]')?.dataset.itemId ?? ''}#${el.closest('[data-effect-id]')?.dataset.effectId ?? ''}` };
+  }
+
   /** @override — refresh range markers each render, and (once) hook target/token changes to keep them live. */
   _onRender(context, options) {
     super._onRender(context, options);
@@ -1505,6 +1654,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     }
     this.#refreshRangeMarkers();
     this.#restoreBioSizes();
+    this.#keyboardControls();
     if (!this.#rangeHooks) {
       this.#rangeHooks = [
         ['targetToken', Hooks.on('targetToken', () => this.#refreshRangeMarkers())],
@@ -1524,6 +1674,20 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     for (const [name, id] of this.#rangeHooks ?? []) Hooks.off(name, id);
     this.#rangeHooks = null;
     this.#tokenPos.clear();
+  }
+
+  /** Ask which of several abilities to use (the palette's Attack, with more than one weapon at hand). */
+  static async #pickAbility(items) {
+    const id = await sacDialog.wait({
+      window: { title: game.i18n.localize('SACADIA.BasicAction.PickTitle') },
+      content: `<p>${game.i18n.localize('SACADIA.BasicAction.PickHint')}</p>`,
+      buttons: [
+        ...items.map((i) => ({ action: i.id, label: i.name, callback: () => i.id })),
+        { action: 'none', label: game.i18n.localize('Cancel'), callback: () => 'none' },
+      ],
+      rejectClose: false,
+    });
+    return id && id !== 'none' ? items.find((i) => i.id === id) ?? null : null;
   }
 
   static async #pickBoost(boosts) {

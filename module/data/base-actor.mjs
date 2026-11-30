@@ -674,6 +674,9 @@ export default class SacadiaActorBase extends SacadiaDataModel {
   }
 
   _applyConditionEffects() {
+    // What the leveled conditions do to the defenses is also kept apart (`conditionDefense`), for the sheet: a defense
+    // they're moving is tinted there, and its tooltip says by how much.
+    const defenseBefore = { ...this.bonuses.defense };
     // Glory of Storms also lifts the simple conditions' standing penalties (Prone / Blinded to-hit),
     // which arrive as Active Effect changes before this fold.
     if ((this.parent?.getFlag?.('sacadia', 'turnFlags') ?? {}).ignoreConditions) {
@@ -713,6 +716,7 @@ export default class SacadiaActorBase extends SacadiaDataModel {
         // `resource` (Fatigue→ap.max) is applied in the character progression; `turnDamage` in combat.
       }
     }
+    this.conditionDefense = Object.fromEntries(Object.keys(defenseBefore).map((k) => [k, this.bonuses.defense[k] - defenseBefore[k]]));
   }
 
   /** Localized label + signed display string for each stat. */

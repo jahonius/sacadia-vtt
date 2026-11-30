@@ -576,7 +576,9 @@ SACADIA.exhaustionIcons = {
  * Basic actions everyone can take (book p.237), as presets for the action-economy tracker: an AP
  * cost plus the limbs they occupy. Pushed to the turn log via the "log basic action" buttons so
  * implicit actions (moving, steadying) count against AP alongside abilities.
- * @type {Record<string, {label: string, ap: number, limbs: string[]}>}
+ * `uses`: the character's own ability that carries the action out, when it has one (a basic ability's catalog id, or
+ * `weaponAttack` for a weapon's attacks): its palette chip then uses that ability instead of only logging the action.
+ * @type {Record<string, {label: string, ap: number, limbs: string[], kind: string, uses?: string}>}
  */
 // The Basic Actions everyone can take (book pp.237–239). AP/limb costs follow the book's action
 // superscripts: most are 1-AP Actions; the two Boosts (5-Foot Adjust, Hurdle) cost 0 AP. The
@@ -589,13 +591,13 @@ SACADIA.basicActions = {
   drop: { label: 'SACADIA.BasicAction.Drop', ap: 1, limbs: ['leg'], kind: 'move' },
   hurdle: { label: 'SACADIA.BasicAction.Hurdle', ap: 0, limbs: ['leg'], kind: 'move' },
   disengage: { label: 'SACADIA.BasicAction.Disengage', ap: 1, limbs: ['leg'], kind: 'move' },
-  attack: { label: 'SACADIA.BasicAction.Attack', ap: 1, limbs: ['oneArm'], kind: 'offense' },
-  kick: { label: 'SACADIA.BasicAction.Kick', ap: 1, limbs: ['leg'], kind: 'offense' },
-  rendArmor: { label: 'SACADIA.BasicAction.RendArmor', ap: 1, limbs: ['oneArm'], kind: 'offense' },
+  attack: { label: 'SACADIA.BasicAction.Attack', ap: 1, limbs: ['oneArm'], kind: 'offense', uses: 'weaponAttack' },
+  kick: { label: 'SACADIA.BasicAction.Kick', ap: 1, limbs: ['leg'], kind: 'offense', uses: 'basic_kick' },
+  rendArmor: { label: 'SACADIA.BasicAction.RendArmor', ap: 1, limbs: ['oneArm'], kind: 'offense', uses: 'basic_rend_armor' },
   switchItem: { label: 'SACADIA.BasicAction.SwitchItem', ap: 1, limbs: ['oneArm'], kind: 'offense' },
   steady: { label: 'SACADIA.BasicAction.Steady', ap: 1, limbs: [], kind: 'utility' },
   hide: { label: 'SACADIA.BasicAction.Hide', ap: 1, limbs: [], kind: 'utility' },
-  help: { label: 'SACADIA.BasicAction.Help', ap: 1, limbs: [], kind: 'utility' },
+  help: { label: 'SACADIA.BasicAction.Help', ap: 1, limbs: [], kind: 'utility', uses: 'basic_help' },
   makeTraitCheck: { label: 'SACADIA.BasicAction.MakeTraitCheck', ap: 1, limbs: [], kind: 'utility' },
   focus: { label: 'SACADIA.BasicAction.Focus', ap: 1, limbs: ['focus'], kind: 'utility' },
   holdAction: { label: 'SACADIA.BasicAction.HoldAction', ap: 1, limbs: [], kind: 'utility' },

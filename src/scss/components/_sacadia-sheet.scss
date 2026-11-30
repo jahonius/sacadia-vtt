@@ -46,7 +46,7 @@
 .sheet-tabs .tab-count {
   display: inline-grid; place-items: center; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; margin-left: 0.15rem;
   border-radius: 9px; background: var(--sac-blood-deep); color: #f3d9da;
-  font-family: var(--sac-font-ui); font-size: 0.65rem; font-weight: 700; vertical-align: 0.1em;
+  font-family: var(--sac-font-ui); font-size: var(--sac-fs-micro); font-weight: 700; vertical-align: 0.1em;
   // Its own line height: the tab label's (26px) is taller than the disc, and an overflowing line box is placed at the
   // top rather than centered, which sat the digit low.
   line-height: 1;
@@ -80,7 +80,7 @@
     height: auto;
     padding: 0;
     font-family: var(--sac-font-display);
-    font-size: 1.45rem;
+    font-size: var(--sac-fs-xl);
     font-weight: 700;
     line-height: 1.25;
     color: var(--sac-gold-hi);
@@ -96,7 +96,7 @@
   .identity-line {
     margin-top: -0.45rem;
     font-family: var(--sac-font-display);
-    font-size: 0.95rem;
+    font-size: var(--sac-fs-md);
     color: var(--sac-text);
     white-space: nowrap;
     overflow: hidden;
@@ -118,7 +118,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.3rem;
-    .vital-num { font-size: 1.05rem; font-weight: bold; color: var(--sac-gold-hi); font-variant-numeric: lining-nums tabular-nums; }
+    .vital-num { font-size: var(--sac-fs-md); font-weight: bold; color: var(--sac-gold-hi); font-variant-numeric: lining-nums tabular-nums; }
   }
   .hp-vital { min-width: 0; }
   .hp-readout {
@@ -130,8 +130,8 @@
     .sac-label { margin-right: 0.35rem; }
     // Current Health is the number that matters; the maximum is context.
     .hp-cur, .hp-max { font-family: var(--sac-font-display); font-weight: 700; }
-    .hp-cur { font-size: 1.65rem; line-height: 1; color: var(--sac-gold-hi); }
-    .hp-max { font-size: 1rem; color: var(--sac-dim); }
+    .hp-cur { font-size: var(--sac-fs-xl); line-height: 1; color: var(--sac-gold-hi); }
+    .hp-max { font-size: var(--sac-fs-md); color: var(--sac-dim); }
     // Sized to the number where the browser supports it (Chromium), a fixed width elsewhere.
     .hp-cur, input.hp-max { width: 2.8rem; field-sizing: content; min-width: 1.6ch; }
     .hp-cur { text-align: right; }
@@ -146,7 +146,7 @@
       align-self: center;
       cursor: help;
       font-family: var(--sac-font-ui);
-      font-size: 0.68rem;
+      font-size: var(--sac-fs-micro);
       font-weight: 700;
       color: var(--sac-gold-hi);
       background: rgba(212, 165, 60, 0.16);
@@ -164,13 +164,13 @@
   }
   // AP as bolts (as on an ability's icon), reactions as round pips, so the two tracks read apart at a glance.
   .ap-pips { gap: 0.1rem; }
-  .ap-pip { font-size: 0.95rem; line-height: 1; color: var(--sac-line-strong); }
+  .ap-pip { font-size: var(--sac-fs-md); line-height: 1; color: var(--sac-line-strong); }
   .ap-pip.on { color: var(--sac-gold); filter: drop-shadow(0 0 3px rgba(212, 165, 60, 0.45)); }
   .reaction-pips .sac-pip { border-radius: 50%; }
   .vital.lore .vital-num {
     display: flex; align-items: baseline;
     input { width: 1.4rem; height: auto; padding: 0; font: inherit; color: inherit; text-align: right; }
-    small { font-size: 0.75rem; font-weight: 400; color: var(--sac-dim); }
+    small { font-size: var(--sac-fs-xs); font-weight: 400; color: var(--sac-dim); }
   }
   // On Health's line: a brain glyph and six smaller pips (the name is in the tooltip), so it fits beside temp HP.
   .madness-track {
@@ -180,8 +180,8 @@
     .sac-pips { gap: 0.18rem; }
     .sac-pip { width: 0.72rem; height: 0.72rem; }
     .insane-note {
-      font-size: 0.66rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-      color: var(--sac-blood);
+      font-size: var(--sac-fs-micro); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--sac-blood-hi);
     }
   }
 
@@ -199,13 +199,13 @@
 
     .readout-value {
       font-family: var(--sac-font-display);
-      font-size: 1.15rem;
+      font-size: var(--sac-fs-lg);
       font-weight: 700;
       line-height: 1.1;
       color: var(--sac-text);
       font-variant-numeric: lining-nums tabular-nums;
       white-space: nowrap;
-      small { font-family: var(--sac-font-ui); font-size: 0.66rem; font-weight: 400; color: var(--sac-dim); }
+      small { font-family: var(--sac-font-ui); font-size: var(--sac-fs-micro); font-weight: 400; color: var(--sac-dim); }
     }
     input.readout-value { width: 100%; max-width: 3rem; }
     .readout-value input { width: 1.6rem; font: inherit; color: inherit; }
@@ -218,21 +218,37 @@
     box-shadow: inset 0 1px 0 rgba(234, 217, 176, 0.05), 0 1px 0 rgba(0, 0, 0, 0.35);
     .readout { background: none; border-radius: 0; padding: 0.26rem 0.1rem; }
     .readout + .readout { border-left: 1px solid var(--sac-line); }
-    .readout-value { font-size: 1.3rem; }
+    .readout-value { font-size: var(--sac-fs-lg); }
   }
   .ledger {
     min-width: 0; align-items: center;
     .readout { background: none; padding: 0 0.2rem; }
     .readout + .readout { border-left: 1px solid var(--sac-line); }
-    .readout-value { font-size: 1.05rem; }
+    .readout-value { font-size: var(--sac-fs-md); }
   }
   // Superseded by AD: the defense's own value is moot (AD, being higher, applies), so dim it and flag the winner with
   // a small gold `AD`. Red stays reserved for genuinely bad states.
   .readout.superseded .readout-value { color: var(--sac-dim); }
+  // Moved right now by conditions, token states or others' buffs (the tooltip itemizes it): down red, up green. It
+  // outranks the superseded dimming: a defense pushed under AD is still worth a look.
+  .readout.shifted-down span.readout-value { color: var(--sac-blood-hi); }
+  .readout.shifted-up span.readout-value { color: var(--sac-success-hi); }
+  // An NPC's box holds the stat block's number; what attacks roll against meanwhile sits beside it.
+  .npc-defense {
+    display: flex; align-items: baseline; justify-content: center; gap: 0.15rem; width: 100%;
+    input.readout-value { flex: 0 1 2.6rem; min-width: 1.6rem; }
+    .now {
+      font-family: var(--sac-font-ui); font-size: var(--sac-fs-xs); font-weight: 700; white-space: nowrap;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    .now::before { content: "\2192\00a0"; font-weight: 400; color: var(--sac-dim); }
+  }
+  .readout.shifted-down .now { color: var(--sac-blood-hi); }
+  .readout.shifted-up .now { color: var(--sac-success-hi); }
   .ad-mark {
     margin-left: 0.1rem;
     font-family: var(--sac-font-ui);
-    font-size: 0.5rem;
+    font-size: var(--sac-fs-micro);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--sac-gold);
@@ -249,6 +265,10 @@
     .sac-field.narrow { flex: 0 0 4.2rem; }
   }
 }
+
+// The narrowest an actor sheet works at: below this the six tabs run off the bar, and the header's Health line (with
+// temporary HP and the Madness track on it) runs into AP, Reaction and Lore.
+&.actor { min-width: 690px; }
 
 // An actor's portrait runs the header's full height, so the sheet shows who it's for (item sheets keep a small image).
 // It's framed like the icons: a bronze edge with a fine gold ring inside.
@@ -301,7 +321,7 @@
       cursor: pointer; transition: border-color 0.12s ease, box-shadow 0.12s ease;
       .use-overlay {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-        background: rgba(20, 14, 6, 0.55); color: var(--sac-gold-hi); font-size: 1.2rem;
+        background: rgba(20, 14, 6, 0.55); color: var(--sac-gold-hi); font-size: var(--sac-fs-lg);
         opacity: 0; transition: opacity 0.12s ease;
       }
       &:hover, &:focus-visible { border-color: var(--sac-gold); box-shadow: 0 0 6px rgba(212, 165, 60, 0.45); .use-overlay { opacity: 1; } }
@@ -309,7 +329,7 @@
     .stat-body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; }
 
     .stat-name {
-      font-size: 0.68rem;
+      font-size: var(--sac-fs-micro);
       font-weight: 700;
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -322,7 +342,7 @@
       padding: 0;
       text-align: left;
       font-family: var(--sac-font-display);
-      font-size: 1.45rem;
+      font-size: var(--sac-fs-xl);
       font-weight: 700;
       line-height: 1.1;
       color: var(--sac-text);
@@ -358,19 +378,19 @@
     input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
 
     .expertise-icon {
-      font-size: 1.1rem;
+      font-size: var(--sac-fs-md);
       color: var(--sac-dim);
       transition: color 0.12s ease, filter 0.12s ease;
     }
     .expertise-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
     .expertise-trait {
       font-family: var(--sac-font-display);
-      font-size: 0.9rem;
+      font-size: var(--sac-fs-md);
       letter-spacing: 0.03em;
       color: var(--sac-text);
     }
     .expertise-sub {
-      font-size: 0.6rem;
+      font-size: var(--sac-fs-micro);
       letter-spacing: 0.05em;
       text-transform: uppercase;
       color: var(--sac-dim);
@@ -391,7 +411,7 @@
 
   .expertise-empty {
     margin: 0.2rem 0;
-    font-size: 0.78rem;
+    font-size: var(--sac-fs-xs);
     font-style: italic;
     color: var(--sac-dim);
   }
@@ -409,16 +429,16 @@
   display: grid; grid-template-columns: minmax(7rem, 9rem) 2.6rem 1fr; align-items: baseline; gap: 0.6rem;
   padding: 0.4rem 0.6rem; border-radius: 4px; background: var(--sac-panel);
   .held-name {
-    font-family: var(--sac-font-display); font-size: 0.98rem; font-weight: 700; color: var(--sac-gold-hi); cursor: pointer;
-    .resist-cue { font-size: 0.65rem; color: var(--sac-dim); }
+    font-family: var(--sac-font-display); font-size: var(--sac-fs-md); font-weight: 700; color: var(--sac-gold-hi); cursor: pointer;
+    .resist-cue { font-size: var(--sac-fs-micro); color: var(--sac-dim); }
     &:hover .resist-cue { color: var(--sac-gold); }
   }
-  .held-level { font-family: var(--sac-font-display); font-size: 1.25rem; font-weight: 700; line-height: 1; text-align: center; color: var(--sac-blood); }
-  .held-rule { font-size: 0.8rem; line-height: 1.35; color: var(--sac-text); }
+  .held-level { font-family: var(--sac-font-display); font-size: var(--sac-fs-lg); font-weight: 700; line-height: 1; text-align: center; color: var(--sac-blood); }
+  .held-rule { font-size: var(--sac-fs-sm); line-height: 1.35; color: var(--sac-text); }
   // A token state (Prone, Height …) and a buff from another creature: the kind as a small word where a level would be;
   // a state's name in parchment, a buff's in gold (it's helping).
   &.state, &.buff {
-    .held-level { font-family: var(--sac-font-ui); font-size: 0.6rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+    .held-level { font-family: var(--sac-font-ui); font-size: var(--sac-fs-micro); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
   }
   &.buff .held-rule { color: var(--sac-dim); }
   // Tone, mildly: the name and the level / kind take it over a faint tint; the rule stays parchment. Debuffs red, buffs
@@ -429,7 +449,7 @@
     .held-name { color: #94d4a6; } .held-level { color: #6fbf85; } }
   &.tone-neutral { .held-name { color: var(--sac-text); } .held-level { color: var(--sac-dim); } }
 }
-.held-empty { margin: 0; font-size: 0.85rem; font-style: italic; color: var(--sac-dim); }
+.held-empty { margin: 0; font-size: var(--sac-fs-sm); font-style: italic; color: var(--sac-dim); }
 
 .conditions .condition-group {
   margin-bottom: 0.55rem;
@@ -438,7 +458,7 @@
     margin: 0 0 0.3rem;
     padding-bottom: 0.15rem;
     font-family: var(--sac-font-ui);
-    font-size: 0.62rem;
+    font-size: var(--sac-fs-micro);
     font-weight: 600;
     letter-spacing: 0.13em;
     text-transform: uppercase;
@@ -457,7 +477,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0.14rem 0.45rem;
+    padding: 0 0.15rem 0 0.45rem; // the steppers (24px) give the row its height
     border: 1px solid transparent;
     border-radius: 4px;
     background: var(--sac-panel);
@@ -469,22 +489,24 @@
     .condition-name {
       display: flex; align-items: center; gap: 0.25rem;
       min-width: 0;
-      font-size: 0.8rem;
+      font-size: var(--sac-fs-sm);
       color: var(--sac-dim);
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       cursor: pointer;
-      &:hover { color: var(--sac-text); .resist-cue { opacity: 0.9; color: var(--sac-gold); } }
+      &:hover { color: var(--sac-text); .resist-cue { color: var(--sac-gold); } }
     }
-    .resist-cue { font-size: 0.62rem; opacity: 0.28; transition: opacity 0.1s, color 0.1s; }
+    .resist-cue { font-size: var(--sac-fs-micro); color: var(--sac-dim); transition: color 0.1s; }
 
     .condition-track {
-      display: flex; align-items: center; gap: 0.25rem; flex: 0 0 auto;
+      display: flex; align-items: center; gap: 0; flex: 0 0 auto;
+      // Each stepper is a 24px target, in the secondary ink at full strength (it was a faded 11px glyph).
       a {
+        display: grid; place-items: center;
+        min-width: 1.5rem; min-height: 1.5rem;
         cursor: pointer;
-        font-size: 0.68rem;
+        font-size: var(--sac-fs-micro);
         color: var(--sac-dim);
-        opacity: 0.4;
-        padding: 0 0.1rem;
+        border-radius: 3px;
       }
       .condition-value {
         min-width: 1.1rem; text-align: center;
@@ -493,7 +515,7 @@
         color: var(--sac-dim);
       }
     }
-    &:hover .condition-track a { opacity: 1; &:hover { color: var(--sac-gold-hi); } }
+    .condition-track a:hover { color: var(--sac-gold-hi); background: rgba(212, 165, 60, 0.1); }
 
     &.active {
       border-color: var(--sac-blood);
@@ -515,7 +537,7 @@
     margin: 0 0 0.3rem;
     padding-bottom: 0.15rem;
     font-family: var(--sac-font-ui);
-    font-size: 0.62rem;
+    font-size: var(--sac-fs-micro);
     font-weight: 600;
     letter-spacing: 0.13em;
     text-transform: uppercase;
@@ -536,20 +558,21 @@
   .talent {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.08rem 0.3rem;
+    gap: 0.2rem;
+    padding: 0 0.3rem 0 0.1rem; // the checkbox's target (24px) gives the row its height
     border-radius: 4px;
 
     &:hover { background: rgba(212, 165, 60, 0.06); }
 
     .prof-toggle {
-      display: flex;
+      display: flex; align-items: center; justify-content: center;
+      min-width: 1.5rem; min-height: 1.5rem; cursor: pointer;
       input { width: 0.8rem; height: 0.8rem; margin: 0; accent-color: var(--sac-gold); }
     }
     .talent-name {
       flex: 1;
       min-width: 0;
-      font-size: 0.8rem;
+      font-size: var(--sac-fs-sm);
       color: var(--sac-dim);
       cursor: pointer;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -557,11 +580,10 @@
     }
     .talent-stat {
       flex: 0 0 auto;
-      font-size: 0.58rem;
+      font-size: var(--sac-fs-micro);
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--sac-dim);
-      opacity: 0.65;
     }
 
     // Trained: the row advances — gold name, lit stat tag.
@@ -600,10 +622,11 @@
       border-radius: 3px;
       color: var(--sac-text);
       font-family: var(--sac-font-display);
-      font-size: 0.85rem;
+      font-size: var(--sac-fs-sm);
       &:focus { border-color: var(--sac-gold-lo); outline: none; }
     }
-    .sac-label a { margin-left: 0.3rem; color: var(--sac-gold-lo); &:hover { color: var(--sac-gold); } }
+    // (24px targets that leave the label's line as it is: the extra height is taken back in the margins.)
+    .sac-label a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin: -0.4rem 0 -0.4rem 0.1rem; color: var(--sac-gold-mid); &:hover { color: var(--sac-gold); } }
   }
 }
 
@@ -614,7 +637,7 @@
   gap: 0.35rem;
   margin: -0.3rem 0 0.7rem;
   padding: 0 0.6rem;
-  font-size: 0.85rem;
+  font-size: var(--sac-fs-sm);
 
   .origin-line {
     display: flex;
@@ -636,7 +659,7 @@
     }
   }
   .origin-laws {
-    h4 { margin: 0.2rem 0; font-family: var(--sac-font-display); font-size: 0.9rem; color: var(--sac-gold-lo); border: none; }
+    h4 { margin: 0.2rem 0; font-family: var(--sac-font-display); font-size: var(--sac-fs-md); color: var(--sac-gold-lo); border: none; }
     ul { margin: 0; padding-left: 1.1rem; }
     li { margin: 0.12rem 0; line-height: 1.35; }
   }
@@ -661,13 +684,13 @@
   }
   .bio-label {
     font-family: var(--sac-font-display);
-    font-size: 0.9rem;
+    font-size: var(--sac-fs-md);
     letter-spacing: 0.03em;
     color: var(--sac-gold);
   }
   .bio-hint {
     min-width: 0;
-    font-size: 0.68rem;
+    font-size: var(--sac-fs-micro);
     font-style: italic;
     color: var(--sac-dim);
   }
@@ -689,7 +712,7 @@
     border-radius: 4px;
     color: var(--sac-text);
     font-family: var(--sac-font-ui);
-    font-size: 0.85rem;
+    font-size: var(--sac-fs-sm);
     line-height: 1.45;
 
     &:focus { border-color: var(--sac-gold-lo); outline: none; }
@@ -708,10 +731,10 @@
     justify-content: space-between;
     align-items: flex-end;
     gap: 0.5rem;
-    a { cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+    a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
   }
   .inv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
-  .inv-empty { opacity: 0.55; font-style: italic; font-size: 0.8rem; padding: 0.15rem 0; }
+  .inv-empty { font-style: italic; font-size: var(--sac-fs-sm); color: var(--sac-dim); padding: 0.15rem 0; }
 }
 
 // One row per item: equip toggle, icon, the name over its facts, then the storage slot; edit/delete on hover.
@@ -724,7 +747,7 @@
 
   &:hover { background: rgba(212, 165, 60, 0.07); }
   &.equipped { background: var(--sac-panel); }
-  .equip-toggle { flex: 0 0 auto; cursor: pointer; color: var(--sac-dim); }
+  .equip-toggle { flex: 0 0 auto; display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin-left: -0.2rem; cursor: pointer; color: var(--sac-dim); }
   &.equipped .equip-toggle { color: var(--sac-gold); }
   .inv-img { flex: 0 0 36px; width: 36px; height: 36px; border: none; border-radius: 3px; object-fit: cover; }
   // Foundry's white item glyphs, tinted gold like the ability cards' (src/scss: .ability-use img[src$=".svg"]).
@@ -735,23 +758,27 @@
   .inv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
   .inv-title { display: flex; align-items: center; gap: 0.4rem; min-width: 0; }
   .inv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .inv-qty { font-size: 0.8rem; color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums; }
+  .inv-qty { font-size: var(--sac-fs-sm); color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums; }
   .inv-facts {
     display: flex; flex-wrap: wrap; gap: 0 0.6rem;
-    font-size: 0.72rem; color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums;
-    .fact-tag { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.64rem; color: var(--sac-olive); }
+    font-size: var(--sac-fs-xs); color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums;
+    .fact-tag { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; font-size: var(--sac-fs-micro); color: var(--sac-olive-hi); }
   }
+  // Every control is a 24px target.
   .inv-controls {
-    flex: 0 0 auto; display: flex; align-items: center; gap: 0.45rem;
-    a { cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+    flex: 0 0 auto; display: flex; align-items: center; gap: 0.15rem;
+    a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
   }
-  // Edit / delete only on hover or keyboard focus.
-  .hover-controls { display: flex; gap: 0.45rem; opacity: 0; transition: opacity 0.12s ease; }
+  // Sell / edit / delete only on hover or keyboard focus, in a column of fixed width: rows with two of them and rows
+  // with three keep their slot counts in line. Where nothing can hover (touch), they're always shown.
+  .hover-controls { display: flex; justify-content: flex-end; gap: 0; min-width: 4.5rem; opacity: 0; transition: opacity 0.12s ease; }
   &:hover .hover-controls, &:focus-within .hover-controls { opacity: 1; }
+  @media (hover: none) { .hover-controls { opacity: 1; } }
   .sac-chip.signature { color: var(--sac-gold-hi); border-color: var(--sac-gold-lo); i { color: var(--sac-gold); } }
   // Readied (in hand) or stored (in your bags), with the slots it takes; click to swap.
-  .storage-toggle {
-    font-size: 0.72rem; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; color: var(--sac-text);
+  a.storage-toggle {
+    display: inline-flex; align-items: center; justify-content: flex-end; min-width: 2.75rem; min-height: 1.5rem;
+    font-size: var(--sac-fs-xs); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; color: var(--sac-text);
     i { color: var(--sac-gold); margin-right: 0.1rem; }
     &.sis { color: var(--sac-dim); i { color: var(--sac-dim); } }
   }
@@ -760,14 +787,14 @@
 // --- Purse (Inventory tab): gold and silver coins, change, starting gold ---
 .purse {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; margin: 0.15rem 0 0.35rem;
-  font-size: 0.85rem; color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums;
+  font-size: var(--sac-fs-sm); color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums;
   > i { color: var(--sac-gold); font-size: 0.8rem; }
   label { display: inline-flex; align-items: center; gap: 0.25rem;
     input { width: 4.2rem; text-align: right; background: var(--sac-inset); border: 1px solid var(--sac-line); border-radius: 3px; color: var(--sac-text); } }
-  a { cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+  a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
   .purse-start { padding: 0.05rem 0.5rem; border: 1px solid var(--sac-gold-lo); border-radius: 10px; color: var(--sac-gold-hi); }
 }
-.inv-facts .fact-price { color: var(--sac-gold-lo); }
+.inv-facts .fact-price { color: var(--sac-gold-mid); }
 
 // --- Personal goods (rules/goods.mjs): a light source's flame (lit: warm), use one up, a lit chip ---
 .inv-row {
@@ -783,48 +810,48 @@
 // The gear sheet: value and its coin, slots given, a rune's choices.
 .gear-fields {
   select.coin { flex: 0 0 4.2rem; }
-  .unit { flex: 0 0 auto; color: var(--sac-dim); font-size: 0.8rem; }
+  .unit { flex: 0 0 auto; color: var(--sac-dim); font-size: var(--sac-fs-sm); }
   .rune-choices {
     select { flex: 0 0 5rem; }
     .rune-fixed { margin: 0.1rem 0 0.3rem; color: var(--sac-gold-hi); font-variant-numeric: lining-nums tabular-nums; }
-    .hint { margin: 0.3rem 0 0; color: var(--sac-dim); font-style: italic; font-size: 0.8rem; }
+    .hint { margin: 0.3rem 0 0; color: var(--sac-dim); font-style: italic; font-size: var(--sac-fs-sm); }
   }
 }
 
 // --- Influence (Character tab): a group, its points, spend ---
-h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin: -0.3rem 0 -0.3rem 0.2rem; font-size: var(--sac-fs-sm); cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
 .influence-list {
   list-style: none; margin: 0 0 0.7rem; padding: 0; display: flex; flex-direction: column; gap: 0.3rem;
   .influence-row { display: flex; align-items: center; gap: 0.5rem;
     input[type="text"] { flex: 1 1 auto; }
     .influence-value { flex: 0 0 3.2rem; width: 3.2rem; text-align: center; }
-    a { flex: 0 0 auto; cursor: pointer; color: var(--sac-dim); white-space: nowrap; font-size: 0.82rem; &:hover { color: var(--sac-gold-hi); }
+    a { flex: 0 0 auto; cursor: pointer; color: var(--sac-dim); white-space: nowrap; font-size: var(--sac-fs-sm); &:hover { color: var(--sac-gold-hi); }
       &.disabled { opacity: 0.4; pointer-events: none; } } }
-  .influence-empty { font-size: 0.82rem; color: var(--sac-dim); font-style: italic; }
+  .influence-empty { font-size: var(--sac-fs-sm); color: var(--sac-dim); font-style: italic; }
 }
 
 // --- Item slot counter (Inventory tab) ---
 .item-slots {
   display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; align-items: center; margin: 0.15rem 0 0.2rem;
-  font-size: 0.85rem; font-variant-numeric: lining-nums tabular-nums; color: var(--sac-dim);
+  font-size: var(--sac-fs-sm); font-variant-numeric: lining-nums tabular-nums; color: var(--sac-dim);
   .slot-count { display: inline-flex; align-items: baseline; gap: 0.35rem; cursor: help;
     .slot-val { white-space: nowrap; }
     i { color: var(--sac-gold); font-size: 0.75rem; }
     b { color: var(--sac-text); } }
-  &.overburdened .slot-count b { color: var(--sac-blood); }
+  &.overburdened .slot-count b { color: var(--sac-blood-hi); }
 }
 
 // --- Specialized talents (Stats tab) ---
 // Their own grid, two to a row rather than the talents' three: each holds a name, a talent and a rank, and in a third
 // of the width the name had no room left at all.
 .talent-group.specialties {
-  h4 a { cursor: pointer; margin-left: 0.3rem; }
+  h4 a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin: -0.35rem 0 -0.35rem 0.1rem; cursor: pointer; }
   .talent-list { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0.3rem 0.9rem; }
   .specialty { display: flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0.3rem;
     input[type="text"] { flex: 1 1 6rem; min-width: 6rem; }
-    select { flex: 0 0 7.5rem; min-width: 0; font-size: 0.8rem; }
+    select { flex: 0 0 7.5rem; min-width: 0; font-size: var(--sac-fs-sm); }
     .rank { flex: 0 0 2.6rem; width: 2.6rem; text-align: center; }
-    a { flex: 0 0 auto; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+    a { flex: 0 0 auto; display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
     // A rank a cultural talent or Heritage gives (its `source`).
     &.granted { box-shadow: inset 2px 0 0 var(--sac-gold-lo); } }
 }
@@ -843,9 +870,9 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     background: var(--sac-inset);
   }
   .header-fields { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
-  .charname { font-family: var(--sac-font-display); font-size: 1.3rem; }
+  .charname { font-family: var(--sac-font-display); font-size: var(--sac-fs-lg); }
   .item-type {
-    font-size: 0.65rem;
+    font-size: var(--sac-fs-micro);
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--sac-gold);
@@ -874,24 +901,54 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   }
 }
 
+// The Story (an NPC's notes) on the Character tab: the same well, the text as it was written; the pen opens the editor.
+.bio-story {
+  prose-mirror, > .prose {
+    display: block;
+    min-height: 6rem;
+    padding: 0.35rem 0.45rem;
+    background: var(--sac-inset);
+    border: 1px solid var(--sac-line);
+    border-radius: 4px;
+    font-size: var(--sac-fs-sm);
+    line-height: 1.45;
+    color: var(--sac-text);
+  }
+  prose-mirror.active { min-height: 16rem; }
+  .editor-content, > .prose {
+    h1, h2, h3, h4 { margin: 0.6rem 0 0.25rem; padding: 0; border: none; font-size: var(--sac-fs-md); }
+    p { margin: 0.3rem 0; }
+    ul, ol { margin: 0.3rem 0; padding-left: 1.3rem; }
+    > :first-child { margin-top: 0; }
+  }
+}
+
 // --- Abilities tab ---
-.abilities-top {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-  .add-ability { cursor: pointer; white-space: nowrap; }
+// A heading that folds its section (an ability group, the basic-action palette): the chevron says which way.
+.section-toggle {
+  cursor: pointer; color: inherit;
+  > i { display: inline-block; width: 0.85rem; font-size: 0.6rem; color: var(--sac-gold-mid); }
+  &:hover { color: var(--sac-text); > i { color: var(--sac-gold); } }
+}
+.ability-group.collapsed { margin-bottom: 0; }
+.tab > .ability-empty { margin: 0.6rem 0; font-style: italic; font-size: var(--sac-fs-sm); color: var(--sac-dim); }
+// The tab's foot: the CSP budget, and "+ Ability" (abilities are dragged in; a blank one is rarely made by hand).
+.abilities-foot {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+  margin-top: 0.6rem; padding-top: 0.4rem;
+  border-top: 1px solid var(--sac-line);
+  .add-ability { margin-left: auto; cursor: pointer; white-space: nowrap; font-size: var(--sac-fs-sm); color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
 }
 
 // Stat-block import dialog (DialogV2 content).
 .statblock-prompt {
-  .hint { margin: 0 0 0.4rem; font-size: 0.85rem; opacity: 0.85; }
+  .hint { margin: 0 0 0.4rem; font-size: var(--sac-fs-sm); opacity: 0.85; }
   textarea {
     width: 100%; min-height: 14rem; resize: vertical;
-    font-family: var(--sac-font-mono, monospace); font-size: 0.85rem; line-height: 1.4;
+    font-family: var(--sac-font-mono, monospace); font-size: var(--sac-fs-sm); line-height: 1.4;
   }
   .statblock-help {
-    margin-top: 0.5rem; font-size: 0.82rem;
+    margin-top: 0.5rem; font-size: var(--sac-fs-sm);
     summary { cursor: pointer; font-weight: bold; opacity: 0.85; &:hover { opacity: 1; } }
     .sbh-body {
       padding: 0.3rem 0.1rem 0;
@@ -901,13 +958,13 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     pre {
       margin: 0.15rem 0; padding: 0.4rem 0.55rem; overflow-x: auto;
       background: var(--sac-inset); border: 1px solid var(--sac-line); border-radius: 4px;
-      font-family: var(--sac-font-mono, monospace); font-size: 0.78rem; line-height: 1.4; white-space: pre;
+      font-family: var(--sac-font-mono, monospace); font-size: var(--sac-fs-xs); line-height: 1.4; white-space: pre;
       // App windows set user-select:none; re-enable it here so the reference text can be copied.
       user-select: text; -webkit-user-select: text; cursor: text;
     }
     .sbh-use-example {
       flex: 0 0 auto; cursor: pointer; white-space: nowrap;
-      font-size: 0.72rem; padding: 0.05rem 0.5rem; width: auto;
+      font-size: var(--sac-fs-xs); padding: 0.05rem 0.5rem; width: auto;
       i { margin-right: 0.15rem; }
     }
   }
@@ -934,15 +991,15 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     padding-left: 0.75rem; border-left: 1px solid var(--sac-line);
     .cp-pool {
       display: inline-flex; align-items: center; gap: 0.25rem;
-      label { font-size: 0.6rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sac-dim); }
+      label { font-size: var(--sac-fs-micro); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sac-dim); }
       // Ghost inputs, as in the header: the points left large in gold, the maximum small. !important + flex:none
       // beat Foundry's later-layer form-input width, which otherwise stretches these to full width.
       input {
         flex: 0 0 auto; height: auto; padding: 0; text-align: center;
         font-family: var(--sac-font-display); font-weight: 700;
       }
-      input.pool-cur { width: 1.9rem !important; font-size: 1.45rem; line-height: 1; color: var(--sac-gold-hi); text-align: right; }
-      input.pool-max { width: 1.5rem !important; font-size: 0.95rem; color: var(--sac-dim); text-align: left; }
+      input.pool-cur { width: 1.9rem !important; font-size: var(--sac-fs-xl); line-height: 1; color: var(--sac-gold-hi); text-align: right; }
+      input.pool-max { width: 1.5rem !important; font-size: var(--sac-fs-md); color: var(--sac-dim); text-align: left; }
       .sep { color: var(--sac-dim); }
     }
   }
@@ -954,7 +1011,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     > .sac-label { margin: 0; }
     select {
       flex: 0 0 auto; width: auto !important; padding: 0.05rem 0.3rem;
-      font-size: 0.82rem; color: var(--sac-text);
+      font-size: var(--sac-fs-sm); color: var(--sac-text);
       background: transparent; border: 1px solid transparent; border-radius: 3px;
       &:hover, &:focus { border-color: var(--sac-line-strong); background: var(--sac-inset); }
     }
@@ -962,27 +1019,27 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   .ap-readout {
     display: flex; align-items: center; gap: 0.35rem;
     > i { color: var(--sac-gold); }
-    > label { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim); }
+    > label { font-size: var(--sac-fs-micro); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim); }
     .ap-values {
-      font-family: var(--sac-font-display); font-size: 0.95rem; font-weight: 700; color: var(--sac-dim);
+      font-family: var(--sac-font-display); font-size: var(--sac-fs-md); font-weight: 700; color: var(--sac-dim);
       font-variant-numeric: lining-nums;
-      b { font-size: 1.55rem; line-height: 1; color: var(--sac-gold-hi); }
+      b { font-size: var(--sac-fs-xl); line-height: 1; color: var(--sac-gold-hi); }
     }
     // NPC's editable Max AP: a compact inset field sized like the readout numeral.
     .ap-max {
       width: 2.4rem; text-align: center; padding: 0.02rem 0.2rem;
-      font-family: var(--sac-font-display); font-size: 1rem; color: var(--sac-gold-hi);
+      font-family: var(--sac-font-display); font-size: var(--sac-fs-md); color: var(--sac-gold-hi);
       background: var(--sac-inset); border: 1px solid var(--sac-line); border-radius: 3px;
     }
-    .reset-turn { cursor: pointer; opacity: 0.7; margin-left: 0.1rem; &:hover { opacity: 1; color: var(--sac-gold-hi); } }
+    .reset-turn { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; opacity: 0.7; &:hover { opacity: 1; color: var(--sac-gold-hi); } }
   }
   .cp-counters {
     display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem;
     margin-left: auto; // keep the live per-turn counters flushed to the right edge
     .cp-counter {
       display: inline-flex; align-items: baseline; gap: 0.3rem;
-      font-size: 0.8rem; font-variant-numeric: lining-nums tabular-nums;
-      label { font-size: 0.58rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--sac-dim); }
+      font-size: var(--sac-fs-sm); font-variant-numeric: lining-nums tabular-nums;
+      label { font-size: var(--sac-fs-micro); letter-spacing: 0.05em; text-transform: uppercase; color: var(--sac-dim); }
       b { color: var(--sac-gold-hi); }
     }
   }
@@ -1003,10 +1060,14 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
     padding: 0.32rem 0.1rem 0.25rem; border-radius: 4px;
     border: 1px solid var(--sac-line); background: var(--sac-inset); color: var(--sac-dim);
-    font-size: 0.52rem; font-weight: 700; letter-spacing: 0.03em; line-height: 1.1; text-transform: uppercase; text-align: center;
+    // Sentence case at the floor size: in capitals the longest ("Right Arm", "Reaction") wouldn't fit its tile.
+    position: relative;
+    font-size: var(--sac-fs-micro); font-weight: 600; line-height: 1.1; text-align: center;
     white-space: nowrap;
     cursor: pointer;
-    input { display: none; }
+    // The tile is the control: the checkbox is out of sight but still takes the focus (Space spends the limb).
+    input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; }
+    &:has(input:focus-visible) { outline: 2px solid var(--sac-gold); outline-offset: 1px; }
     i { font-size: 0.95rem; color: var(--sac-text); }
     i.flip { transform: scaleX(-1); }
     &:hover { border-color: var(--sac-gold-lo); }
@@ -1014,18 +1075,18 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   }
 
   .log-list { list-style: none; margin: 0; padding: 0; }
-  .log-empty { opacity: 0.55; font-style: italic; font-size: 0.75rem; }
+  .log-empty { font-style: italic; font-size: var(--sac-fs-xs); color: var(--sac-dim); }
   .log-entry {
-    display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; padding: 0.05rem 0;
+    display: flex; align-items: center; gap: 0.4rem; font-size: var(--sac-fs-sm); padding: 0.05rem 0;
     .log-label { flex: 1; }
     .log-ap { opacity: 0.8; font-variant-numeric: lining-nums tabular-nums; }
-    a { cursor: pointer; opacity: 0.7; &:hover { opacity: 1; } }
+    a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; opacity: 0.7; &:hover { opacity: 1; } }
   }
 
   .cs-line {
-    display: flex; align-items: baseline; gap: 0.45rem; font-size: 0.78rem; padding: 0.08rem 0;
+    display: flex; align-items: baseline; gap: 0.45rem; font-size: var(--sac-fs-xs); padding: 0.08rem 0;
     .cs-name { color: var(--sac-gold-hi); font-weight: 600; }
-    .cs-detail { color: var(--sac-dim); font-size: 0.7rem; }
+    .cs-detail { color: var(--sac-dim); font-size: var(--sac-fs-micro); }
   }
 }
 
@@ -1057,34 +1118,35 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   .basic-actions-group { flex: 1 1 100%; }
   // The palette, a row per kind (Move / Offense / Utility) under an olive label, chips without outlines.
   .basic-actions-group {
+    &.collapsed .ba-head { margin-bottom: 0; }
     .ba-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.35rem; .sac-label { margin: 0; } }
-    .ba-note { font-size: 0.66rem; color: var(--sac-dim); i { font-size: 0.6rem; color: var(--sac-gold); } }
+    .ba-note { font-size: var(--sac-fs-micro); color: var(--sac-dim); i { font-size: 0.6rem; color: var(--sac-gold); } }
     .ba-row { display: flex; align-items: flex-start; gap: 0.6rem; }
     .ba-row + .ba-row { margin-top: 0.3rem; }
     .ba-kind {
       flex: 0 0 4rem; padding-top: 0.22rem;
-      font-size: 0.6rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-olive);
+      font-size: var(--sac-fs-micro); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-olive-hi);
     }
   }
   .basic-actions { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .basic-action {
     cursor: pointer; white-space: nowrap;
-    font-size: 0.76rem; padding: 0.12rem 0.55rem;
+    font-size: var(--sac-fs-xs); padding: 0.12rem 0.55rem;
     border: 1px solid transparent; border-radius: 10px;
     background: rgba(234, 217, 176, 0.06);
     color: var(--sac-text);
-    small.boost { margin-left: 0.15rem; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sac-olive); }
-    &:hover { background: rgba(212, 165, 60, 0.14); border-color: var(--sac-gold-lo); }
+    small.boost { margin-left: 0.15rem; font-size: var(--sac-fs-micro); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sac-olive-hi); }
+    // A chip that uses one of the character's own abilities (it rolls): the d20 the ability icons show.
+    &.rolls > i { margin-right: 0.1rem; font-size: 0.62rem; color: var(--sac-gold-mid); }
+    &:hover { background: rgba(212, 165, 60, 0.14); border-color: var(--sac-gold-lo); &.rolls > i { color: var(--sac-gold); } }
   }
 }
 
 // CSP budget parked at the tab foot (rarely referenced mid-combat).
 .csp-footer {
   display: flex; align-items: baseline; gap: 0.5rem;
-  margin-top: 0.6rem; padding-top: 0.4rem;
-  border-top: 1px solid var(--sac-line);
-  label { font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sac-dim); }
-  .csp-values { font-size: 0.82rem; b { font-size: 1.05rem; color: var(--sac-gold-hi); } small { color: var(--sac-dim); margin-left: 0.25rem; } }
+  label { font-size: var(--sac-fs-micro); letter-spacing: 0.08em; text-transform: uppercase; color: var(--sac-dim); }
+  .csp-values { font-size: var(--sac-fs-sm); b { font-size: var(--sac-fs-md); color: var(--sac-gold-hi); } small { font-size: var(--sac-fs-micro); color: var(--sac-dim); margin-left: 0.25rem; } }
 }
 
 // Armed-Boost tray: the boosts toggled on, waiting for the next matching action to consume one.
@@ -1095,7 +1157,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   background: color-mix(in srgb, var(--sac-gold) 12%, var(--sac-panel));
 
   .boost-tray-label {
-    text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem;
+    text-transform: uppercase; letter-spacing: 0.04em; font-size: var(--sac-fs-micro);
     color: var(--sac-gold-hi); margin-right: 0.2rem;
   }
   .boost-chip { cursor: pointer; &:hover { color: var(--sac-gold-hi); } }
@@ -1127,7 +1189,6 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     gap: 0.5rem;
     align-items: start;
   }
-  .ability-empty { opacity: 0.55; font-style: italic; font-size: 0.8rem; padding: 0.15rem 0; grid-column: 1 / -1; }
   // Under the Passive heading, every card's "Passive" tag says the same thing again.
   &[data-group="passive"] .meta-tag { display: none; }
 }
@@ -1135,7 +1196,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
 .rest-controls,
 .npc-controls {
   display: flex; align-items: center; gap: 0.5rem; margin-left: auto;
-  a { cursor: pointer; white-space: nowrap; font-size: 0.8rem; opacity: 0.85; &:hover { opacity: 1; } }
+  a { cursor: pointer; white-space: nowrap; font-size: var(--sac-fs-sm); opacity: 0.85; &:hover { opacity: 1; } }
 }
 // The three rests, one quiet group: Quick · Fitful · Long.
 .rest-controls .rest-group { display: inline-flex; align-items: center; gap: 0.45rem; }
@@ -1159,7 +1220,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
 .refresh-notice {
   display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; padding: 0.2rem 0.55rem;
   border: 1px solid var(--sac-gold-lo); border-radius: 6px; background: rgba(212, 165, 60, 0.08);
-  font-size: 0.8rem; color: var(--sac-text);
+  font-size: var(--sac-fs-sm); color: var(--sac-text);
   i { color: var(--sac-gold); }
   a { margin-left: auto; cursor: pointer; color: var(--sac-gold-hi); font-weight: 600; &:hover { text-decoration: underline; } }
 }
@@ -1207,7 +1268,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
       position: absolute; right: 0; bottom: 0; z-index: 1;
       display: flex; align-items: center; gap: 0.05rem;
       padding: 0 0.22rem;
-      font-size: 0.66rem; font-weight: 700; line-height: 1.35;
+      font-size: var(--sac-fs-micro); font-weight: 700; line-height: 1.35;
       color: #14100a;
       background: var(--sac-gold);
       border-top-left-radius: 4px;
@@ -1218,11 +1279,11 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
       display: flex; align-items: center; justify-content: center;
       background: rgba(20, 14, 6, 0.55);
       color: var(--sac-gold-hi);
-      font-size: 1.2rem;
+      font-size: var(--sac-fs-lg);
       opacity: 0;
       transition: opacity 0.12s ease;
     }
-    &:hover {
+    &:hover, &:focus-visible {
       border-color: var(--sac-gold);
       box-shadow: 0 0 6px rgba(212, 165, 60, 0.45);
       .use-overlay { opacity: 1; }
@@ -1232,7 +1293,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   .ability-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
   .ability-name {
     font-family: var(--sac-font-display);
-    font-size: 0.98rem; font-weight: 600; line-height: 1.15;
+    font-size: var(--sac-fs-md); font-weight: 600; line-height: 1.15;
     cursor: pointer;
     &:hover { color: var(--sac-gold-hi); }
   }
@@ -1240,10 +1301,10 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   // summary line instead.
   .ability-meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: center; }
   .ability-meta:not(:has(*)) { display: none; }
-  .meta-tag { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-olive); }
+  .meta-tag { font-size: var(--sac-fs-micro); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-olive-hi); }
   .meta-fact {
-    font-size: 0.74rem; color: var(--sac-dim); white-space: nowrap;
-    i { margin-right: 0.12rem; font-size: 0.62rem; color: var(--sac-gold-lo); }
+    font-size: var(--sac-fs-xs); color: var(--sac-dim); white-space: nowrap;
+    i { margin-right: 0.12rem; font-size: 0.62rem; color: var(--sac-gold-mid); }
   }
   // The ability's permanent pick (a weapon, a condition, a favored enemy …): a fact like the others, in gold, with a
   // caret; a box shows only on hover or focus. Not chosen yet, it says so in red.
@@ -1265,31 +1326,32 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   // card's height is unchanged).
   .ability-main:has(.ability-summary) { gap: 0; padding-top: 3px; }
   .ability-summary {
-    font-size: 0.78rem; line-height: 1.3; color: var(--sac-dim);
+    font-size: var(--sac-fs-xs); line-height: 1.3; color: var(--sac-dim);
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; // two lines, then …
   }
 
   // Live "Out of Range" marker vs the currently-targeted token (toggled in #refreshRangeMarkers).
   .out-of-range {
-    font-size: 0.62rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.02em;
+    font-size: var(--sac-fs-micro); font-weight: bold; text-transform: uppercase; letter-spacing: 0.02em;
     padding: 0 0.3rem; border-radius: 8px; color: #fff; background: var(--sac-blood-deep); white-space: nowrap;
   }
   &.is-out-of-range .ability-name { opacity: 0.6; }
 
   // Edit / delete only on hover or keyboard focus: always-visible trash cans are noise and invite misclicks.
   .ability-controls {
-    display: flex; gap: 0.45rem; align-items: center; flex: 0 0 auto; align-self: flex-start;
+    display: flex; gap: 0; align-items: center; flex: 0 0 auto; align-self: flex-start;
     opacity: 0; transition: opacity 0.12s ease;
-    a { cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+    a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
   }
   &:hover .ability-controls, &:focus-within .ability-controls { opacity: 1; }
+  @media (hover: none) { .ability-controls { opacity: 1; } }
 }
 
 .ability-drawer {
   border-top: 1px solid var(--sac-line);
   background: var(--sac-inset);
   padding: 0.5rem 0.7rem;
-  font-size: 0.82rem;
+  font-size: var(--sac-fs-sm);
   line-height: 1.5;
   color: var(--sac-dim);
 
@@ -1317,7 +1379,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
     border-bottom: 1px solid var(--sac-line);
     > input[type="text"] { flex: 1; }
     > label.checkbox { display: flex; align-items: center; gap: 0.25rem; flex: 0 0 auto; opacity: 0.8; }
-    > textarea { flex: 1 1 100%; min-height: 3.4rem; font-family: var(--sac-font-ui); font-size: 0.85rem; resize: vertical; }
+    > textarea { flex: 1 1 100%; min-height: 3.4rem; font-family: var(--sac-font-ui); font-size: var(--sac-fs-sm); resize: vertical; }
   }
   .origin-options input.key { flex: 0 0 7rem; }
   .origin-grants .grant-name { flex: 1; cursor: pointer; &:hover { color: var(--sac-gold-hi); } }
@@ -1338,7 +1400,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   legend {
     padding: 0 0.35rem;
     font-family: var(--sac-font-display);
-    font-size: 0.72rem;
+    font-size: var(--sac-fs-xs);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--sac-gold);
@@ -1373,11 +1435,11 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
   .modifier-head { display: flex; gap: 0.4rem; align-items: center; .label { flex: 1; } a { cursor: pointer; } }
   .modifier-effect {
     display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem;
-    label { display: flex; flex-direction: column; font-size: 0.7rem; opacity: 0.85; flex: 1 1 6rem; }
+    label { display: flex; flex-direction: column; font-size: var(--sac-fs-micro); opacity: 0.85; flex: 1 1 6rem; }
   }
   .modifier-predicate {
     margin-top: 0.3rem;
-    > span { font-size: 0.72rem; text-transform: uppercase; opacity: 0.75; a { cursor: pointer; margin-left: 0.3rem; } }
+    > span { font-size: var(--sac-fs-xs); text-transform: uppercase; opacity: 0.75; a { cursor: pointer; margin-left: 0.3rem; } }
     .atom { display: flex; gap: 0.3rem; align-items: center; margin: 0.2rem 0; input { flex: 1; } a { cursor: pointer; } }
   }
 }
@@ -1385,7 +1447,7 @@ h3 .h-add { margin-left: 0.4rem; font-size: 0.8rem; cursor: pointer; color: var(
 .damage-parts {
   margin-top: 0.3rem;
 
-  .damage-head { display: flex; justify-content: space-between; font-size: 0.75rem; opacity: 0.8; a { cursor: pointer; } }
+  .damage-head { display: flex; justify-content: space-between; font-size: var(--sac-fs-xs); opacity: 0.8; a { cursor: pointer; } }
   .damage-part {
     display: flex;
     gap: 0.3rem;
@@ -1687,7 +1749,7 @@ a.content-link {
   margin: 0.9rem 0 0.45rem;
   padding: 0 0 0.25rem;
   font-family: var(--sac-font-display);
-  font-size: 0.8rem;
+  font-size: var(--sac-fs-sm);
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1695,7 +1757,7 @@ a.content-link {
   border-bottom: 1px solid var(--sac-line);
 }
 // A group heading's count ("ACTIVE 8"): its own rule, after the shared heading block it sits in.
-.ability-group > h3 .count { margin-left: 0.3rem; letter-spacing: 0; color: var(--sac-gold-lo); }
+.ability-group > h3 .count { margin-left: 0.3rem; letter-spacing: 0; color: var(--sac-gold-mid); }
 .tab > h3:first-child,
 .tab > div:first-child > h3:first-child,
 .tab > .ability-group:first-of-type > h3 { margin-top: 0.25rem; }
