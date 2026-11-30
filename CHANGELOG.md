@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.10
 
 - **Readied slots are a limit** (p.180): more readied items than readied slots shows as "N over" by the counter. A new
   item goes into a bag when the readied slots are full and a bag has room, with a note saying so. Carrying more than
