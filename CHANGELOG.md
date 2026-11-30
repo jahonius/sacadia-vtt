@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.10
+
+- **Readied slots are a limit** (p.180): more readied items than readied slots shows as "N over" by the counter. A new
+  item goes into a bag when the readied slots are full and a bag has room, with a note saying so. Carrying more than
+  readied and stored hold together is still Overburdened.
+- **Specializations read like talents** on the Stats tab: in the talents' columns, the rank in the checkbox's square
+  (gold once it has a rank), the name (click to roll), and the talent it specializes where a talent's Trait is. The
+  pencil switches to editing them; adding one does too.
+- **Talent checkboxes** sit level with their names, with room between.
+
 ## 0.3.9
 
 Fixes from a design review of the character sheet.

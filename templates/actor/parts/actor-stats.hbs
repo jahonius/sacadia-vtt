@@ -76,18 +76,39 @@
       </ul>
     </div>
     {{/each}}
-    {{!-- Specialized talents (book p.146): roll as the general talent with 1X advantage per rank. --}}
-    <div class="talent-group specialties">
-      <h4>{{localize 'SACADIA.Talent.Specialties'}} <a data-action="addSpecialty" title="{{localize 'SACADIA.Talent.AddSpecialty'}}"><i class="fa-solid fa-plus"></i></a></h4>
+    {{!-- Specialized talents (book p.146): roll as the general talent with 1X advantage per rank. They read as talents do,
+         in the same columns: the rank in the checkbox's square (gold once it has one), the name (click to roll), and the
+         talent it specializes where the stat is. The pencil switches to editing them; adding one does too. --}}
+    <div class="talent-group specialties{{#if editSpecialties}} editing{{/if}}">
+      <h4>
+        {{localize 'SACADIA.Talent.Specialties'}}
+        <a data-action="addSpecialty" data-tooltip="{{localize 'SACADIA.Talent.AddSpecialty'}}" aria-label="{{localize 'SACADIA.Talent.AddSpecialty'}}"><i class="fa-solid fa-plus"></i></a>
+        {{#if specialties.length}}
+        <a data-action="editSpecialties" data-tooltip="{{#if editSpecialties}}{{localize 'SACADIA.Talent.DoneEditing'}}{{else}}{{localize 'SACADIA.Talent.EditSpecialties'}}{{/if}}"
+           aria-label="{{#if editSpecialties}}{{localize 'SACADIA.Talent.DoneEditing'}}{{else}}{{localize 'SACADIA.Talent.EditSpecialties'}}{{/if}}">
+          <i class="fa-solid {{#if editSpecialties}}fa-check{{else}}fa-pen{{/if}}"></i></a>
+        {{/if}}
+      </h4>
       <ul class="talent-list">
-        {{#each system.specialties as |sp idx|}}
-        <li class="talent specialty{{#if sp.source}} granted{{/if}}" data-index="{{idx}}" {{#if sp.source}}data-tooltip="{{localize 'SACADIA.Talent.SpecialtyGranted'}}"{{/if}}>
-          <input type="text" name="system.specialties.{{idx}}.name" value="{{sp.name}}" placeholder="{{localize 'SACADIA.Talent.SpecialtyName'}}"/>
-          <select name="system.specialties.{{idx}}.talent">{{selectOptions @root.talentChoices selected=sp.talent localize=true blank=""}}</select>
-          <input type="number" class="rank" name="system.specialties.{{idx}}.rank" value="{{sp.rank}}" min="0" max="6" title="{{localize 'SACADIA.Talent.Rank'}}"/>
-          <a class="rollable" data-action="roll" data-roll-type="specialty" data-key="{{idx}}" title="{{localize 'SACADIA.Talent.RollSpecialty'}}"><i class="fa-solid fa-dice-d20"></i></a>
-          <a data-action="removeSpecialty" title="{{localize 'SACADIA.Talent.RemoveSpecialty'}}"><i class="fa-solid fa-trash"></i></a>
+        {{#each specialties as |sp|}}
+        {{#if @root.editSpecialties}}
+        <li class="talent specialty{{#if sp.rank}} trained{{/if}}{{#if sp.source}} granted{{/if}}" data-index="{{sp.idx}}">
+          <input type="number" class="rank" name="system.specialties.{{sp.idx}}.rank" value="{{sp.rank}}" min="0" max="6"
+                 aria-label="{{localize 'SACADIA.Talent.Rank'}}" data-tooltip="{{localize 'SACADIA.Talent.RankHint'}}"/>
+          <input type="text" class="sp-name" name="system.specialties.{{sp.idx}}.name" value="{{sp.name}}"
+                 placeholder="{{localize 'SACADIA.Talent.SpecialtyName'}}" aria-label="{{localize 'SACADIA.Talent.SpecialtyName'}}"/>
+          <select class="sp-talent" name="system.specialties.{{sp.idx}}.talent" aria-label="{{localize 'SACADIA.Talent.SpecialtyOf'}}">{{selectOptions @root.talentChoices selected=sp.talent localize=true blank=(localize 'SACADIA.Talent.ChooseTalent')}}</select>
+          <a class="sp-remove" data-action="removeSpecialty" data-tooltip="{{localize 'SACADIA.Talent.RemoveSpecialty'}}" aria-label="{{localize 'SACADIA.Talent.RemoveSpecialty'}}"><i class="fa-solid fa-trash"></i></a>
         </li>
+        {{else}}
+        <li class="talent specialty{{#if sp.rank}} trained{{/if}}{{#if sp.source}} granted{{/if}}" data-index="{{sp.idx}}" data-tooltip="{{sp.tooltip}}">
+          <span class="rank-badge" aria-label="{{localize 'SACADIA.Talent.RankN' n=sp.rank}}">{{sp.rank}}</span>
+          <a class="talent-name rollable{{#unless sp.name}} unnamed{{/unless}}" data-action="roll" data-roll-type="specialty" data-key="{{sp.idx}}">{{#if sp.name}}{{sp.name}}{{else}}{{localize 'SACADIA.Talent.Unnamed'}}{{/if}}</a>
+          <span class="talent-stat">{{#if sp.talentLabel}}{{sp.talentLabel}}{{else}}{{localize 'SACADIA.Talent.ChooseTalent'}}{{/if}}</span>
+        </li>
+        {{/if}}
+        {{else}}
+        <li class="specialty-empty">{{localize 'SACADIA.Talent.SpecialtiesEmpty'}}</li>
         {{/each}}
       </ul>
     </div>

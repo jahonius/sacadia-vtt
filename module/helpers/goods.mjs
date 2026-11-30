@@ -32,6 +32,19 @@ export function goodsCapacity(items) {
   return { sis, ris };
 }
 
+/**
+ * Where a new item goes (p.180): into a readied slot while it fits; when readied is full, into a bag with room ("you can
+ * store them in your SIS"); with no room in either, readied anyway (the sheet then warns, and the character may be
+ * Overburdened).
+ * @param {number} slots  the item's Item Slots
+ * @param {{ris: number, sis: number}} room  the slots free in each
+ * @returns {'ris'|'sis'}
+ */
+export function placeNewItem(slots, room) {
+  if (!slots || slots <= room.ris) return 'ris';
+  return slots <= room.sis ? 'sis' : 'ris';
+}
+
 /** Round a light radius down to the 5ft grid (the Black Lens: "half as far (round down)"). */
 const down5 = (ft) => Math.max(0, Math.floor(ft / 5) * 5);
 
