@@ -74,6 +74,33 @@ export function registerGoods(quench) {
         assert.equal(a.system.itemSlots.ris.max, before.ris + 1, 'a stowed bandolier gives nothing');
       });
 
+      it('readied slots are a limit: a new item goes into a bag with room, and too many readied is flagged', async () => {
+        const a = await fx.actor('Hoarder', 'character');
+        assert.equal(a.system.itemSlots.ris.max, 5);
+        // One batch: the backpack in it counts, so the sixth slot's item goes into it.
+        await give(a, 'backpack_small', 'rope_40ft', 'shovel', 'hammer', 'bedroll', 'blanket', 'gaming_set');
+        const where = (id) => a.items.find((i) => i.flags?.sacadia?.catalogId === id)?.system.storage;
+        assert.deepEqual([a.system.itemSlots.ris.used, a.system.itemSlots.sis.used], [5, 1]);
+        assert.equal(where('gaming_set'), 'sis', 'the last one stowed');
+        const [tent] = await give(a, 'tent_2_person');
+        assert.equal(tent.system.storage, 'sis', 'a later one too');
+        assert.equal(a.system.itemSlots.ris.over, 0);
+        // Readied by hand past the limit: flagged, but not Overburdened while the bag has room.
+        await tent.update({ 'system.storage': 'ris' });
+        assert.equal(a.system.itemSlots.ris.over, 2);
+        assert.ok(!a.system.itemSlots.overburdened);
+        await openTab(a, 'inventory');
+        const chip = await until(() => a.sheet.element.querySelector('.item-slots .ris-over'), { what: 'the over-readied chip' });
+        assert.match(chip.textContent, /2 over/);
+        await a.sheet.close();
+        // No bag: everything stays readied, flagged.
+        const b = await fx.actor('Bagless', 'character');
+        await give(b, 'rope_40ft', 'shovel', 'hammer', 'bedroll', 'blanket', 'gaming_set');
+        assert.ok(b.items.every((i) => i.type !== 'gear' || i.system.storage === 'ris'));
+        assert.equal(b.system.itemSlots.ris.over, 1);
+        assert.ok(b.system.itemSlots.overburdened, 'nowhere else to put it');
+      });
+
       it('a lit torch lights the token; a Quick Rest burns it out and the token goes dark again', async () => {
         const a = await fx.actor('Torchbearer', 'character', {}, { prototypeToken: { actorLink: true, light: { bright: 0, dim: 0 } } });
         const { tok } = await arena(fx, [['t', a, 300, 300]]);

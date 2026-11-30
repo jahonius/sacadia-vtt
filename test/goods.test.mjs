@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { priceGc, goodsCapacity, castLight, jewelryCheckItems, runeDeltas, runeChosen, runeSummary, bargainPrices } from "../module/helpers/goods.mjs";
+import { priceGc, goodsCapacity, castLight, jewelryCheckItems, runeDeltas, runeChosen, runeSummary, bargainPrices, placeNewItem } from "../module/helpers/goods.mjs";
 import { BARGAIN_TYPES, formatCoins } from "../module/helpers/downtime.mjs";
 import { PERSONAL_GOODS, TRINKET_GOODS, HOME_GOODS, PROPERTIES } from "../src/goods.mjs";
 
@@ -67,6 +67,13 @@ test("goods: bags give SIS (only the largest of a kind), readied baggage and poc
   const stowed = item("bandolier_large", { providesRis: 6, storage: "sis" });
   const pocket = item("pocket", { providesRis: 1 });
   assert.deepEqual(goodsCapacity([bandolier, stowed, pocket]), { sis: 0, ris: 4 }, "a stowed bandolier gives nothing");
+});
+
+test("goods: a new item goes readied while it fits, else into a bag with room, else readied anyway (p.180)", () => {
+  assert.equal(placeNewItem(1, { ris: 1, sis: 0 }), "ris");
+  assert.equal(placeNewItem(2, { ris: 1, sis: 20 }), "sis");
+  assert.equal(placeNewItem(2, { ris: 1, sis: 1 }), "ris", "no room in the bag either");
+  assert.equal(placeNewItem(0, { ris: -3, sis: 0 }), "ris", "an add-on takes no slot");
 });
 
 test("goods: the light cast (p.200): a lantern and its add-on, Shimmering Polish, a glow", () => {

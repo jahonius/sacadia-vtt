@@ -38,7 +38,7 @@ import { reapOrphanGrants, removeSacadiaEffects } from './rules/grants.mjs';
 import { reconcileBasicGrants, reconcileProfessionGrants, refreshWorldItems, refreshableActors } from './rules/world.mjs';
 import { adoptOrigin, moveHeritageHp, queueIdentity, reconcileIdentityGrants } from './rules/identity.mjs';
 import { whisperReactions } from './rules/attack.mjs';
-import { goodsItemChanged } from './rules/goods.mjs';
+import { goodsItemChanged, stowIfFull } from './rules/goods.mjs';
 import { sacDialog } from './helpers/dialogs.mjs';
 
 /* -------------------------------------------- */
@@ -504,7 +504,9 @@ Hooks.on('deleteItem', (item, options, userId) => {
   if (['culture', 'ancestry'].includes(item.type) || (item.flags?.sacadia?.grantsSpecialty && !item.flags.sacadia.identityGrant)) queueIdentity(item.parent);
 });
 
-// Personal goods (rules/goods.mjs): a light lit, put out, affixed or dropped re-lights the tokens; one rune active at a time.
+// Personal goods (rules/goods.mjs): a new item goes into a bag when the readied slots are full; a light lit, put out,
+// affixed or dropped re-lights the tokens; one rune active at a time.
+Hooks.on('preCreateItem', (item, data, operation, userId) => { if (userId === game.user.id) stowIfFull(item, operation); });
 Hooks.on('updateItem', (item, changes, options, userId) => { if (item.type === 'gear') goodsItemChanged(item, changes, userId); });
 Hooks.on('deleteItem', (item, options, userId) => { if (item.type === 'gear') goodsItemChanged(item, null, userId); });
 

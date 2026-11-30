@@ -3,7 +3,7 @@
  * tokens (and the rest that ends it burns it out); a Chickenglitter glow; using up a consumable; buying an item dropped on
  * the purse; one active rune at a time; and the Shop for Bargains tables' items. The pure parts are in helpers/goods.mjs.
  */
-import { castLight, priceGc } from '../helpers/goods.mjs';
+import { castLight, priceGc, goodsCapacity, placeNewItem } from '../helpers/goods.mjs';
 import { pay, formatCoins } from '../helpers/downtime.mjs';
 import { findGear, gearId } from '../helpers/actor-utils.mjs';
 import { deleteKey } from '../helpers/update-ops.mjs';
@@ -185,6 +185,37 @@ export async function buyItem(actor, item) {
 /* -------------------------------------------- */
 /*  Hooks                                       */
 /* -------------------------------------------- */
+
+/**
+ * A gear or armor item about to be added to a character (preCreateItem): if its readied slots are full and a bag has room,
+ * it goes into the bag instead (p.180), with a note saying so. Items added together are counted together: the batch's
+ * operation is shared, so `operation.sacadiaBatch` holds what this batch has placed so far (a backpack in it counts).
+ */
+export function stowIfFull(item, operation) {
+  const actor = item.parent;
+  if (actor?.type !== 'character' || !['gear', 'armor'].includes(item.type) || !actor.system.itemSlots) return;
+  const batch = (operation.sacadiaBatch ??= []);
+  const sys = item.system;
+  let storage = sys.storage;
+  const slots = sys.slots ?? 1;
+  if (storage !== 'sis' && !sys.equipped && slots > 0) {
+    const own = actor.items.filter((i) => ['gear', 'armor'].includes(i.type));
+    const before = goodsCapacity(own);
+    const after = goodsCapacity([...own, ...batch]);
+    const s = actor.system.itemSlots;
+    const added = (sis) => batch.filter((b) => (b.system.storage === 'sis') === sis).reduce((n, b) => n + (b.system.slots ?? 1), 0);
+    const room = {
+      ris: s.ris.max - before.ris + after.ris - s.ris.used - added(false),
+      sis: s.sis.max - before.sis + after.sis - s.sis.used - added(true),
+    };
+    storage = placeNewItem(slots, room);
+    if (storage === 'sis') {
+      item.updateSource({ 'system.storage': 'sis' });
+      ui.notifications.info(fmt('SACADIA.Inventory.Stowed', { name: item.name, actor: actor.name }));
+    }
+  }
+  batch.push({ system: { storage, slots, providesSis: sys.providesSis ?? 0, providesRis: sys.providesRis ?? 0 }, flags: item.flags });
+}
 
 /**
  * An item changed or went: keep the tokens' light in step with what's lit and affixed, and keep one rune active ("If you

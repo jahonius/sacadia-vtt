@@ -531,6 +531,12 @@
 // multi-column grid, quiet rows. The trained set is the signal: proficient talents light up gold
 // (name + stat), untrained ones recede.
 .talents {
+  // Foundry draws a checkbox as a glyph of --checkbox-size; the skin's line and gold colour it (and a specialization's
+  // rank square below), so a trained talent and a trained specialization light up alike.
+  --checkbox-size: 1rem;
+  --checkbox-background-color: var(--sac-line);
+  --checkbox-checked-color: var(--sac-gold);
+
   .talent-group { margin-bottom: 0.55rem; }
 
   .talent-group h4 {
@@ -558,16 +564,21 @@
   .talent {
     display: flex;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0 0.3rem 0 0.1rem; // the checkbox's target (24px) gives the row its height
+    // The checkbox's 24px target gives the row its height; with the gap it leaves the box half a rem clear of the name.
+    gap: 0.25rem;
+    min-height: 1.5rem;
+    padding: 0 0.3rem 0 0.05rem;
     border-radius: 4px;
 
     &:hover { background: rgba(212, 165, 60, 0.06); }
 
+    // The box is the glyph's size, so the check sits on the row's centre line and clear of the name.
     .prof-toggle {
-      display: flex; align-items: center; justify-content: center;
-      min-width: 1.5rem; min-height: 1.5rem; cursor: pointer;
-      input { width: 0.8rem; height: 0.8rem; margin: 0; accent-color: var(--sac-gold); }
+      // Its label is a 24px target around it.
+      display: flex; flex: 0 0 1.5rem; align-items: center; justify-content: center;
+      min-height: 1.5rem; cursor: pointer;
+      // Foundry sets the size on the checkbox itself, so it's set here too (an inherited value would lose).
+      input { --checkbox-size: 1rem; width: var(--checkbox-size); height: var(--checkbox-size); margin: 0; }
     }
     .talent-name {
       flex: 1;
@@ -838,22 +849,56 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
     .slot-val { white-space: nowrap; }
     i { color: var(--sac-gold); font-size: 0.75rem; }
     b { color: var(--sac-text); } }
-  &.overburdened .slot-count b { color: var(--sac-blood-hi); }
+  &.overburdened .slot-count b, .slot-count.over b { color: var(--sac-blood-hi); }
 }
 
 // --- Specialized talents (Stats tab) ---
-// Their own grid, two to a row rather than the talents' three: each holds a name, a talent and a rank, and in a third
-// of the width the name had no room left at all.
-.talent-group.specialties {
-  h4 a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin: -0.35rem 0 -0.35rem 0.1rem; cursor: pointer; }
-  .talent-list { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 0.3rem 0.9rem; }
-  .specialty { display: flex; gap: 0.35rem; align-items: center; padding: 0.15rem 0.3rem;
-    input[type="text"] { flex: 1 1 6rem; min-width: 6rem; }
-    select { flex: 0 0 7.5rem; min-width: 0; font-size: var(--sac-fs-sm); }
-    .rank { flex: 0 0 2.6rem; width: 2.6rem; text-align: center; }
-    a { flex: 0 0 auto; display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+// Read as talents: the same grid and row, the rank in the checkbox's square (gold once it has a rank, as a checked
+// talent's is), the name (click to roll), and the talent it specializes as the stat tag. Editing (the pencil) swaps the
+// rows for fields, two to a row so a name has room.
+.talents .talent-group.specialties {
+  // (24px targets that leave the heading's line as it is: the extra height is taken back in the margins.)
+  h4 a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; margin: -0.35rem 0 -0.35rem 0.1rem; cursor: pointer; color: var(--sac-dim); &:hover { color: var(--sac-gold-hi); } }
+
+  .specialty {
+    // The square sits where a talent's checkbox does, in the same 24px column.
+    .rank-badge {
+      flex: 0 0 var(--checkbox-size); width: var(--checkbox-size); height: var(--checkbox-size);
+      margin: 0 calc((1.5rem - var(--checkbox-size)) / 2);
+      display: grid; place-items: center; border-radius: 3px;
+      font: 700 var(--sac-fs-micro)/1 var(--sac-font-ui); font-variant-numeric: lining-nums tabular-nums;
+      color: var(--sac-text); background: var(--checkbox-background-color);
+    }
+    // The talent takes what it needs, but the name keeps room for a word or two; a long talent ("Social Graces") gives
+    // way at the narrowest, in full in the tooltip.
+    .talent-name { min-width: 4.5rem; }
+    .talent-name.unnamed { font-style: italic; }
+    .talent-stat { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    // With a rank, it's trained: the row lights as a checked talent's does.
+    &.trained {
+      .rank-badge { color: var(--sac-umber); background: var(--checkbox-checked-color); }
+      .talent-name { color: var(--sac-gold-hi); font-weight: 600; }
+      .talent-stat { color: var(--sac-gold); opacity: 1; }
+    }
     // A rank a cultural talent or Heritage gives (its `source`).
-    &.granted { box-shadow: inset 2px 0 0 var(--sac-gold-lo); } }
+    &.granted { box-shadow: inset 2px 0 0 var(--sac-gold-lo); }
+  }
+
+  &.editing {
+    .talent-list { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.3rem 0.9rem; }
+    .specialty {
+      padding: 0.15rem 0.3rem;
+      input.rank {
+        flex: 0 0 2.2rem; width: 2.2rem; text-align: center;
+        -moz-appearance: textfield;
+        &::-webkit-inner-spin-button, &::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+      }
+      input.sp-name { flex: 1 1 6rem; min-width: 5rem; }
+      select.sp-talent { flex: 0 0 7.5rem; min-width: 0; font-size: var(--sac-fs-sm); }
+      .sp-remove { flex: 0 0 auto; display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; font-size: var(--sac-fs-xs); color: var(--sac-dim); &:hover { color: var(--sac-blood-hi); } }
+    }
+  }
+  .specialty-empty { grid-column: 1 / -1; padding: 0.1rem 0.3rem; font-size: var(--sac-fs-xs); font-style: italic; color: var(--sac-dim); }
 }
 
 // --- Item sheet: header + equip toggles ---

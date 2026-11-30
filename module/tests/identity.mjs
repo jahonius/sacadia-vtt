@@ -114,8 +114,14 @@ export function registerIdentity(quench) {
         assert.equal(el.querySelectorAll('.origin-grant').length, 2);
         // A save from the sheet (a rank bought on top) keeps the granted row's source.
         a.sheet.changeTab('stats', 'primary');
-        const rank = a.sheet.element.querySelector('li.specialty.granted input.rank');
-        assert.ok(rank, 'the granted row is marked');
+        // It reads as a talent row (rank, name, the talent it specializes); the pencil turns the rows into fields.
+        const row = a.sheet.element.querySelector('li.specialty.granted');
+        assert.ok(row, 'the granted row is marked');
+        assert.equal(row.querySelector('.rank-badge').textContent.trim(), '1');
+        assert.equal(row.querySelector('.talent-stat').textContent.trim(), 'Religion');
+        assert.match(row.dataset.tooltip, /Religion: Demon Lore/);
+        a.sheet.element.querySelector('.specialties [data-action="editSpecialties"]').click();
+        const rank = await until(() => a.sheet.element.querySelector('li.specialty.granted input.rank'), { what: 'the fields' });
         rank.value = '2';
         rank.dispatchEvent(new Event('change', { bubbles: true }));
         await until(() => a.system.specialties.find((s) => s.name === 'Demon Lore')?.rank === 2, { what: 'the rank saved' });

@@ -57,6 +57,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   /** The control a key press just used, to hand the focus back to once the sheet has drawn again. */
   #refocus = null;
 
+  /** Whether the specialized talents show as fields to edit (the pencil; adding one turns it on) or as rows like talents. */
+  #editSpecialties = false;
+
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ['sacadia', 'actor'],
@@ -85,6 +88,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       makeChange: SacadiaActorSheet.#onMakeChange,
       startingGold: SacadiaActorSheet.#onStartingGold,
       sellItem: SacadiaActorSheet.#onSellItem,
+      editSpecialties: SacadiaActorSheet.#onEditSpecialties,
       toggleLight: SacadiaActorSheet.#onToggleLight,
       useGoods: SacadiaActorSheet.#onUseGoods,
       addInfluence: SacadiaActorSheet.#onAddInfluence,
@@ -267,6 +271,8 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     if (context.isCharacter) {
       context.talentGroups = this.#prepareTalentGroups();
       context.talentChoices = Object.fromEntries(Object.entries(CONFIG.SACADIA.talents).map(([k, t]) => [k, t.label]));
+      context.specialties = this.#prepareSpecialties();
+      context.editSpecialties = this.#editSpecialties && context.specialties.length > 0;
       context.traitExpertise = this.#prepareTraitExpertise();
       context.inventory = this.#prepareInventory();
       context.classPools = this.#prepareClassPools();
@@ -1006,7 +1012,28 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
 
   /** Add / remove a specialized talent row. */
   static async #onAddSpecialty() {
+    this.#editSpecialties = true;
     await this.actor.update({ 'system.specialties': [...(this.actor.system.specialties ?? []), { name: '', talent: '', rank: 1 }] });
+  }
+
+  /** Switch the specialized talents between their rows and their fields. */
+  static #onEditSpecialties() {
+    this.#editSpecialties = !this.#editSpecialties;
+    this.render();
+  }
+
+  /**
+   * The specialized talents as rows like the talents': the talent each specializes, and a tooltip saying it in full
+   * ("Religion: Demon Lore · rank 1"), with where a granted rank came from.
+   */
+  #prepareSpecialties() {
+    return (this.actor.system.specialties ?? []).map((sp, idx) => {
+      const talentLabel = sp.talent ? game.i18n.localize(CONFIG.SACADIA.talents[sp.talent]?.label ?? sp.talent) : '';
+      const full = [talentLabel, sp.name].filter(Boolean).join(': ') || game.i18n.localize('SACADIA.Talent.Unnamed');
+      const tooltip = [`${full} · ${game.i18n.format('SACADIA.Talent.RankN', { n: sp.rank ?? 0 })}`,
+        sp.source ? game.i18n.localize('SACADIA.Talent.SpecialtyGranted') : ''].filter(Boolean).join('<br/>');
+      return { ...sp, idx, talentLabel, tooltip };
+    });
   }
   static async #onRemoveSpecialty(event, target) {
     const idx = Number(target.closest('[data-index]')?.dataset.index);

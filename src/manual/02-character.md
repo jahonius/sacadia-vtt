@@ -94,8 +94,9 @@ Drag weapons and armor from the equipment compendia onto your sheet, then use th
   with a star.
 - **Item slots** (pp.180–181). Every item takes slots in your **readied** slots (RIS: 5, what you can reach in combat)
   or your **stored** slots (SIS: what your bags hold). The tag on each row swaps it and shows its size; the counter at
-  the top shows both. Reaching a stored item in combat asks first. Carrying more than both hold is **Overburdened**
-  (half speed).
+  the top shows both. Reaching a stored item in combat asks first. Readied slots are a limit of their own: when they're
+  full, a new item goes into a bag with room (a note says so), and more readied than they hold shows as **over**. Move
+  the rest into your bags. Carrying more than readied and stored hold together is **Overburdened** (half speed).
 
 ## Personal goods
 
@@ -132,9 +133,10 @@ carries its rules and its properties' rules (Worn, Winter, Shoes …), and ends 
   list such as `physical 2, fire 5, rot immune` (types, the groups physical / elemental / mental, or `all`; a negative
   number is a vulnerability). They apply when damage of that type lands; armor with a resistance (Corrupted Iron) adds
   to it.
-- **Specializations** (Stats tab, under Talents): add a specialized talent, choose its general talent and its ranks.
-  Its dice button rolls that talent with 1X advantage per rank. A talent you don't have rolls at 1X disadvantage and
-  without Proficiency (p.146).
+- **Specializations** (Stats tab, under Talents) read like talents: the rank in the checkbox's square (gold once it has
+  one), the name, and the talent it specializes where a talent's Trait is. Click the name to roll that talent with 1X
+  advantage per rank. **+** adds one, and the **pencil** switches to editing them (name, talent, ranks, remove). A talent
+  you don't have rolls at 1X disadvantage and without Proficiency (p.146).
 - **Prerequisites** are checked when you drag an ability onto your sheet: if one isn't met (a Trait score, a level, an
   ability, a specialization rank, your culture or ancestry) you get a warning, but the ability is still added.
 

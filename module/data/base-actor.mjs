@@ -821,7 +821,8 @@ export default class SacadiaActorBase extends SacadiaDataModel {
     const axehappy = !!opts['self:ability:bd_axehappy'] && readied.length > 0 && readied.every((i) => (i.type === 'armor'
       ? i.system.equipped : (/\bversatile\b/i.test(i.system.traits ?? '') || /(^|_)(clothes|clothing|dagger_belt)(_|$)/.test(gearId(i)))));
     const risMax = 5 + (axehappy ? 3 : 0) + capacity.ris + (this.bonuses?.ris ?? 0);
-    this.itemSlots = { ris: { used: risUsed, max: risMax }, sis: { used: sisUsed, max: sisMax },
+    // Readied slots are a limit of their own (p.180): what doesn't fit belongs in a bag. Past both, Overburdened.
+    this.itemSlots = { ris: { used: risUsed, max: risMax, over: Math.max(0, risUsed - risMax) }, sis: { used: sisUsed, max: sisMax },
       overburdened: risUsed + sisUsed > risMax + sisMax, axehappy };
   }
 

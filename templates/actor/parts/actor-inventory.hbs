@@ -10,14 +10,15 @@
     {{#if inventory.startingGold}}<a class="purse-start" data-action="startingGold">{{localize 'SACADIA.Money.StartingGold' n=inventory.startingGold}}</a>{{/if}}
   </div>
 
-  {{!-- Item slots (book pp.180–181): readied (at hand in combat) and stored (in your bags); over both is Overburdened
-       (half speed). --}}
+  {{!-- Item slots (book pp.180–181): readied (at hand in combat) and stored (in your bags). More readied than its slots
+       is flagged (what doesn't fit belongs in a bag); over both is Overburdened (half speed). --}}
   {{#if system.itemSlots}}
   <div class="item-slots {{#if system.itemSlots.overburdened}}overburdened{{/if}}">
-    <span class="slot-count" data-tooltip="{{localize 'SACADIA.Inventory.RisHint'}}">
+    <span class="slot-count {{#if system.itemSlots.ris.over}}over{{/if}}" data-tooltip="{{localize 'SACADIA.Inventory.RisHint'}}">
       <i class="fa-solid fa-hand"></i><span class="sac-label">{{localize 'SACADIA.Inventory.Readied'}}</span>
       <span class="slot-val"><b>{{system.itemSlots.ris.used}}</b>/{{system.itemSlots.ris.max}}</span>{{#if system.itemSlots.axehappy}} <small>(Axehappy)</small>{{/if}}
     </span>
+    {{#if system.itemSlots.ris.over}}<span class="sac-chip warn ris-over" data-tooltip="{{localize 'SACADIA.Inventory.ReadiedOverHint' max=system.itemSlots.ris.max}}">{{localize 'SACADIA.Inventory.ReadiedOver' n=system.itemSlots.ris.over}}</span>{{/if}}
     <span class="slot-count" data-tooltip="{{localize 'SACADIA.Inventory.SisHint'}}">
       <i class="fa-solid fa-box"></i><span class="sac-label">{{localize 'SACADIA.Inventory.Stored'}}</span>
       <span class="slot-val"><b>{{system.itemSlots.sis.used}}</b>/{{system.itemSlots.sis.max}}</span>
