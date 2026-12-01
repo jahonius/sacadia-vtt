@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.12
 
 - **The Breach: a Demo Walkthrough.** A new GM Guide page tours the one-shot in nine parts, about an hour, for showing
   it to someone: the import, the prologue, the wall at night, a hero's sheet, the siege, Wanabbul's turn, the breach,
