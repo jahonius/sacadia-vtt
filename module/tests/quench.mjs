@@ -320,9 +320,13 @@ function registerBatches(quench) {
 
       it("Favored Style's Fontmade element is resisted at Proficiency, and asked for only when you favor Fontmade", async () => {
         const pc = await fx.actor('Fontmade Hunter', 'character', { level: 5 });
-        const [enemy, style] = await pc.createEmbeddedDocuments('Item', [
+        // By catalog id, not position: v14 doesn't always return created documents in the order they were asked for
+        // (when they swapped, this changed the wrong ability's pick and waited forever: the "flaky" Fontmade dropdown).
+        const made = await pc.createEmbeddedDocuments('Item', [
           foundry.utils.mergeObject(await fromCatalog('favored_enemy'), { 'flags.sacadia.pickValue': 'fontmade' }),
           foundry.utils.mergeObject(await fromCatalog('favored_style'), { 'flags.sacadia.pickValue': 'fire' })]);
+        const enemy = made.find((i) => i.flags.sacadia.catalogId === 'favored_enemy');
+        const style = made.find((i) => i.flags.sacadia.catalogId === 'favored_style');
         assert.equal(pc.system.typedDr.fire, pc.system.proficiency);
         const sheet = pc.sheet;
         await sheet.render({ force: true });

@@ -17,7 +17,9 @@ Rule fixes found by playing The Breach through with its pregens, dice forced, in
 - **Tests.** `sacadia.adventure.fight` plays The Breach beat by beat (the siege, the breach, a hero going down) and
   checks every number, and what the GM is shown. `npm run test:seats` runs it from two seats, a GM and a player in a
   browser each: what the player sees and can do, what stays with the GM, and what reaches creatures they don't own.
-  Re-import The Breach, or use Refresh on the pregens' sheets, to get Consecutive Threat's change.
+  Two tests that took the items they created by position now find them by type or catalog id, since Foundry v14 doesn't
+  always return created documents in order: the Long Rest test, and Favored Style's Fontmade dropdown (the "flaky" one).
+- Re-import The Breach, or use Refresh on the pregens' sheets, to get Consecutive Threat's change.
 
 ## 0.3.10
 
