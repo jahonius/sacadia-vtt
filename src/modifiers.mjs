@@ -147,6 +147,16 @@ export const INFLICT_OVERRIDES = {
  * detector missed. Each entry is a full activities array (same shape as `buildActivities`).
  */
 export const ACTIVITY_OVERRIDES = {
+  // Forceful Strike — "make a ranged attack against a target. Instead of dealing damage, if you successfully hit that
+  // target, they are pushed back 10ft." The attack rolls no damage; the push is the GM's, on the canvas. It names no
+  // defense, so the bound weapon's is used.
+  forceful_strike: [{
+    type: 'attack', label: '',
+    attack: { category: 'ranged', trait: '', defense: '' },
+    save: { trait: '', dc: null },
+    damage: [], noDamage: true, inflict: [],
+  }],
+
   // "Make a ranged weapon attack. If you hit, rend the target's armor by X (½ Prof) instead of dealing
   // damage." A ranged attack vs PD that inflicts Rend and deals no damage (`noDamage` suppresses the
   // bound weapon's dice). The prose names no defense, so the detector left it blank.
@@ -1431,13 +1441,22 @@ export const MODIFIER_OVERRIDES = {
 
   // Thug — "For every successful melee attack made consecutively this turn, add 1D4 to damage on
   // additional attacks (to a max of XD4 where X is your Proficiency)." A dice-valued conditional
-  // damage bonus on all melee attacks; the die count is the consecutive-hit streak, capped at
+  // damage bonus on melee attacks; the die count is the consecutive-hit streak, capped at
   // Proficiency, and resolves at roll time so it scales as the streak grows.
+  // Pained Bash is the exception. Bloodthreat: "If you successfully hit a single target with four or more melee
+  // attacks in a turn, Consecutive Threat applies to Pained Bash" — so it rides Pained Bash only with Bloodthreat, and
+  // only once that target has taken four hits this turn (`target:hits`).
   thug_consecutive_threat: [{
     label: 'Consecutive Threat',
     target: 'damageDice', mode: 'add', scope: 'melee',
     value: '(min(@combat.consecutiveHits, @proficiency))d4',
-    predicate: [{ atom: 'self:combat:consecutive-hits>=1' }],
+    predicate: [{ atom: 'self:combat:consecutive-hits>=1' }, { atom: '!self:attack:ability:thug_pained_bash' }],
+  }, {
+    label: 'Consecutive Threat (Bloodthreat)',
+    target: 'damageDice', mode: 'add', scope: 'melee',
+    value: '(min(@combat.consecutiveHits, @proficiency))d4',
+    predicate: [{ atom: 'self:combat:consecutive-hits>=1' }, { atom: 'self:attack:ability:thug_pained_bash' },
+      { atom: 'self:ability:thug_bloodthreat' }, { atom: 'target:hits>=4' }],
   }],
 
   /* ---- Thug: Wrestle Pin scaling (Layer A — gated on the target's Pin level, `target:condition:pinned`,

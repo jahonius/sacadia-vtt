@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Runs the Sacadia system's Quench batches headless against a throwaway Foundry world.",
   "scripts": {
-    "test": "node run.mjs"
+    "test": "node run.mjs",
+    "seats": "node run.mjs seats"
   },
   "dependencies": {
     "playwright": "^1.55.0"

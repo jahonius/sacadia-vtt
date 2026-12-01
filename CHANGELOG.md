@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.11
+
+Rule fixes found by playing The Breach through with its pregens, dice forced, in a new scripted-fight test.
+
+- **Trickshots add Wiles to the to-hit** (Sentinel, Trickshot: "Whenever you apply a Trickshot, add your Wiles score to
+  your to-hit"). An attack that spends Trickshot points, itself or through a Boost riding it (Head Strike, Charging
+  Strike …), adds the Sentinel's Wiles, and the card names it. With Skilled Warrior on the same attack, Wiles counts once.
+- **Pained Bash is a skull, not a fist** (Thug). No weapon is bound to it, so Strong Fists no longer makes its dice D6s
+  and Fist Mastery no longer adds +1: it rolls XD4 + Power. **Consecutive Threat** now joins it only with
+  **Bloodthreat**, once that target has taken four hits in the turn.
+- **Forceful Strike deals no damage** (Sentinel): it rolled the crossbow's.
+- **Hits on one target are counted.** The per-target tally never got past 1, so what waits on "four hits on that
+  target" or "three targets hit" never came: Biting Pankration, Bloodthreat, Exhaustive Rage, Covering Fire, Step and
+  Stop.
+- **Tests.** `sacadia.adventure.fight` plays The Breach beat by beat (the siege, the breach, a hero going down) and
+  checks every number, and what the GM is shown. `npm run test:seats` runs it from two seats, a GM and a player in a
+  browser each: what the player sees and can do, what stays with the GM, and what reaches creatures they don't own.
+  Two tests that took the items they created by position now find them by type or catalog id, since Foundry v14 doesn't
+  always return created documents in order: the Long Rest test, and Favored Style's Fontmade dropdown (the "flaky" one).
+- Re-import The Breach, or use Refresh on the pregens' sheets, to get Consecutive Threat's change.
+
 ## 0.3.10
 
 - **Readied slots are a limit** (p.180): more readied items than readied slots shows as "N over" by the counter. A new

@@ -105,6 +105,17 @@ export function recordErrors() {
   };
 }
 
+/**
+ * Wait for Foundry's floating scrolling text to finish: status changes, damage numbers and region text float for 2s.
+ * Tearing the canvas down under one, by deleting or switching its scene or level, makes Foundry's animation throw.
+ * Core keeps the text's container private, so it's found by its zIndex.
+ */
+export async function scrollingTextDone(timeout = 4000) {
+  const zIndex = CONFIG.Canvas.groups.interface.zIndexScrollingText;
+  const floating = () => canvas.interface?.children?.some((c) => c.zIndex === zIndex && c.children.length);
+  for (const t0 = Date.now(); floating() && Date.now() - t0 < timeout;) await sleep(100);
+}
+
 /** Wait for the GM's handling of every card posted since `since` to finish (resolutions and their hooks). */
 export async function settle(since) {
   await until(() => game.messages.contents.every((m) => (m.timestamp ?? 0) < since || !m.flags?.sacadia || m.flags.sacadia.handled
@@ -148,7 +159,10 @@ export function fixture() {
     async cleanup() {
       // Stop canvas animations first (damage numbers, token moves): deleting the scene under one leaves it drawing a
       // destroyed object.
-      if (docs.some((d) => d?.documentName === 'Scene')) await foundry.canvas.animation.CanvasAnimation.terminateAll?.();
+      if (docs.some((d) => d?.documentName === 'Scene')) {
+        await scrollingTextDone();
+        await foundry.canvas.animation.CanvasAnimation.terminateAll?.();
+      }
       for (const d of docs.reverse()) { try { if (d && !d.deleted && d.collection?.has?.(d.id)) await d.delete(); } catch { /* already gone */ } }
       await this.clearMessages();
     },
@@ -161,6 +175,7 @@ export function fixture() {
  */
 export async function arena(fx, placements) {
   const scene = fx.track(await Scene.create({ name: `${PREFIX} Arena`, width: 1400, height: 1400, grid: { size: 100, distance: 5 } }));
+  await scrollingTextDone();
   await scene.view();
   await until(() => canvas.ready && canvas.scene?.id === scene.id, { timeout: 20000, what: 'the canvas' });
   const docs = [];

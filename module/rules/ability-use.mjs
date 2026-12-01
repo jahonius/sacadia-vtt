@@ -17,7 +17,7 @@ import { applyConditionDeltas, revealHidden, conditionSource, applySelfDamage } 
 import { attackRiders } from '../helpers/attack-riders.mjs';
 import { grantsFrom } from '../helpers/prestige.mjs';
 import { rendPreference } from '../helpers/rend.mjs';
-import { findGear, armorMaterial, ownsAbility, abilityItem, opposed, allied, confirmWarn } from '../helpers/actor-utils.mjs';
+import { findGear, armorMaterial, ownsAbility, abilityItem, opposed, allied, confirmWarn, tallyKey } from '../helpers/actor-utils.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
 import { standingAdvantage, toHitParts } from '../helpers/roll-breakdown.mjs';
 
@@ -779,6 +779,9 @@ export class AbilityUse {
   /** Abilities that act on every enemy inside your Clouded Foe (auto-targeted when nothing is targeted). */
   static #CLOUD_TARGETING = new Set(['birdbite', 'delirious_flock']);
 
+  /** Attacks made with the body, not a weapon: no weapon is bound to them (see resolveWeapon). */
+  static #WEAPONLESS = new Set(['thug_pained_bash']);
+
   /** Focus abilities that layer onto a Swarm cloud (statuses / terrain refreshed GM-side when used). */
   static #CLOUD_LAYERS = new Set(['sharp_cloud', 'dark_cloud', 'blackcloud', 'birdshield', 'guiding_wingbeats', 'swarm_effects']);
 
@@ -1309,7 +1312,7 @@ export class AbilityUse {
     // Per-target hits this turn (`@target.hits` / `target:hits`) and the number of enemies still in the
     // fight (`@combat.enemies` — Boss Energy's "only one enemy", Completionist's "every enemy").
     const tUuid = Array.from(game.user.targets ?? [])[0]?.document?.uuid;
-    const tHits = (tUuid && this.actor.system.combatState?.hitsByTarget?.[tUuid]) || 0;
+    const tHits = (tUuid && this.actor.system.combatState?.hitsByTarget?.[tallyKey(tUuid)]) || 0;
     numbers['target.hits'] = tHits; rollData.target = { ...(rollData.target ?? {}), hits: tHits };
     fullOptions['target:hits'] = tHits;
     numbers['combat.enemies'] = AbilityUse.#enemyCount(this.actor);
@@ -1553,7 +1556,15 @@ export class AbilityUse {
       const wing = act.type === 'attack' ? AbilityUse.#wingbeats(this.actor) : { toHit: 0, damage: 0 };
       if (wing.toHit) targetNotes.push({ label: 'Guiding Wingbeats', target: 'toHit', mode: 'add', value: wing.toHit });
       if (wing.damage) targetNotes.push({ label: 'Wingthrust', target: 'damage', mode: 'add', value: wing.damage });
-      const flatToHit = (bonuses.toHit?.all ?? 0) + (category ? (bonuses.toHit?.[category] ?? 0) : 0) + abilityToHit + tmod.toHit + bmod.toHit + p.toHit + wing.toHit;
+      // Trickshot (Sentinel): "Whenever you apply a Trickshot, add your Wiles score to your to-hit." A Trickshot is applied
+      // when this ability, or a Boost riding it, spends Trickshot points. Skilled Warrior adds Wiles too and says "You may
+      // not add Wiles to a ranged attack if another effect already adds your Wiles", so with it riding, Wiles counts once.
+      const trickshotSpent = (c, spent) => c?.key === 'trickshot' && (spent ?? c.amount ?? 0) > 0;
+      const trickshot = act.type === 'attack' && !boostSets.some((x) => x.item.flags?.sacadia?.catalogId === 'sen_skilled_warrior')
+        && (trickshotSpent(u.poolCost, u.itemSpent) || boostSets.some((x) => trickshotSpent(x.item.system.costs?.pool, x.numbers?.spent)))
+        ? (Number(rollData.wiles) || 0) : 0;
+      if (trickshot) targetNotes.push({ label: game.i18n.localize(CONFIG.SACADIA.pools.trickshot), target: 'toHit', mode: 'add', value: trickshot });
+      const flatToHit = (bonuses.toHit?.all ?? 0) + (category ? (bonuses.toHit?.[category] ?? 0) : 0) + abilityToHit + tmod.toHit + bmod.toHit + p.toHit + wing.toHit + trickshot;
       const flatDamage = (bonuses.damage?.all ?? 0) + (category ? (bonuses.damage?.[category] ?? 0) : 0) + abilityDamage + tmod.damage + bmod.damage + p.damage + wing.damage;
       // Dice-valued conditional damage (Consecutive Threat): global `all` + category buckets + this
       // ability's scoped dice + target-contextual + boost dice. Each is a formula appended (counter-scaled).
@@ -2570,6 +2581,10 @@ export class AbilityUse {
     if (!item.system.activities?.some((a) => a.type === 'attack')) return null;
     // Prestige spells (Chill Touch, Clotsnipe, Magic Missive) are cast, not swung: no weapon is bound or drawn.
     if (item.flags?.sacadia?.prestige) return null;
+    // Nor does an attack made with the body itself (Pained Bash: "bashing them with your skull"). The Unarmed family is
+    // "Fists, brass knuckles, hand wraps" (book p.184), so what improves unarmed weapons (Strong Fists, Fist Mastery)
+    // doesn't reach it.
+    if (AbilityUse.#WEAPONLESS.has(item.flags?.sacadia?.catalogId)) return null;
     // A "weapon" is any gear or shield (armor) carrying a weaponType.
     const weapons = this.actor.items.filter((i) => ['gear', 'armor'].includes(i.type) && i.system.weaponType);
     if (!weapons.length) return null;

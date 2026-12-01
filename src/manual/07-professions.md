@@ -52,7 +52,9 @@ habit from you.
   target that condition.
 - **Bigger Stones** can be taken twice: drag it on again, and choose the bow, crossbow or sling on each
   copy. Both on the same weapon steps its die twice.
-- **Trickshot** points are spent from the pool. Variable spends ask how many.
+- **Trickshot** points are spent from the pool. Variable spends ask how many. An attack that spends them, itself or
+  through a Boost such as Head Strike, adds your Wiles to its to-hit, and the card says so. With Skilled Warrior on the
+  same attack, Wiles is added once.
 
 ## Soldier
 

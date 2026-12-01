@@ -44,6 +44,7 @@
           "dc": null
         },
         "damage": [],
+        "noDamage": true,
         "inflict": []
       }
     ],
@@ -53,7 +54,7 @@
   "flags": {
     "sacadia": {
       "catalogId": "forceful_strike",
-      "buildHash": "382262962d95"
+      "buildHash": "0f5aef9e2025"
     }
   }
 }

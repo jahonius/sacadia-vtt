@@ -3,7 +3,7 @@
  * the pregens' derived numbers, the demons, the scene with its Regions (the pit trap springs), and attacks rolling the
  * stat-block numbers. Everything imported is deleted afterwards.
  */
-import { until, settle, stubDialogs, autoAnswer, fixture, target, recordErrors, sleep } from './support.mjs';
+import { until, settle, stubDialogs, autoAnswer, fixture, target, recordErrors, sleep, scrollingTextDone } from './support.mjs';
 import { staleItems } from '../helpers/refresh.mjs';
 import { reconcileIdentityGrants } from '../rules/identity.mjs';
 import { conditionImmune } from '../helpers/conditions.mjs';
@@ -44,11 +44,11 @@ export function registerAdventure(quench) {
       // (v14 constrains even a GM's token update by the walls in its path).
       const at = (x, y) => ({ x: scene.dimensions.sceneX + x, y: scene.dimensions.sceneY + y });
       const moveTo = (t, x, y, extra = {}) => t.move([{ ...at(x, y), ...extra }], { constrainOptions: { ignoreWalls: true, ignoreCost: true } });
-      // Wait out a walk's animation and the 2s scrolling text it set off, so the next redraw or the cleanup doesn't
-      // tear the canvas down under the text.
+      // Wait out a walk's animation and the scrolling text it set off on the way, so the next redraw or the cleanup
+      // doesn't tear the canvas down under the text.
       const textPlayed = async (t) => {
         await canvas.tokens.get(t.id)?.movementAnimationPromise;
-        await sleep(2200);
+        await scrollingTextDone();
       };
       // A move the way a player drags one: the walls apply.
       const walk = (t, x, y) => t.move([at(x, y)], { constrainOptions: { ignoreCost: true } });
@@ -72,6 +72,7 @@ export function registerAdventure(quench) {
       };
       // View a level and wait for the canvas to redraw with every token on it.
       const viewLevel = async (level) => {
+        if (canvas.level?.id !== level.id) await scrollingTextDone();
         const missing = () => scene.tokens.filter((t) => !canvas.tokens.get(t.id)).map((t) => `${t.name}@${t.level === level.id ? 'here' : 'other'}`);
         try {
           // Scene#view does nothing while the canvas is still loading (a level change from a move may be drawing): retry.
@@ -188,6 +189,7 @@ export function registerAdventure(quench) {
       });
 
       it('the scene opens with its tokens linked and the defenders on the wall have Height', async () => {
+        await scrollingTextDone();
         await scene.view();
         await until(() => canvas.ready && canvas.scene?.id === scene.id, { timeout: 30000, what: 'the canvas' });
         assert.equal(scene.tokens.size, adventure.scenes.find((s) => s.flags.sacadia?.breach).tokens.size);
@@ -270,6 +272,36 @@ export function registerAdventure(quench) {
           canvas.tokens.releaseAll();
           await gate.delete();
         }
+      });
+
+      it("line of sight: from the wall's edges, Chunrudar sees a demon anywhere along the foot of the wall", async function () {
+        this.timeout(240000);
+        const ground = scene.levels.find((l) => l.name === 'Ground');
+        const top = scene.levels.find((l) => l.name === 'Wall Top');
+        const c = tokenOf('Chunrudar');
+        await viewLevel(top);
+        // Chunrudar on the tower top's corners and the walkway's north edge; a small demon in the square outside the
+        // wall's foot, west to east, and beside the tower (map px, top-left corners).
+        const posts = [[175, 625], [505, 625], [505, 980], [0, 1625], [600, 1625], [1300, 1625], [1740, 1625]];
+        const spots = [[0, 1485], [700, 1485], [1100, 1485], [1500, 1485], [1700, 1485], [700, 900], [0, 900]];
+        const spool = actor('Weaverspool');
+        const blind = [];
+        try {
+          for (const [x, y] of posts) {
+            await moveTo(c, x, y, { level: top.id, elevation: 40 });
+            canvas.tokens.get(c.id).control({ releaseOthers: true });
+            for (const [sx, sy] of spots) {
+              const [d] = await scene.createEmbeddedDocuments('Token', [(await spool.getTokenDocument({ ...at(sx, sy), level: ground.id, elevation: 0 })).toObject()]);
+              const seen = await until(() => canvas.tokens.get(d.id)?.isVisible, { timeout: 3000, what: 'sight' }).catch(() => false);
+              if (!seen) blind.push(`from ${x},${y} to ${sx},${sy}`);
+              await d.delete();
+            }
+          }
+        } finally {
+          canvas.tokens.releaseAll();
+          await moveTo(c, 400, 900, { level: top.id, elevation: 40 });
+        }
+        assert.deepEqual(blind, [], 'Chunrudar can\'t see the demon');
       });
 
       it('line of sight: from the ground the wall hides the north and the defenders on top of it', async () => {
@@ -475,6 +507,20 @@ export function registerAdventure(quench) {
           assert.equal(flat(roll), Math.max(data.courage, data.finesse) + data.proficiency, `${c.name}: the Check bonus`);
         }
         await settle(since);
+      });
+
+      it('re-importing over an earlier copy brings its scene up to date, and the defenders see over the wall again', async () => {
+        // An earlier copy: 0.3.0's Ground level reached up to 40ft, so its walls hid everything below the wall top.
+        const ground = scene.levels.find((l) => l.name === 'Ground');
+        const top = scene.levels.find((l) => l.name === 'Wall Top');
+        await scene.updateEmbeddedDocuments('Level', [{ _id: ground.id, 'elevation.top': 40 }]);
+        assert.equal(scene.levels.get(ground.id).elevation.top, 40, 'the stale copy');
+        await adventure.import({ dialog: false });
+        await until(() => scene.levels.get(ground.id)?.elevation.top === 5, { what: 'the Ground level to end at 5ft again' });
+        await viewLevel(top);
+        canvas.tokens.get(tokenOf('Chunrudar').id).control({ releaseOthers: true });
+        await until(() => canvas.tokens.get(tokenOf('Wanabbul the Vast').id)?.isVisible, { timeout: 10000, what: 'Chunrudar to see Wanabbul' });
+        canvas.tokens.releaseAll();
       });
 
       // Last: these two make the world map the active scene, and the second puts things back. With Augur: Nexus and Indy

@@ -1,6 +1,6 @@
 {
   "name": "sacadia",
-  "version": "0.3.10",
+  "version": "0.3.11",
   "description": "Build tooling (SCSS compiler) for the Tales of Sacadia Foundry VTT system.",
   "scripts": {
     "build": "sass src/scss/sacadia.scss css/sacadia-skin.css --style=expanded --no-source-map",
@@ -8,6 +8,7 @@
     "watch": "sass src/scss/sacadia.scss css/sacadia-skin.css --style=expanded --source-map --watch",
     "test": "node --test",
     "test:quench": "npm --prefix tools/quench test",
+    "test:seats": "npm --prefix tools/quench run seats",
     "release": "node tools/release.mjs",
     "icons": "node src/generate-icons.mjs"
   },

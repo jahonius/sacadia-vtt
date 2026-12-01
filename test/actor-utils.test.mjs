@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { gearId, gearSlug, findGear, inferMaterial, inferShieldSize, armorMaterial, shieldSize, ownsAbility, opposed } from "../module/helpers/actor-utils.mjs";
+import { gearId, gearSlug, findGear, inferMaterial, inferShieldSize, armorMaterial, shieldSize, ownsAbility, opposed, tallyKey, tallyUuid } from "../module/helpers/actor-utils.mjs";
 
 const item = (name, type = "gear", catalogId = "", system = {}) => ({ name, type, system, flags: { sacadia: catalogId ? { catalogId } : {} } });
 
@@ -38,4 +38,11 @@ test("ownsAbility and opposed", () => {
   assert.ok(opposed({ disposition: 1 }, { disposition: -1 }));
   assert.ok(!opposed({ disposition: 1 }, { disposition: 0 }));
   assert.ok(!opposed({ document: { disposition: -1 } }, { disposition: -1 }));
+});
+
+test("a uuid as a stored key has no dots (Foundry would nest it), and comes back whole", () => {
+  const uuid = "Scene.aB3dE6gH9jK2mN5p.Token.qR8sT1uV4wX7yZ0a";
+  assert.ok(!tallyKey(uuid).includes("."));
+  assert.equal(tallyUuid(tallyKey(uuid)), uuid);
+  assert.equal(tallyKey(undefined), "");
 });

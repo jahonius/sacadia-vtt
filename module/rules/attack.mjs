@@ -3,7 +3,7 @@
  * opportunities a hit or miss opens.
  */
 import { actorCheckDc, applyDamageTo, conditionControl, critControls, fireKillTriggers, hpControls, incomingDr, runOnKill, stripDamage, swarmEffectsCap } from './damage.mjs';
-import { actorToken, ownsAbility, tokenDistance } from '../helpers/actor-utils.mjs';
+import { actorToken, ownsAbility, tallyKey, tallyUuid, tokenDistance } from '../helpers/actor-utils.mjs';
 import { afterHit, grantsFrom } from '../helpers/prestige.mjs';
 import { applyOnUseInflict, explodeAround } from './effects.mjs';
 import { applySelfDamage, conditionAttemptAllowed, conditionImmune, mergeInflicts } from '../helpers/conditions.mjs';
@@ -62,7 +62,7 @@ export async function hitTriggers({ attacker, subs, prevHits, hitsByTarget, newH
     && game.combat?.combatant?.actor === attacker) {
     const aTok = actorToken(attacker);
     const hitToks = [];
-    for (const u of Object.keys(hitsByTarget)) { const d = await fromUuid(u); const tk = d?.object ?? actorToken(d?.actor ?? d); if (tk) hitToks.push(tk); }
+    for (const u of Object.keys(hitsByTarget)) { const d = await fromUuid(tallyUuid(u)); const tk = d?.object ?? actorToken(d?.actor ?? d); if (tk) hitToks.push(tk); }
     const allies = (canvas?.tokens?.placeables ?? []).filter((t) => t !== aTok && t.actor
       && (t.document.disposition ?? 0) === (aTok?.document?.disposition ?? 0)
       && hitToks.some((h) => (tokenDistance(t, h) ?? Infinity) <= 10));
@@ -93,7 +93,7 @@ export async function hitTriggers({ attacker, subs, prevHits, hitsByTarget, newH
     const dc = actorCheckDc(attacker);
     for (const [u, n] of Object.entries(hitsByTarget)) {
       if ((prevHits[u] ?? 0) < 5 && n >= 5) {
-        const tDoc = await fromUuid(u);
+        const tDoc = await fromUuid(tallyUuid(u));
         const t = tDoc?.actor ?? tDoc;
         if (!t || (t.system.conditions?.debilitated?.value ?? 0) > 0) continue;
         const label = game.i18n.localize(CONFIG.SACADIA.conditions.debilitated.label);
@@ -336,7 +336,8 @@ export async function resolveAttack(message, req) {
     const newHits = anyHit ? newTargets.length : 0; // single-target attacks: exact; multi: approximated
     const prevHits = cs.hitsByTarget ?? {};
     const hitsByTarget = { ...prevHits };
-    for (const u of hitTargets) hitsByTarget[u] = (hitsByTarget[u] ?? 0) + 1;
+    // Keyed by tallyKey: a uuid's dots would nest the tally (see helpers/actor-utils.mjs).
+    for (const u of hitTargets) hitsByTarget[tallyKey(u)] = (hitsByTarget[tallyKey(u)] ?? 0) + 1;
     // Unique targets hit while each maintained Focus runs (Multiplicity).
     const focusTargets = foundry.utils.deepClone(cs.focusTargets ?? {});
     for (const cid of Object.keys(cs.focusRounds ?? {})) {

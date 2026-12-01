@@ -96,8 +96,11 @@ export function registerDowntime(quench) {
         const a = await fx.actor('Downtime', 'character', { level: 4, professions: { primary: { key: 'soldier', level: 4 } },
           money: { gc: 150, sc: 0 }, talents: { religion: { proficient: true } } });
         await a.update({ 'system.health.value': 3, 'system.lorePoints.value': 0 });
-        const [drop, offering] = await a.createEmbeddedDocuments('Item', [await fromPack('call_of_healing'),
+        // By type, not position: v14 doesn't always return created documents in the order they were asked for.
+        const made = await a.createEmbeddedDocuments('Item', [await fromPack('call_of_healing'),
           { name: 'Offering (Incense)', type: 'gear', system: { quantity: 2, value: 1 } }]);
+        const drop = made.find((i) => i.type === 'ability');
+        const offering = made.find((i) => i.type === 'gear');
         const csp = a.system.csp.spent;
         const prof = a.system.proficiency;
         await takeLongRest(a, { weeks: [
