@@ -25,7 +25,7 @@ Each level sees the other, so the GM's view looks the same on either. What chang
 
 **The breach.** When the demon tears through the wall, select its token and run the **Breach Chuni's Wall** macro (Macros directory, *The Breach* folder). It opens a hole in the wall as wide as the token: the wall's faces there come out on the Ground level, the gate goes with them if the hole crosses it, and on the Wall Top the walkway is fenced off at both edges of the hole. From then on no one can cross the wall top east to west. The macro can't be undone; re-importing the adventure restores the scene (and everything else in it).
 
-**Crewing a siege engine.** The Wall Ballista, the Fixed Ballista and the Oil Barrels are actors every player owns. Select the engine's token (or open its sheet) and use its ability. The engine itself spends nothing: **the crew member pays** 1 AP and both arms per step, from their own sheet. Like any action, it costs 2 AP if those limbs are already exhausted. The engines' to-hit is their own (1D20+8), not the crew member's.
+**Crewing a siege engine.** The Wall Ballista, the Fixed Ballista and the Oil Barrels are actors every player owns. Select the engine's token (or open its sheet) and use its ability. The engine itself spends nothing: **the crew member pays** 1 AP and both arms per step, from their own sheet. On their Abilities tab they press **Other** among the basic actions (1 AP) and mark both hands on the limb tiles. Like any action, it costs 2 AP if those limbs are already exhausted. The engines' to-hit is their own (1D20+8), not the crew member's, and their damage waits for your **Apply** button, like any NPC's.
 
 ## 1 · Wall Ballista
 

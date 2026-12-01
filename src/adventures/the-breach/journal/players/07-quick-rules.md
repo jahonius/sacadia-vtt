@@ -11,7 +11,7 @@ The full rules, and how the system handles each one, are in the {{manual:manual}
 - **Climb** (action): climb up to 5ft × your Power. **Drop** (action): drop up to 5ft × your Finesse safely. Drop further, or fall, and you land Prone and take fall damage.
 - **Boosts** ride on an action (one per action, never on a reaction). Arm a Boost, then take the action.
 - **Reactions:** one per round, used when it isn't your turn. **Steadying** (a basic action) makes your reactions stronger.
-- **Lore:** Rousing Success costs a Lore Point and needs no AP. Use it any time, even after the roll.
+- **Lore:** Rousing Success costs a Lore Point and needs no AP. Arm it before you roll. The rulebook also allows it after the roll; for now your GM applies that by hand.
 
 ## On Chuni's Wall
 

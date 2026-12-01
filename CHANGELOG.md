@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **The Breach: a Demo Walkthrough.** A new GM Guide page tours the one-shot in nine parts, about an hour, for showing
+  it to someone: the import, the prologue, the wall at night, a hero's sheet, the siege, Wanabbul's turn, the breach,
+  the road south and the wrap-up. Each part says what to do and what to point out, marked by what Foundry does and
+  what the Sacadia system adds.
+- **The Breach's setup** now has the player's Character set in User Configuration (so they roll for their hero with
+  nothing selected), what to do after updating the system, and how a crew member pays for a siege engine. The pacing
+  notes say why the heroes can't resist Stomp or Grab.
+- **The handouts:** Rousing Success is armed before the roll (the rulebook also allows it after; the GM applies that
+  by hand for now), and Selthimor's Pained Bash reads +5 to-hit and 3D4+3, as it rolls.
+- **The User Manual:** the GM chapter's "Compendium changes" describes Refresh (it still said to re-drag changed
+  abilities), and the Welcome page lists the Heritages, Cultures and Adventures compendiums.
+
 ## 0.3.11
 
 Rule fixes found by playing The Breach through with its pregens, dice forced, in a new scripted-fight test.

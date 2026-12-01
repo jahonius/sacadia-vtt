@@ -44,7 +44,9 @@ always overrule the automation.
 - **This manual:** the **Sacadia User Manual** compendium. You can also open it from **Game
   Settings → User Manual**, or from any character sheet's header menu (**⋮ → Open the User Manual**).
 - **Compendia:** abilities by profession (including the **Magus** and **Witch** prestige professions),
-  **Lore Abilities**, Profession Masteries, **Profession Features & Legendary Masteries**, Basic Actions & Reactions, and
-  equipment (weapons, armor, shields, adornments, personal goods, trinkets, home goods).
+  **Lore Abilities**, Profession Masteries, **Profession Features & Legendary Masteries**, Basic Actions & Reactions,
+  **Heritages & Ancestries** and **Cultures**, and equipment (weapons, armor, shields, adornments, personal goods,
+  trinkets, home goods).
+- **Adventures:** the **Adventures** compendium (GM only) holds **The Breach**, a level-5 one-shot ready to import.
 - **Rules version:** the system follows *Sacadia's Art of War* **v1.2** and the Prestige Classes
   addendum (v0.2-3).

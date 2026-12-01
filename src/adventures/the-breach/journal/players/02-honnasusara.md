@@ -32,6 +32,6 @@ Each call is an action that spends one Call Point.
 ## Also
 
 - **Stand By Me** (Focus): one ally within 5ft adds +1 to all their Trait Checks while you maintain it. Good against Draining Aura and Grab.
-- **Rousing Success** (1 Lore Point, once): critically succeed at any roll, even after you've rolled.
+- **Rousing Success** (1 Lore Point, once): critically succeed at any roll. Arm it on your sheet before you roll. The rulebook also lets you use it after the roll; for now your GM applies that by hand.
 
 Your **Red Glyph of Armor**, written in your own blood, gives +1 MD (already counted). Over a long rest you could move it to PD or TD; edit the effect on the item.

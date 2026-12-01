@@ -39,6 +39,7 @@ npm run build:packs    # rebuild the compendiums from src/ (close Foundry first)
 npm run icons -- --dry-run   # plan ability icons (Gemini; see src/generate-icons.mjs)
 npm test               # unit tests
 npm run test:quench    # in-Foundry tests, run headless (see tools/quench/run.mjs)
+npm run test:seats     # The Breach from two seats, a GM and a player browser (see tools/quench/seats.mjs)
 npm run release        # publish a GitHub release (see tools/release.mjs)
 ```
 

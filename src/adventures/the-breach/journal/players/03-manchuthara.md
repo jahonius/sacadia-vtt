@@ -30,4 +30,4 @@ Each Trickshot adds your Wiles (+2) to that attack's to-hit (instead of Skilled 
 - **Favored Enemy** (action): Wiles Check against a demon's Check DC to learn its to-hit, its Trait Expertise, or one of its abilities.
 - **Pinning Bolt:** on a crossbow critical hit you may give 1 level of Pin.
 - **Reactive Mind** (reaction): add your Wiles to a Trait Check against a mental condition.
-- **Rousing Success** (1 Lore Point): critically succeed at any roll, even after you've rolled.
+- **Rousing Success** (1 Lore Point): critically succeed at any roll. Arm it on your sheet before you roll. The rulebook also lets you use it after the roll; for now your GM applies that by hand.

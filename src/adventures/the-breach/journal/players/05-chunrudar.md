@@ -27,4 +27,4 @@ An action: up to 3 enemies within **30ft** make Fate Checks against your Check D
 
 ## Also
 
-- **Rousing Success** (1 Lore Point): critically succeed at any roll, even after you've rolled.
+- **Rousing Success** (1 Lore Point): critically succeed at any roll. Arm it on your sheet before you roll. The rulebook also lets you use it after the roll; for now your GM applies that by hand.
