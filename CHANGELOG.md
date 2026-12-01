@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.11
 
 Rule fixes found by playing The Breach through with its pregens, dice forced, in a new scripted-fight test.
 
