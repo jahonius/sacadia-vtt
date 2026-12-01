@@ -15,7 +15,7 @@ Selthimor **hits harder every time he hits in a row**. Get up to the enemy and p
 
 - **Flanking Forces** (Boost): when you have a target Surrounded, your first melee attack against it each turn gets 1X advantage.
 - **Drunken Fisticuff:** once per turn, when you miss with a melee attack, spend 1 more AP to re-roll it. It can save a chain.
-- **Pained Bash** (action, your head): 3D4+2 damage. Thanks to **Tough Skull** it doesn't cost you HP, and after four hits in a turn, **Bloodthreat** adds your Consecutive Threat dice to it too.
+- **Pained Bash** (action, your head): +5 to-hit (plus your chain's bonus), 3D4+3 damage. Thanks to **Tough Skull** it doesn't cost you HP, and after four hits in a turn, **Bloodthreat** adds your Consecutive Threat dice to it too.
 
 ## Also
 
@@ -23,4 +23,4 @@ Selthimor **hits harder every time he hits in a row**. Get up to the enemy and p
 - **Lightning Shove:** 1X advantage on opportunity attacks, and creatures you Kick roll at 1X disadvantage.
 - **Semper Steady:** your first reaction each turn is always Steadied.
 - **Mist-born:** as a Sylnfolk of the mists, you resist Water damage by 3.
-- **Rousing Success** (1 Lore Point): critically succeed at any roll, even after you've rolled.
+- **Rousing Success** (1 Lore Point): critically succeed at any roll. Arm it on your sheet before you roll. The rulebook also lets you use it after the roll; for now your GM applies that by hand.

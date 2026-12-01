@@ -55,5 +55,6 @@ Wanabbul tears through the wall in a single turn, leaving a wide hole that stops
 ## Pacing notes
 
 - Spread Wanabbul's attacks around. Bite plus Punch against a single character can take down Chunrudar or Selthimor in two rounds.
+- **Stomp and Grab can't be resisted by the heroes.** Wanabbul is Gigantic, three sizes above them, and in v1.2 that's 3X disadvantage on every check against a physical effect he gives (p.224): each check fails, even on a 20. Stomp knocks everyone beneath him Prone, and Grab lands its 3 Pin. Use them sparingly, and tell the players why their dice didn't matter.
 - The heroes deal roughly 80–100 damage a round once everyone is in reach. With the ballistas and oil, Wanabbul's 600 HP usually lasts six to eight rounds.
 - Healing is scarce. Honnasusara's *Call of Healing* and the heroes' Healing Dates (each removes one Battle Fatigue) are what they have. A character below 0 HP is **Wounded** and gains Battle Fatigue each turn. They die at negative half their maximum HP. (These v1.2 rules replace the one-shot's dying counters.)
