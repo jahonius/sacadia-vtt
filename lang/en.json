@@ -1106,6 +1106,15 @@
       "PoolCost": "spend 1 {pool} point",
       "RestCost": "once per quick rest"
     },
+    "Nexus": {
+      "Filed": "{map} is filed in Augur: Nexus, with its places, people and pages. Open the Nexus tab to browse it.",
+      "FiledMaps": "{map} is filed in Augur: Nexus, with Chuni's Wall inside it and their pages and characters linked. Nexus makes organizations, people, places and quests only with one of Augur's premium modules enabled, so those that weren't there already were left out. If you add one, run the Prologue macro to file the rest.",
+      "Failed": "The adventure is imported, but Augur: Nexus couldn't file all of it (the console, F12, says why). Run the Prologue macro to try again.",
+      "RootTitle": "The Nexus Scene",
+      "RootAsk": "Make <strong>{map}</strong> this world's Nexus scene, the top of the Nexus browser's tree? It's <strong>{root}</strong> now, which stays as it is otherwise.",
+      "OfferTitle": "File The Breach in Augur: Nexus?",
+      "Offer": "The Breach is in this world, and Augur: Nexus is on. File the adventure there: <strong>{map}</strong> with Chuni's Wall inside it, and the people, places and journal pages that belong to them? What's already in Nexus stays as it is. (The Prologue macro does this any time.)"
+    },
     "Travel": {
       "Ledger": "Travel Ledger",
       "Title": "Travel Ledger: {scene}",

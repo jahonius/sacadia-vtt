@@ -25,14 +25,14 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 **Do:** follow {{page:gm/prologue}}:
 
 1. Run the **Prologue: The Ardus Yauga** macro. Everyone is taken to the rulebook's world map.
-2. Open the **Nexus** tab and show the tree: the Ardus Yauga, with Chuni's Wall inside it, the Tianqi and Ager's Demons, their people, and the quest.
+2. Open the **Nexus** tab and show the tree: the Ardus Yauga, with Chuni's Wall inside it. Open the wall to show its guards and its journal pages. With one of Augur's premium modules, also show the Tianqi and Ager's Demons, their people and cities, and the quest.
 3. Run the **Travel Ledger** macro. Travel a day or two: the leg draws in red, the party token rides it, and the day posts to chat.
 4. Play **Smoke Along the Wall** in Indy Route's Route Manager: the alarm running from fort to fort.
 5. Click the **Chuni's Wall** site to step everyone into the battle map.
 
 **Point out:**
 
-- *Foundry modules:* Indy Route draws routes for everyone at once; Augur: Nexus files a campaign as maps inside maps.
+- *Foundry modules:* Indy Route draws routes for everyone at once; Augur: Nexus files a campaign as maps inside maps. Importing the adventure filed all of this.
 - *Sacadia:* the Travel Ledger is the rulebook's travel rules (pp.283–297): hexes by method and road, slowed by weather and terrain, and the food and water eaten. **Undo** takes a day back.
 
 ## 3. The wall at night (5 minutes)

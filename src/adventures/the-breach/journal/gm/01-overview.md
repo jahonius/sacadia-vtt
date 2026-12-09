@@ -25,7 +25,7 @@ The fight has two acts:
 
 | | |
 | --- | --- |
-| **Prologue** | {{scene:ardus-yauga}}: the rulebook's world map, for an optional opening on the road to the wall ({{page:gm/prologue}}). The **Travel Ledger** walks the party there a day at a time by Sacadia's travel rules, drawing each day with the Indy Route module. With Augur: Nexus, the area is filed as a world: the battle map inside the map, the Tianqi and Ager's Demons, their people, and a quest. |
+| **Prologue** | {{scene:ardus-yauga}}: the rulebook's world map, for an optional opening on the road to the wall ({{page:gm/prologue}}). The **Travel Ledger** walks the party there a day at a time by Sacadia's travel rules, drawing each day with the Indy Route module. With Augur: Nexus, importing the adventure files the area as a world: the battle map inside the map, with the characters and journal pages that belong to it. With one of Augur's premium modules it adds the Tianqi and Ager's Demons, their people and cities, and a quest. |
 | **Scene** | {{scene:chunis-wall}}: the battle map (20 × 48 squares) as a two-level scene (the Ground and the Wall Top 40ft up) with walls and line of sight. The defenders are at their starting positions, Wanabbul is to the north, the siege engines are in place, and every feature has a map pin. A **Breach Chuni's Wall** macro opens the hole when the demon breaks through. |
 | **Heroes** | {{actor:selthimor}}, {{actor:chunrudar}}, {{actor:honnasusara}} and {{actor:manchuthara}}: level-5 Tianqi wall guards, rebuilt as rules-legal v1.2 characters. |
 | **Demons** | Wanabbul the Vast, plus Grubnut, Csenorras the Manyworm (with its split swarms), the Weaver's Daughter and her Weaverspools. |

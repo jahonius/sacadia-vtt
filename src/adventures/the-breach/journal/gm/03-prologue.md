@@ -11,15 +11,21 @@ Without them, it's still a map to talk over. The Travel Ledger works too: the pa
 
 ## Setting up
 
-Run the **Prologue: The Ardus Yauga** macro (the adventure's Macros folder; drag it to your hotbar). It shows {{scene:ardus-yauga}} to everyone. With Augur: Nexus, the first run files the area there:
+Run the **Prologue: The Ardus Yauga** macro (the adventure's Macros folder; drag it to your hotbar). It shows {{scene:ardus-yauga}} to everyone.
 
-- **The Ardus Yauga** becomes the world's Nexus scene, the top of the Nexus browser's tree. If you already have one, it asks first.
-- **Chuni's Wall** becomes a site on the map, and the battle map files inside it. Click the site to step everyone into the fight.
+**Augur: Nexus sets itself up.** If it's active when you import the adventure, the area is filed there for you. If you add Nexus later, you're offered it the next time you open the world. It files:
+
+- **The Ardus Yauga** as the world's Nexus scene, the top of the Nexus browser's tree. If you already have one, it asks first.
+- **Chuni's Wall** as a site on the map, with the battle map inside it. Click the site to step everyone into the fight.
+- **The pages that belong to each:** the wall's battlefield, encounter and characters pages; the map's prologue and background.
 - **Two organizations:** the Tianqi and Ager's Demons, with their lore from the rulebook.
-- **Their people:** the demons (Wanabbul and the optional three), linked to their actors, with Ager, the Cannibal King, at their head; and the four heroes as player characters among the Tianqi, under their Monarch.
+- **Their people:** the four heroes as player characters among the Tianqi, each with their own handout; and the demons, linked to their actors and the guide's pages about them. The demons are hidden from the players until you show them.
+- **Four places:** Low Ballom (the Tianqi seat), Kjerstwall, Tianqis and Qianpo (the demons' seat).
 - **A quest, Man the Wall:** hold the gate, raise the alarm, kill the demon. The Tianqi give it, Ager's Demons oppose it, and Wanabbul is the demon to kill. The players can see it.
 
-Running it again only adds what's missing.
+**The free Nexus files less.** From version 1.5.9, Nexus makes organizations, people, places and quests only with one of Augur's premium modules enabled. Without one, you get the maps and their pages, the heroes' actors on the wall and on the Player Handouts, and the demons' actors on the GM Guide. If you enable a premium module later, run the Prologue macro to file the rest.
+
+Filing again only adds what's missing, and importing the adventure again keeps what's in Nexus.
 
 > The Ardus Yauga, three hundred and forty years after the Fontspill. In the east lie the Tianqi lands: hard country, held by a people who are tired, and who know they are on the side of good.
 
@@ -52,9 +58,10 @@ When the party arrives, click the **Chuni's Wall** site (or activate {{scene:chu
 Open the **Nexus** tab in the sidebar (∞):
 
 - **The tree:** the Ardus Yauga, with Chuni's Wall inside it. From the battle map, the **Back** tool (Augur Tools, ∞ in the scene controls) climbs to the map.
-- **Organizations and people:** each has a dossier with its lore, and the Nexus tracks how they connect. A demon's dossier links to its actor, stat block and all.
+- **Organizations and people:** each has a dossier with its lore, its connections and its journal pages. A demon's dossier links to its actor, stat block and all. To let the players see a demon once they've met it, set its visibility to players in its dossier.
 - **Quests:** Man the Wall and its objectives. Mark them as the fight goes.
-- **More:** with the **Nexus Placer**, click the map to add sites (Qianpo, Kjerstwall, Low Ballom) and link a scene, an empty one, or one made from an image.
+- **More:** with the **Nexus Placer**, click the map to add sites and link a scene, an empty one, or one made from an image.
+- **What players see:** your GM Guide's pages stay yours. Before Nexus 1.5.13, players can see a linked page's title, though not open it.
 - **Deleting:** Nexus treats a map and its sites as a branch. Delete The Ardus Yauga while Nexus is active and Nexus offers to delete Chuni's Wall with it. It lists what it would delete first, so you can cancel.
 
 ## When the alarm goes up

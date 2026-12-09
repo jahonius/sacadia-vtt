@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **The Breach sets up Augur: Nexus for you.** With the module active, importing the adventure files it there (before,
+  you had to run the Prologue macro):
+  - the Ardus Yauga as the Nexus scene (it asks before replacing one), with Chuni's Wall inside it, each with its own
+    page and the GM Guide and handout pages about it linked;
+  - each hero linked to the wall and to their own handout, and each demon to its actor and its GM Guide page;
+  - four places from the rulebook: Low Ballom, Kjerstwall, Tianqis and Qianpo, beside the organizations, people and
+    quest it already made.
+  - The demons are hidden from the players in Nexus until you show them.
+  - A world that had The Breach first is offered this once, when the GM next opens it. What's already filed is kept.
+- **Fix:** with the free Augur: Nexus 1.5.9 or later, the Prologue macro stopped with an error before showing the map.
+  Those versions make organizations, people, places and quests only with one of Augur's premium modules. Without one,
+  the maps and pages are filed, with the characters' actors linked to them, and you're told what was left out. Import
+  The Breach again to get the new macro.
+- **Fix:** importing The Breach over an earlier copy no longer takes its maps out of Nexus. (Running the Prologue macro
+  after that also filed everyone a second time. If yours did, delete the extra copies in Nexus.)
+
 ## 0.3.12
 
 - **The Breach: a Demo Walkthrough.** A new GM Guide page tours the one-shot in nine parts, about an hour, for showing

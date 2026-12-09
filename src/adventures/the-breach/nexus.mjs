@@ -1,8 +1,8 @@
 /**
- * What the Prologue macro files in Augur: Nexus (macros/prologue.js, through Nexus's API): the area's two organizations,
- * the people in them (the demons as the reference characters, linked to their actors; the heroes as player characters),
- * and the quest. Text is Markdown, built to HTML (with {{actor:…}} links) into the world map's flags; the lore is the
- * rulebook's (v1.2 pp.26, 59–63) and the one-shot's.
+ * What's filed in Augur: Nexus when the adventure is imported (module/rules/nexus.mjs, through Nexus's API): the area's two
+ * organizations, the people in them (the demons as the reference characters, linked to their actors; the heroes as player
+ * characters), its cities, the quest, and which journal pages are about whom and where. Text is Markdown, built to HTML
+ * (with {{actor:…}} links) into the world map's flags; the lore is the rulebook's (v1.2 pp.26, 59–63) and the one-shot's.
  */
 
 export const FACTIONS = [
@@ -41,7 +41,10 @@ human flesh. Tianqi legend counts eleven Demon Generals; the Ascendant heroes Ch
   },
 ];
 
-/** People: their organization, the actor they're linked to (if any), and what they are. Ager and the Monarch lead. */
+/**
+ * People: their organization, the actor they're linked to (if any), what they are, and the journal pages about them. Ager
+ * and the Monarch lead. A `secret` one (the demons) is hidden from the players in Nexus until the GM shows it.
+ */
 export const PEOPLE = [
   { key: 'monarch', faction: 'tianqi', leader: true, name: 'The Monarch of the Tianqi', img: 'icons/equipment/head/crown-gold-red.webp',
     role: 'Monarch', descriptor: 'Rules from the Glass Palace in Low Ballom',
@@ -49,23 +52,89 @@ export const PEOPLE = [
   { key: 'ager', faction: 'ager', leader: true, name: 'Ager, the Cannibal King', img: 'icons/creatures/unholy/demon-horned-black-yellow.webp',
     role: 'Demon king', descriptor: 'The demon king beyond the wall',
     md: 'Ager rules the blasted land of Qianpo, beyond Chuni\'s Wall, and exists to destroy every Tianqi. The Tianqi have fought him for hundreds of years.' },
-  { key: 'wanabbul', faction: 'ager', actor: 'wanabbul', role: 'Demon', descriptor: 'A shadow as tall as the wall, trailing black smoke',
+  { key: 'wanabbul', faction: 'ager', actor: 'wanabbul', secret: true, pages: ['gm/running-the-encounter', 'players/demonology'], role: 'Demon', descriptor: 'A shadow as tall as the wall, trailing black smoke',
     md: '{{actor:wanabbul}}: the demon who comes for the gate in the introductory fight. How he fights is on the GM Guide\'s *Running the Encounter* page.' },
-  { key: 'grubnut', faction: 'ager', actor: 'grubnut', role: 'Demon', descriptor: 'One of the one-shot\'s optional demons',
+  { key: 'grubnut', faction: 'ager', actor: 'grubnut', secret: true, pages: ['gm/optional-demons'], role: 'Demon', descriptor: 'One of the one-shot\'s optional demons',
     md: '{{actor:grubnut}}: one of the full one-shot\'s demons (the GM Guide\'s *Optional Demons* page).' },
-  { key: 'csenorras', faction: 'ager', actor: 'csenorras', role: 'Demon', descriptor: 'A demon that splits into swarms',
+  { key: 'csenorras', faction: 'ager', actor: 'csenorras', secret: true, pages: ['gm/optional-demons'], role: 'Demon', descriptor: 'A demon that splits into swarms',
     md: '{{actor:csenorras}}: one of the full one-shot\'s demons, which splits into swarms (the GM Guide\'s *Optional Demons* page).' },
-  { key: 'weaver', faction: 'ager', actor: 'weavers_daughter', role: 'Demon', descriptor: 'She spins Weaverspools',
+  { key: 'weaver', faction: 'ager', actor: 'weavers_daughter', secret: true, pages: ['gm/optional-demons'], role: 'Demon', descriptor: 'She spins Weaverspools',
     md: '{{actor:weavers_daughter}}: one of the full one-shot\'s demons, with her Weaverspools (the GM Guide\'s *Optional Demons* page).' },
-  { key: 'honnasusara', faction: 'tianqi', actor: 'honnasusara', pc: true, role: 'Wall guard (Soldier)', descriptor: 'An honored soldier of the wall',
+  { key: 'honnasusara', faction: 'tianqi', actor: 'honnasusara', pc: true, pages: ['players/honnasusara', 'players/the-characters'], role: 'Wall guard (Soldier)', descriptor: 'An honored soldier of the wall',
     md: '{{actor:honnasusara}}: an honored soldier who has manned Chuni\'s Wall since she was a youth. Mother of Manchuthara.' },
-  { key: 'manchuthara', faction: 'tianqi', actor: 'manchuthara', pc: true, role: 'Wall guard (Sentinel)', descriptor: 'A crossbowman of the wall',
+  { key: 'manchuthara', faction: 'tianqi', actor: 'manchuthara', pc: true, pages: ['players/manchuthara', 'players/the-characters'], role: 'Wall guard (Sentinel)', descriptor: 'A crossbowman of the wall',
     md: '{{actor:manchuthara}}: an accomplished crossbowman and expert marksman of the wall. Daughter of Honnasusara.' },
-  { key: 'selthimor', faction: 'tianqi', actor: 'selthimor', pc: true, role: 'Wall guard (Thug)', descriptor: 'Newest to the wall',
+  { key: 'selthimor', faction: 'tianqi', actor: 'selthimor', pc: true, pages: ['players/selthimor', 'players/the-characters'], role: 'Wall guard (Thug)', descriptor: 'Newest to the wall',
     md: '{{actor:selthimor}}: newer to the group, from Tian Chun, a religious capital of the Tianqi. He mans the great ballista.' },
-  { key: 'chunrudar', faction: 'tianqi', actor: 'chunrudar', pc: true, role: 'Wall guard (Fatebound)', descriptor: 'Pact-bound to a demon of the mists',
+  { key: 'chunrudar', faction: 'tianqi', actor: 'chunrudar', pc: true, pages: ['players/chunrudar', 'players/the-characters'], role: 'Wall guard (Fatebound)', descriptor: 'Pact-bound to a demon of the mists',
     md: '{{actor:chunrudar}}: bound by a pact to a demon of the mists, whose power he wields as a misty sword.' },
 ];
+
+/**
+ * Places on the world map besides Chuni's Wall (which is a map of its own): the cities the rulebook describes. `seatOf` is the
+ * organization that rules from there.
+ */
+export const PLACES = [
+  { key: 'low-ballom', name: 'Low Ballom', kind: 'City', color: '#c8952e', seatOf: 'tianqi', img: 'icons/environment/settlement/city-entrance.webp',
+    summary: 'Capital of the Tianqi, at the wall\'s eastern end',
+    md: `The capital of the Heibrim and the Tianqi seat of power, sprawling at the eastern end of Chuni's Wall. It is home to the
+Goldwardens and to the Monarch of all Tianqi, whose Glass Palace looks forever north beyond the wall.
+
+*Rulebook v1.2 p.60.*` },
+  { key: 'kjerstwall', name: 'Kjerstwall', kind: 'City', color: '#9a1c14', img: 'icons/environment/settlement/watchtower-cliff.webp',
+    summary: 'The second city of the Heibrim, at the wall\'s western end',
+    md: `The second largest city in the Heibrim (*Kjerst* on the map), at the western end of Chuni's Wall and home to the Redwardens.
+The general who raised the wall was Chunisaren of Kjerst. Smoke signals run along the wall's forts between here and Low
+Ballom, several days' journey apart.
+
+*Rulebook v1.2 p.60.*` },
+  { key: 'tianqis', name: 'Tianqis', kind: 'Port city', color: '#4f7f8f', img: 'icons/environment/settlement/ship.webp',
+    summary: 'The Tianqi port, where the road to the wall begins',
+    md: `The port through which the Tianqi trade with the cultures of the Friyu Yauga, to the east. The war with Ager shows in its many
+ruined buildings. It is not a city on the rise, and it would welcome trade and anyone who might help.
+
+The road to the wall starts here: past Valli Falls to Low Ballom, then north.
+
+*Rulebook v1.2 pp.61–62.*` },
+  { key: 'qianpo', name: 'Qianpo', kind: 'Cursed land', color: '#3d2a44', seatOf: 'ager', img: 'icons/environment/settlement/building-rubble.webp',
+    summary: 'The blasted land of demons north of the wall',
+    md: `Just north of Chuni's Wall, a blasted land of demons ruled by Ager, the Cannibal King. It was once a prosperous city, grown rich
+on the gold of the northern mountains, until the Tianqi besieged it and its starving people ate one another.
+
+*Rulebook v1.2 pp.26, 60.*` },
+];
+
+/** The two maps' own pages in Nexus. The players can read them. */
+export const MAPS = {
+  world: `The Ardus Yauga, three hundred and forty years after the Fontspill. In the east lie the Tianqi lands: hard country, held by a
+people who are tired, and who know they are on the side of good.
+
+- **Chuni's Wall** splits the Heibrim, from Kjerstwall in the west to Low Ballom in the east.
+- **Low Ballom**, at the wall's eastern end, is the Tianqi capital.
+- **Kjerstwall**, at its western end, is their second city (*Kjerst* on the map).
+- **Tianqis** is their port. The road to the wall begins there.
+- **Qianpo**, north of the wall, is a blasted land of demons.
+
+*Rulebook v1.2 pp.25–26, 60–62.*`,
+  battle: `A fortified stone wall about 40ft tall, between the Lake of Western Lights and the Lake of the Jiangshi. South of it lies the
+empire of the Tianqi; north of it, Qianpo and its demons. It is named for Chunisaren of Kjerst, the general who raised it.
+
+Forts dot the wall at regular intervals and signal one another with smoke when there's an attack. Its guards are most of the
+Tianqi's military strength, and they are trained to fight demons.
+
+> Chuni's Wall is a pale and desolate place. Your station here is an isolated and cold one, as you watch northward into the Upper Heibrim.`,
+};
+
+/**
+ * Which journal pages are about the maps and the organizations (a person's are in PEOPLE). The ends are `world` (the
+ * Ardus Yauga), `battle` (Chuni's Wall) or a faction, and pages by `journal/slug`.
+ */
+export const ABOUT = {
+  world: ['gm/prologue', 'gm/background'],
+  battle: ['gm/battlefield', 'gm/running-the-encounter', 'players/the-characters'],
+  'faction:tianqi': ['gm/background'],
+  'faction:ager': ['gm/background', 'gm/optional-demons'],
+};
 
 /** The quest. Its objectives' intents are Nexus's (defend, eliminate, custom …). */
 export const QUEST = {
@@ -83,6 +152,6 @@ Tonight, one of Ager's demons comes for the gate.`,
       description: 'If it breaks through, kill it before it reaches the towns of the Lower Heibrim.' },
   ],
   reward: 'The Right to Victory: whoever deals the final blow claims the spoils, the honors and the accolades (Tianqi custom).',
-  // Connections: [slot, objective key (or none), faction or person key].
-  links: [['giver', '', 'tianqi'], ['opposition', 'hold', 'ager'], ['target', 'kill', 'wanabbul']],
+  // Connections: [slot, objective key (or none), who].
+  links: [['giver', '', 'faction:tianqi'], ['opposition', 'hold', 'faction:ager'], ['target', 'kill', 'person:wanabbul']],
 };
