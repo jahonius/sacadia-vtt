@@ -19,6 +19,7 @@ import { grantsFrom } from '../helpers/prestige.mjs';
 import { rendPreference } from '../helpers/rend.mjs';
 import { findGear, armorMaterial, ownsAbility, abilityItem, opposed, allied, confirmWarn, tallyKey } from '../helpers/actor-utils.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
+import { offerEffects } from './card-actions.mjs';
 import { standingAdvantage, toHitParts } from '../helpers/roll-breakdown.mjs';
 
 export class AbilityUse {
@@ -974,8 +975,9 @@ export class AbilityUse {
       if (weapon && !act.attack.trait && traitKey && traitKey !== 'courage' && (Number(rd.courage) || 0) > (Number(rd[traitKey]) || 0)) traitKey = 'courage';
       const fumble = this.actor.system.conditions?.fumbled?.value ?? 0;
       const parts = [
-        ...(AbilityUse.proficientIn(this.actor, category) ? [{ label: game.i18n.localize('SACADIA.Progression.Proficiency'), value: Number(rd.proficiency) || 0 }] : []),
-        ...(traitKey ? [{ label: game.i18n.localize(CONFIG.SACADIA.stats[traitKey]), value: Number(rd[traitKey]) || 0 }] : []),
+        ...(act.attack.toHit != null ? [{ label: game.i18n.localize('SACADIA.Card.ToHit'), value: act.attack.toHit }] : [
+          ...(AbilityUse.proficientIn(this.actor, category) ? [{ label: game.i18n.localize('SACADIA.Progression.Proficiency'), value: Number(rd.proficiency) || 0 }] : []),
+          ...(traitKey ? [{ label: game.i18n.localize(CONFIG.SACADIA.stats[traitKey]), value: Number(rd[traitKey]) || 0 }] : [])]),
         ...toHitParts(this.actor, category, item.flags?.sacadia?.catalogId ?? ''),
         ...(fumble ? [{ label: game.i18n.localize('SACADIA.Condition.Fumbled'), value: -fumble }] : []),
       ];
@@ -1586,6 +1588,9 @@ export class AbilityUse {
         let traitKey = (thrown && !act.attack.trait && act.attack.category === 'melee') ? CONFIG.SACADIA.attackCategories.ranged.trait : act.attack.effectiveTrait;
         // Weapon attacks (v1.2 p.219): "If a weapon attack, you may choose to use Courage or the Trait associated
         // with the attack type" — take the better of the two, unless the ability fixes its own trait.
+        // A stat block's printed to-hit stands in for Proficiency and the Trait.
+        const printed = act.attack.toHit ?? null;
+        if (printed !== null) traitKey = '';
         if (weapon && !act.attack.trait && traitKey && traitKey !== 'courage'
           && (Number(rollData.courage) || 0) > (Number(rollData[traitKey]) || 0)) {
           traitKey = 'courage';
@@ -1593,8 +1598,8 @@ export class AbilityUse {
         }
         // Proficient attacks (book p.6): "You do not add your Proficiency to untrained attacks."
         const proficient = AbilityUse.proficientIn(this.actor, category);
-        if (!proficient) targetNotes.push({ label: game.i18n.localize('SACADIA.Roll.Untrained'), target: 'toHit', mode: 'add', value: 0, text: game.i18n.localize('SACADIA.Roll.NoProficiency') });
-        let f = proficient ? `${die} + @proficiency` : `${die}`;
+        if (!proficient && printed === null) targetNotes.push({ label: game.i18n.localize('SACADIA.Roll.Untrained'), target: 'toHit', mode: 'add', value: 0, text: game.i18n.localize('SACADIA.Roll.NoProficiency') });
+        let f = printed !== null ? `${die} ${printed < 0 ? '-' : '+'} ${Math.abs(printed)}` : (proficient ? `${die} + @proficiency` : `${die}`);
         if (traitKey) f += ` + @${traitKey}`;
         if (flatToHit) f += ` + ${flatToHit}`;
         // Fumbled (book p.257): the very next d20 roll is reduced by the Fumble count, then it's spent.
@@ -2390,6 +2395,7 @@ export class AbilityUse {
     const exposes = (item.system.activities ?? []).some((a) => a.type === 'attack' || a.type === 'save')
       || (item.system.onUse?.target?.length ?? 0) > 0;
     if (exposes && this.actor.statuses?.has('hidden') && item.flags?.sacadia?.catalogId !== 'hide_behind_hide') await revealHidden(this.actor);
+    await offerEffects(item); // custom effects for its targets, for the GM to give
   }
 
   /**

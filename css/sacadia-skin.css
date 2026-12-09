@@ -1939,6 +1939,23 @@
 .sacadia .stats-grid .stat a.stat-use:hover .use-overlay, .sacadia .stats-grid .stat a.stat-use:focus-visible .use-overlay {
   opacity: 1;
 }
+.sacadia .stats-grid .stat .stat-adv {
+  display: flex;
+  align-items: baseline;
+  color: var(--sac-dim);
+  font-size: var(--sac-fs-xs);
+  cursor: text;
+  white-space: nowrap;
+}
+.sacadia .stats-grid .stat .stat-adv input.ghost {
+  width: 0.8rem;
+  min-width: 0;
+  min-height: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--sac-fs-sm);
+  text-align: left;
+  padding: 0;
+}
 .sacadia .stats-grid .stat .stat-body {
   min-width: 0;
   display: flex;
@@ -3026,6 +3043,32 @@
 .sacadia .abilities-foot .add-ability:hover {
   color: var(--sac-gold-hi);
 }
+.sacadia .target-effects {
+  margin-bottom: 0.6rem;
+}
+.sacadia .target-effects .hint {
+  margin: 0.1rem 0 0.4rem;
+}
+.sacadia .target-effects ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sacadia .target-effects > button {
+  width: 100%;
+  margin-bottom: 0.8rem;
+}
+.sacadia .statblock-report h4 {
+  margin: 0.6rem 0 0.2rem;
+  color: var(--sac-gold);
+}
+.sacadia .statblock-report ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.sacadia .statblock-report li {
+  margin: 0.1rem 0;
+}
 .sacadia .statblock-prompt .hint {
   margin: 0 0 0.4rem;
   font-size: var(--sac-fs-sm);
@@ -3997,6 +4040,62 @@
 .sacadia .activity .activity-head a {
   cursor: pointer;
 }
+.sacadia .add-row {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+.sacadia .add-row button {
+  flex: 1;
+}
+.sacadia .check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.15rem 0;
+  cursor: pointer;
+  font-size: var(--sac-fs-sm);
+}
+.sacadia .check-row input[type=checkbox] {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.sacadia .form-row .uses, .sacadia .form-row .to-hit {
+  flex: 0 0 7rem;
+}
+.sacadia .limits .form-row .uses {
+  flex-basis: 4rem;
+}
+.sacadia .inflict-parts {
+  margin-top: 0.4rem;
+}
+.sacadia .inflict-parts .damage-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--sac-fs-xs);
+  opacity: 0.8;
+}
+.sacadia .inflict-parts .damage-head a {
+  cursor: pointer;
+}
+.sacadia .inflict-parts .inflict-part {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  margin: 0.2rem 0;
+}
+.sacadia .inflict-parts .inflict-part .condition {
+  flex: 1 1 9rem;
+}
+.sacadia .inflict-parts .inflict-part .amount {
+  flex: 0 0 4.5rem;
+}
+.sacadia .inflict-parts .inflict-part .resist {
+  flex: 0 1 8rem;
+}
+.sacadia .inflict-parts .inflict-part a {
+  cursor: pointer;
+}
 .sacadia .modifier {
   border: 1px solid var(--sac-line);
   border-radius: 4px;
@@ -4070,13 +4169,13 @@
   margin: 0.2rem 0;
 }
 .sacadia .damage-parts .damage-part .count {
-  flex: 0 0 5rem;
+  flex: 0 0 4rem;
 }
 .sacadia .damage-parts .damage-part .denom, .sacadia .damage-parts .damage-part .trait {
   flex: 0 0 5rem;
 }
 .sacadia .damage-parts .damage-part .type {
-  flex: 0 0 5rem;
+  flex: 1 0 6rem;
 }
 .sacadia .damage-parts .damage-part .formula {
   flex: 1;

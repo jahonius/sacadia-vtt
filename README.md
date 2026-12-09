@@ -28,6 +28,8 @@ Foundry checks the same URL for updates.
 
 - Start with the **Sacadia User Manual** compendium. It explains the sheets, what the system automates and what it
   leaves to the GM.
+- GMs: the **Sacadia GM Manual** compendium covers running the game and building your own enemies, abilities, custom
+  effects, combats, maps and traps, without code. The **GM Prep Tracker** beside it is yours to copy and fill in.
 - Keep a GM connected during play. Attacks, saves and conditions are resolved on the GM's client.
 
 ## Development

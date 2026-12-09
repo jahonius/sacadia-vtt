@@ -30,6 +30,15 @@ export default class SacadiaNPC extends SacadiaActorBase {
     // `_prepareSpeed` builds replaces this at prepare time, as it does for characters.
     schema.speed = new fields.NumberField({ ...requiredInteger, initial: 30, min: 0 });
 
+    // The advantage this creature's checks of each Trait roll with (a stat block's "Power +8, 3X Advantage"), and the
+    // conditions and states it can't be given. Read by helpers/check-pool.mjs and helpers/conditions.mjs.
+    schema.checkAdvantage = new fields.SchemaField(Object.keys(CONFIG.SACADIA.stats).reduce((obj, key) => {
+      obj[key] = new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 });
+      return obj;
+    }, {}));
+    schema.immunities = new fields.SetField(new fields.StringField({ required: true, blank: false,
+      choices: [...Object.keys(CONFIG.SACADIA.conditions), ...Object.keys(CONFIG.SACADIA.simpleConditions)] }));
+
     // GM-authored base defenses (the stat-block numbers). Effect/condition bonuses add on top in
     // derived data; AD defaults to a sensible floor.
     schema.defenses = new fields.SchemaField(["ad", "pd", "td", "md", "dr"].reduce((obj, key) => {

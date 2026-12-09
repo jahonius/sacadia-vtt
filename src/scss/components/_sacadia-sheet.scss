@@ -326,6 +326,11 @@
       }
       &:hover, &:focus-visible { border-color: var(--sac-gold); box-shadow: 0 0 6px rgba(212, 165, 60, 0.45); .use-overlay { opacity: 1; } }
     }
+    // An NPC's checks of this Trait rolling with advantage ("3X Adv").
+    .stat-adv {
+      display: flex; align-items: baseline; color: var(--sac-dim); font-size: var(--sac-fs-xs); cursor: text; white-space: nowrap;
+      input.ghost { width: 0.8rem; min-width: 0; min-height: 1.5rem; height: 1.5rem; font-size: var(--sac-fs-sm); text-align: left; padding: 0; }
+    }
     .stat-body { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.05rem; }
 
     .stat-name {
@@ -986,6 +991,14 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
 }
 
 // Stat-block import dialog (DialogV2 content).
+.target-effects { margin-bottom: 0.6rem; .hint { margin: 0.1rem 0 0.4rem; } ol { list-style: none; margin: 0; padding: 0; } > button { width: 100%; margin-bottom: 0.8rem; } }
+
+// What a pasted stat block became: what the system runs, and what's the GM's.
+.statblock-report {
+  h4 { margin: 0.6rem 0 0.2rem; color: var(--sac-gold); }
+  ul { margin: 0; padding-left: 1.1rem; }
+  li { margin: 0.1rem 0; }
+}
 .statblock-prompt {
   .hint { margin: 0 0 0.4rem; font-size: var(--sac-fs-sm); opacity: 0.85; }
   textarea {
@@ -1470,6 +1483,26 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
   }
 }
 
+// The ability editor: the add buttons, a ticked option on its own line, and a condition's row.
+.add-row { display: flex; gap: 0.4rem; margin-bottom: 0.4rem; button { flex: 1; } }
+.check-row {
+  display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; cursor: pointer; font-size: var(--sac-fs-sm);
+  input[type="checkbox"] { flex: 0 0 auto; margin: 0; }
+}
+.form-row .uses, .form-row .to-hit { flex: 0 0 7rem; }
+.limits .form-row .uses { flex-basis: 4rem; }
+.inflict-parts {
+  margin-top: 0.4rem;
+  .damage-head { display: flex; justify-content: space-between; font-size: var(--sac-fs-xs); opacity: 0.8; a { cursor: pointer; } }
+  .inflict-part {
+    display: flex; gap: 0.3rem; align-items: center; margin: 0.2rem 0;
+    .condition { flex: 1 1 9rem; }
+    .amount { flex: 0 0 4.5rem; }
+    .resist { flex: 0 1 8rem; }
+    a { cursor: pointer; }
+  }
+}
+
 // Conditional-modifier editor (docs/conditional-modifiers.md).
 .modifier {
   border: 1px solid var(--sac-line);
@@ -1498,9 +1531,9 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
     gap: 0.3rem;
     align-items: center;
     margin: 0.2rem 0;
-    .count { flex: 0 0 5rem; }
+    .count { flex: 0 0 4rem; }
     .denom, .trait { flex: 0 0 5rem; }
-    .type { flex: 0 0 5rem; }
+    .type { flex: 1 0 6rem; }
     .formula { flex: 1; }
     a { cursor: pointer; }
   }

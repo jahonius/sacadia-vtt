@@ -16,7 +16,12 @@
  *   - `attackDisadvantage`: creatures inside make attacks at 1× disadvantage (Suppressing Fire) — read by the
  *     attacker's sheet;
  *   - `exitCheck`: a check to leave (Swirling Ink) — a save card; stopping the move is the GM's;
- *   - `affects`: 'enemies' (default — hostile to the caster), 'all', or 'allies'.
+ *   - `affects`: 'enemies' (default — hostile to the caster), 'all', or 'allies'; 'friendly' or 'hostile' name a side
+ *     for a zone with no caster;
+ *   - `dc`: the check's DC, instead of the caster's; `damageType`: for resistances; `once`: the zone switches itself off
+ *     after it first fires.
+ * A GM makes one by hand too: a Region with a "Sacadia Trap or Zone" behavior, edited in sheets/zone-config.mjs. It needs
+ * no caster.
  * Difficult terrain rides a core Modify Movement Cost behavior on the same Region.
  */
 
@@ -26,10 +31,15 @@ import { ownsAbility, maintainsFocus } from './actor-utils.mjs';
 let hooks = {};
 export function configureZones(h) { hooks = h; }
 
-/** Is `token` affected by a zone of `caster` under `affects`? Neutral tokens count as neither side. */
-function affected(token, casterToken, affects) {
+/**
+ * Is `token` affected by a zone of `caster` under `affects`? Neutral tokens count as neither side. A zone the GM drew (a
+ * trap) has no caster, so it names a side outright: `friendly` (the players' tokens) or `hostile`.
+ */
+export function affected(token, casterToken, affects) {
   if (!token?.actor) return false;
   const tDisp = token.disposition ?? token.document?.disposition ?? 0;
+  if (affects === 'friendly') return tDisp > 0;
+  if (affects === 'hostile') return tDisp < 0;
   const cDisp = casterToken?.disposition ?? casterToken?.document?.disposition ?? 0;
   if (affects === 'all') return true;
   if (affects === 'allies') return tDisp === cDisp;
@@ -61,10 +71,11 @@ export function defineZoneBehavior() {
     if (game.users.activeGM !== game.user) return; // one authority applies effects
     const token = event.data?.token;
     if (!token?.actor) return;
-    const caster = await fromUuid(this.casterUuid);
+    const caster = this.casterUuid ? await fromUuid(this.casterUuid) : null;
     const casterActor = caster?.actor ?? caster;
-    const casterToken = await fromUuid(this.casterTokenUuid);
-    if (!casterActor) return;
+    const casterToken = this.casterTokenUuid ? await fromUuid(this.casterTokenUuid) : null;
+    if (this.casterUuid && !casterActor) return; // its caster is gone
+    const label = this.label || this.parent.name || this.region?.name || '';
     // Layers that only apply while the caster maintains another Focus (Sharp Cloud on a Clouded Foe).
     const e = activeEffect(this.effect ?? {}, casterActor);
     // Each part may name its own audience (Stygian Abyss shadows everyone but only its Shrieking check hits enemies).
@@ -76,7 +87,7 @@ export function defineZoneBehavior() {
     }
     if (name === REGION_EVENTS.TOKEN_EXIT && e.exitCheck && hits(e.exitCheck.affects ?? 'enemies')) {
       await hooks.saveCard?.({ caster: casterActor, target: token, trait: e.exitCheck.trait,
-        text: game.i18n.format('SACADIA.Zone.Exit', { name: token.name, zone: this.label }) });
+        dc: e.dc, label, text: game.i18n.format('SACADIA.Zone.Exit', { name: token.name, zone: label }) });
     }
     // "enters this space or starts their turn in it" — each at most once per turn per creature.
     const fires = (name === REGION_EVENTS.TOKEN_ENTER && e.onEnter !== false) || (name === REGION_EVENTS.TOKEN_TURN_START && e.onTurnStart !== false);
@@ -85,13 +96,14 @@ export function defineZoneBehavior() {
     const seen = token.actor.getFlag('sacadia', 'zoneHits') ?? [];
     if (seen.includes(key)) return;
     await token.actor.setFlag('sacadia', 'zoneHits', [...seen.slice(-20), key]);
+    // Damage no check avoids (a fall), and what a failed check gives.
+    if (e.damage) await hooks.zoneDamage?.({ caster: casterActor, target: token, formula: e.damage, damageType: e.damageType, label });
     if (e.check) {
-      await hooks.saveCard?.({ caster: casterActor, target: token, trait: e.check.trait, damage: e.check.damage,
-        onSuccess: e.check.onSuccess, inflict: e.check.inflict,
-        text: game.i18n.format('SACADIA.Zone.Check', { name: token.name, zone: this.label }) });
-    } else if (e.damage) {
-      await hooks.zoneDamage?.({ caster: casterActor, target: token, formula: e.damage, label: this.label });
+      await hooks.saveCard?.({ caster: casterActor, target: token, trait: e.check.trait, damage: e.check.damage, damageType: e.damageType,
+        onSuccess: e.check.onSuccess, inflict: e.check.inflict, dc: e.dc, label,
+        text: game.i18n.format('SACADIA.Zone.Check', { name: token.name, zone: label }) });
     }
+    if (e.once) await this.parent.update({ disabled: true });
   }
 };
 }

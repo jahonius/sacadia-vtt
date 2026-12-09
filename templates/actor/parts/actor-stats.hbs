@@ -24,6 +24,9 @@
           <span class="stat-name">{{stat.label}}</span>
           {{/if}}
           <input type="number" class="ghost" name="system.stats.{{key}}.value" value="{{stat.value}}" aria-label="{{stat.label}}"/>
+          {{#unless @root.isCharacter}}
+          <label class="stat-adv" data-tooltip="{{localize 'SACADIA.Npc.CheckAdvHint'}}"><input type="number" class="ghost" name="system.checkAdvantage.{{key}}" value="{{lookup @root.system.checkAdvantage key}}" min="0" max="9"/><span>{{localize 'SACADIA.Npc.CheckAdv'}}</span></label>
+          {{/unless}}
         </div>
       </div>
       {{/each}}

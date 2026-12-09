@@ -762,7 +762,7 @@ async function writeJournalEntries(pack, entries, pages) {
   fs.mkdirSync(srcDir, { recursive: true });
   for (const entry of entries) {
     const own = pages.filter((p) => entry.pages.includes(p._id));
-    fs.writeFileSync(path.join(srcDir, `${entry.flags?.sacadia?.culture ?? 'intro'}.json`), JSON.stringify({ ...entry, pages: own }, null, 2));
+    fs.writeFileSync(path.join(srcDir, `${entry.flags?.sacadia?.file ?? entry.flags?.sacadia?.culture ?? 'intro'}.json`), JSON.stringify({ ...entry, pages: own }, null, 2));
   }
   const db = new ClassicLevel(path.join(OUT_PACKS, pack), { keyEncoding: 'utf8', valueEncoding: 'json' });
   try {
@@ -842,6 +842,14 @@ async function main() {
   const manual = buildManual(path.join(ROOT, 'src', 'manual'), (k) => makeId('user-manual', k));
   await writeJournalPack('user-manual', manual.entry, manual.pages);
   console.log(`  ${'user-manual'.padEnd(24)} ${String(manual.pages.length).padStart(3)} manual pages`);
+  // The GM's compendium: the GM Manual, and the Prep Tracker to copy into a world and fill in.
+  const gm = [['gm-manual', 'manual', 'Sacadia GM Manual'], ['gm-tracker', 'tracker', 'GM Prep Tracker']].map(([dir, key, name], i) => {
+    const built = buildManual(path.join(ROOT, 'src', dir), (k) => makeId('gm-manual', k === 'manual' ? key : `${key}:${k}`), { name, ownership: 0, sort: (i + 1) * 100 });
+    built.entry.flags.sacadia.file = key;
+    return built;
+  });
+  await writeJournalEntries('gm-manual', gm.map((g) => g.entry), gm.flatMap((g) => g.pages));
+  console.log(`  ${'gm-manual'.padEnd(24)} ${String(gm.flatMap((g) => g.pages).length).padStart(3)} manual pages`);
 
   console.log(`\nBuilt ${Object.keys(CATALOGS).length + extra.length + 7} packs, ${grand} items total.`);
   console.log(`  (range auto-detected on ${ranged} catalog abilities)`);

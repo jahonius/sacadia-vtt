@@ -77,6 +77,9 @@ export default class SacadiaAbility extends SacadiaItemBase {
         category: new fields.StringField({ required: true, blank: true, choices: Object.keys(CONFIG.SACADIA.attackCategories) }),
         trait: stat(),
         defense: new fields.StringField({ required: true, blank: true, choices: Object.keys(CONFIG.SACADIA.defenseStat) }),
+        // A stat block's printed to-hit ("+12 to-hit"): the whole number, in place of Proficiency and the Trait. Everything
+        // else (effects, conditions, advantage) still applies. Null = Proficiency + Trait.
+        toHit: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       }),
       // type: save — target rolls d20 + `trait` vs `dc` (null dc → the user's Check DC at use time).
       save: new fields.SchemaField({

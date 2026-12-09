@@ -1,23 +1,29 @@
-{{!-- Stat-block import format reference. Shown (collapsed) inside the Paste-Stat-Block dialog and
-     documented in docs/STATBLOCK-FORMAT.md. The syntax tokens are literals (not translated). --}}
+{{!-- Stat-block import format reference. Shown (collapsed) inside the Paste-Stat-Block dialog; the GM Manual's
+     "Building an Enemy" has the full version. The syntax tokens are literals (not translated). --}}
 <details class="statblock-help">
   <summary>{{localize 'SACADIA.StatBlock.HelpSummary'}}</summary>
   <div class="sbh-body">
-    <p><b>Stats</b> — matched by keyword, any order/casing, one or several per line:</p>
-    <pre>Name: &lt;actor name&gt;   (optional)
-HP &lt;n&gt;   AP &lt;n&gt;
-AD &lt;n&gt;  PD &lt;n&gt;  TD &lt;n&gt;  MD &lt;n&gt;  DR &lt;n&gt;
-Check DC &lt;n&gt;   CR &lt;n&gt;   Speed &lt;n&gt;</pre>
+    <p><b>The numbers</b>, in any order, one or several to a line:</p>
+    <pre>Name: &lt;name&gt;
+&lt;Size&gt; &lt;Creature type&gt;, CR &lt;n&gt;
+HP &lt;n&gt;  AP &lt;n&gt;  Speed &lt;n&gt;  Check DC &lt;n&gt;
+AD &lt;n&gt;  PD &lt;n&gt; (3)  TD &lt;n&gt;  MD &lt;n&gt;  DR &lt;n&gt;
+Power +8 (3X)  Finesse +6  Wiles +4  Courage +6  Fate +4
+Resist fire 5, rot immune
+Immune to Fatigue, Prone</pre>
+    <p><code>PD 19 (3)</code>: 3 of it is armor that can be rended. <code>+8 (3X)</code>: those checks roll with 3X advantage.</p>
 
-    <p><b>Abilities</b> — after an <code>Abilities:</code> (or <code>Actions:</code>) line, one per
-      line. Bullet and AP are optional; AP defaults to 1. Wrapped lines continue the one above.</p>
-    <pre>- &lt;Name&gt; (&lt;n&gt;AP): &lt;effect text&gt;</pre>
-
-    <p>Write the effect as an <b>attack</b> to make it rollable (to-hit + damage); the trait comes
-      from the category (melee&rarr;Power, ranged&rarr;Finesse, magic&rarr;Wiles):</p>
-    <pre>[melee|ranged|magic] attack vs &lt;AD|PD|TD|MD&gt;, &lt;count&gt;d&lt;size&gt;[+&lt;flat&gt;] [&lt;type&gt;]</pre>
-    <p>Anything else (saves, grapples, condition-inflicts) stays as plain text for the GM to
-      adjudicate — e.g. by asking for a Resist Condition roll.</p>
+    <p><b>Abilities</b>, after a line that says <code>Abilities:</code></p>
+    <pre>- &lt;Name&gt; (&lt;n&gt;AP, &lt;limb&gt;): &lt;what it does&gt;
+- &lt;Name&gt; (Passive | Reaction | Boost | Focus): &lt;what it does&gt;</pre>
+    <p>The system runs what's written like this (a printed stat block's sentences mostly work too):</p>
+    <pre>+12 melee attack vs PD, 2d10+5 piercing. 5ft.
++10 melee attack vs PD, 2d8 piercing. Power check or Hemorrhage 3.
+Finesse check or Pin 3. 20ft. Once per combat.
+All creatures within 30ft: Power check or Prone.
+Finesse check or 3d10 fire, half on a success.
+Courage check or 4 Delirium or Nausea. Only below half health.</pre>
+    <p>Anything else is kept as text for you to run. After importing, you're shown which is which.</p>
 
     <p>
       <b>Example</b>
@@ -26,14 +32,16 @@ Check DC &lt;n&gt;   CR &lt;n&gt;   Speed &lt;n&gt;</pre>
       </button>
     </p>
     <pre class="sbh-example">Name: Bog Lurker
-HP 34  AP 4
-AD 13  PD 12  TD 11  MD 10  DR 2
-Check DC 13  CR 2
+Large Beast, CR 2
+HP 34  AP 3  Speed 25  Check DC 13
+AD 11  PD 14 (2)  TD 13  MD 11  DR 0
+Power +5 (1X)  Finesse +2  Wiles 0  Courage +3  Fate +1
+Immune to Prone
 
 Abilities:
-- Gore (1AP): melee attack vs PD, 1d10 slashing.
-- Bog Bolt (1AP): ranged attack vs PD, 2d6+2 piercing.
-- Frighten (1AP): a target within 15ft makes a Wiles check or takes Panic 1.
-- Sink (2AP): grapple a target and pull it prone.</pre>
+- Gore (1AP, mind): +6 melee attack vs PD, 1d10+3 piercing. 5ft.
+- Drag Under (1AP, one arm): Finesse check or Pin 2. 5ft. Once per turn.
+- Bog Gas (1AP, body): All creatures within 15ft: Power check or 2d6 rot, half on a success. Once per combat.
+- Amphibious (Passive): Moves through water at full speed.</pre>
   </div>
 </details>

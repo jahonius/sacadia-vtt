@@ -146,3 +146,12 @@ export function availableCheckSpends({ owned, pools = {}, restFlags = {}, reacti
     && (c.cost.reaction ? reaction > 0 : true)
     && (c.cost.rest ? !restFlags[c.cost.rest] : true));
 }
+
+/**
+ * An NPC's checks that roll with advantage (`system.checkAdvantage`, its stat block's "3X Advantage"), in the shape
+ * {@link foldCheckModifiers} reads.
+ */
+export function statBlockCheckItems(actor) {
+  return Object.entries((actor?.type === 'npc' && actor.system?.checkAdvantage) || {}).filter(([, n]) => n > 0).map(([trait, n]) => ({
+    name: 'Stat block', modifiers: [{ label: 'Stat block', target: 'resistAdvantage', mode: 'add', value: String(n), predicate: [{ atom: `self:checking:trait:${trait}` }] }] }));
+}

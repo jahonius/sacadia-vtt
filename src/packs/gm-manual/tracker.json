@@ -1,0 +1,112 @@
+{
+  "_id": "8f229b5d843f59b7",
+  "_key": "!journal!8f229b5d843f59b7",
+  "name": "GM Prep Tracker",
+  "pages": [
+    {
+      "_id": "41095e29f3442824",
+      "_key": "!journal.pages!8f229b5d843f59b7.41095e29f3442824",
+      "name": "How to Use This",
+      "type": "text",
+      "sort": 100000,
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<p>Drag this journal from the compendium into your <strong>Journal</strong> tab: that's your copy, and you can edit it. Keep one for each adventure (<strong>Duplicate</strong> it from the Journal tab).</p>\n<p>Fill in <strong>Enemies</strong>, <strong>Combats</strong> and <strong>Maps</strong> as you plan. Each has a first row from <em>The Breach</em> as an example: delete it when you don't need it. Then use <strong>Session Checklist</strong> in the week before you play.</p>\n<p>The column that matters most is <strong>Yours to run</strong>. When you paste a stat block, the system tells you which abilities those are. Writing them here means you aren't finding out mid-fight.</p>\n<p><strong>Worth automating</strong>, on the last page, is for things you keep doing by hand. Bring that list to whoever maintains the system.</p>"
+      },
+      "ownership": {
+        "default": -1
+      },
+      "flags": {}
+    },
+    {
+      "_id": "948c185ac40e68d7",
+      "_key": "!journal.pages!8f229b5d843f59b7.948c185ac40e68d7",
+      "name": "Enemies",
+      "type": "text",
+      "sort": 200000,
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<table><thead><tr><th>Enemy</th><th>Numbers in</th><th>The system runs</th><th>Yours to run, and when</th><th>Custom effects</th><th>Token: side, linked, size</th><th>Tested</th></tr></thead><tbody><tr><td><em>Wanabbul the Vast</em></td><td><em>Yes</em></td><td><em>Bite, Punch, Stomp, Grab, Draining Aura</em></td><td><em>Walks 20ft each turn. Wallbreaker when he reaches the wall (macro). Holding and dropping whoever he grabs. More arms below half Health.</em></td><td><em>None</em></td><td><em>Hostile, linked, 5×5</em></td><td><em>Yes</em></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>\n<h2>For each enemy, ask</h2>\n<ul><li>What does it want, and what does it do on its first turn?</li><li>What changes at half Health?</li><li>What can't the heroes resist? (Physical effects from something three sizes bigger.)</li><li>How does it lose: does it die, flee, or bargain?</li></ul>"
+      },
+      "ownership": {
+        "default": -1
+      },
+      "flags": {}
+    },
+    {
+      "_id": "b12eee9e6c130dbd",
+      "_key": "!journal.pages!8f229b5d843f59b7.b12eee9e6c130dbd",
+      "name": "Combats",
+      "type": "text",
+      "sort": 300000,
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<table><thead><tr><th>Combat</th><th>Scene</th><th>Who's in it</th><th>Turn order</th><th>What changes mid-fight</th><th>Things to use</th><th>How it ends</th><th>Staged</th></tr></thead><tbody><tr><td><em>The Breach</em></td><td><em>Chuni's Wall</em></td><td><em>4 heroes, Wanabbul</em></td><td><em>Set: heroes, then Wanabbul</em></td><td><em>He breaks the wall</em></td><td><em>2 ballistas, 3 oil barrels, pit trap, hay and tents</em></td><td><em>He dies, or reaches the town</em></td><td><em>Yes</em></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>"
+      },
+      "ownership": {
+        "default": -1
+      },
+      "flags": {}
+    },
+    {
+      "_id": "77aa5d2758ce205a",
+      "_key": "!journal.pages!8f229b5d843f59b7.77aa5d2758ce205a",
+      "name": "Maps",
+      "type": "text",
+      "sort": 400000,
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<table><thead><tr><th>Map</th><th>Image and grid</th><th>Walls and doors</th><th>Light and vision</th><th>Traps and zones</th><th>Notes pinned</th><th>Walked through as a player</th></tr></thead><tbody><tr><td><em>Chuni's Wall</em></td><td><em>Yes, 5ft</em></td><td><em>Two levels, locked gate</em></td><td><em>Night, torches, vision on</em></td><td><em>Wall Top (Height), Pit Trap</em></td><td><em>Yes</em></td><td><em>Yes</em></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>\n<h2>Traps and zones</h2>\n<table><thead><tr><th>Trap or zone</th><th>Map</th><th>Who it affects</th><th>When it acts</th><th>Check and DC</th><th>What it does</th><th>Once?</th></tr></thead><tbody><tr><td><em>Pit Trap</em></td><td><em>Chuni's Wall</em></td><td><em>Hostile creatures</em></td><td><em>Entering</em></td><td><em>Finesse, 18</em></td><td><em>3D10, and Pinned 5 on a failure</em></td><td><em>Switch it off after</em></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table>"
+      },
+      "ownership": {
+        "default": -1
+      },
+      "flags": {}
+    },
+    {
+      "_id": "51e97c0e939e28a7",
+      "_key": "!journal.pages!8f229b5d843f59b7.51e97c0e939e28a7",
+      "name": "Session Checklist",
+      "type": "text",
+      "sort": 500000,
+      "title": {
+        "show": true,
+        "level": 1
+      },
+      "text": {
+        "format": 1,
+        "content": "<h2>The week before</h2>\n<ul><li>Every enemy has been used once on a scratch scene: each ability, one <strong>Apply</strong>, one failed check, two <strong>Next Turns</strong>.</li><li>Every trap has been walked into.</li><li>Combats are staged, with hidden tokens hidden.</li><li>Each player owns their hero, and it's set as their <strong>Character</strong> (right-click the player in the Players list, <strong>User Configuration</strong>).</li><li>Handouts are visible to the players.</li><li>The world is backed up.</li></ul>\n<h2>On the day</h2>\n<ul><li>Log in first, and stay connected: the system resolves everything on your side.</li><li>Activate the first scene.</li><li>Ask each player to open their sheet and roll one check.</li><li>Creatures are at full Health, and no test combat is left in the tracker.</li></ul>\n<h2>Afterwards</h2>\n<ul><li>End any combat.</li><li>Write down what was slow, unclear or wrong while you remember it.</li></ul>\n<h2>Worth automating</h2>\n<table><thead><tr><th>What I keep doing by hand</th><th>How often</th><th>Why it's a pain</th></tr></thead><tbody><tr><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td></tr></tbody></table>"
+      },
+      "ownership": {
+        "default": -1
+      },
+      "flags": {}
+    }
+  ],
+  "ownership": {
+    "default": 0
+  },
+  "sort": 200,
+  "flags": {
+    "sacadia": {
+      "manual": true,
+      "file": "tracker"
+    }
+  }
+}

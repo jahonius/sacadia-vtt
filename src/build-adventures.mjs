@@ -22,7 +22,7 @@ const SRC_PACKS = path.join(ROOT, 'src', 'packs');
 const ADVENTURES = path.join(ROOT, 'src', 'adventures');
 const PACK = 'adventures';
 const SYSTEM_PATH = 'systems/sacadia';
-const SKIP_PACKS = new Set([PACK, 'user-manual']);
+const SKIP_PACKS = new Set([PACK, 'user-manual', 'gm-manual']);
 const SYSTEM = JSON.parse(fs.readFileSync(path.join(ROOT, 'system.json'), 'utf8'));
 
 /**

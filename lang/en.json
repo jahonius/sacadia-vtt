@@ -195,11 +195,17 @@
     },
     "StatBlock": {
       "Button": "Paste Stat Block",
-      "Hint": "Paste a monster's stats and abilities to fill this NPC and create its abilities at once. Write an attack as 'melee attack vs PD, 1d10 slashing' to make it rollable; other effects stay as text.",
+      "Hint": "Paste an enemy's stat block to fill in its numbers and build its abilities. Attacks, checks, conditions and limits become things the system runs; anything else is kept as text. You'll see which is which.",
       "Title": "Import Stat Block",
       "Import": "Import",
-      "Placeholder": "Name: Bog Lurker\nHP 34  AP 4\nAD 13  PD 12  TD 11  MD 10  DR 2\nCheck DC 13  CR 2\n\nAbilities:\n- Gore (1AP): melee attack vs PD, 1d10 slashing.\n- Bog Bolt (1AP): ranged attack vs PD, 2d6+2 piercing.\n- Frighten (1AP): a target within 15ft makes a Wiles check or takes Panic 1.\n- Sink (2AP): grapple a target and pull it prone.",
-      "Done": "Imported {fields} field(s) and {abilities} abilit(y/ies) ({attacks} with a rollable attack).",
+      "Placeholder": "Name: Bog Lurker\nLarge Beast, CR 2\nHP 34  AP 3  Speed 25\nAD 11  PD 14  TD 13  MD 11  DR 2\nCheck DC 13\nPower +5  Finesse +2  Wiles 0  Courage +3  Fate +1\n\nAbilities:\n- Gore (1AP, mind): +6 melee attack vs PD, 1d10+3 piercing. 5ft.\n- Frighten (1AP, mind): Courage check or Panic 2. 15ft. Once per combat.",
+      "Done": "{name}: {fields} numbers filled in. Check them against your stat block.",
+      "ReportTitle": "What was read",
+      "Runs": "The system runs these",
+      "ByHand": "Yours to run (kept as text)",
+      "ByHandHint": "Using one of these posts its text to chat and spends its AP. To have the system run part of it, open the ability and add an attack or a check on its Attributes tab.",
+      "Ok": "Done",
+      "Hide": "Natural Armor",
       "Nothing": "Nothing recognized — paste a stat block (see the example), not JSON or other text.",
       "HelpSummary": "Format & examples",
       "UseExample": "Insert example"
@@ -296,6 +302,10 @@
     "Npc": {
       "Cr": "CR",
       "Role": "Role",
+      "CheckAdv": "X adv.",
+      "CheckAdvHint": "The advantage this creature's checks of this Trait roll with: 3 for a stat block's \"3X Advantage\".",
+      "Immune": "Immune to",
+      "ImmuneHint": "Conditions and states this creature can't be given.",
       "CreatureType": "Type"
     },
     "TraitExpertise": {
@@ -557,7 +567,17 @@
       "OutOfRangeShort": "Out of Range"
     },
     "Modifier": {
-      "Legend": "Conditional Modifiers",
+      "Legend": "Modifiers (advanced)",
+      "None": "Bonuses this ability gives its owner while they have it. Most enemies need none.",
+      "Targets": {
+        "toHit": "To-hit", "damage": "Damage", "damageDice": "Extra damage dice", "dieStep": "Damage die steps",
+        "advantage_toHit": "Advantage on attacks", "advantage_trait": "Advantage on all checks", "trait": "All checks",
+        "resistAdvantage": "Advantage on some checks", "resistBonus": "Bonus to some checks",
+        "saveDc": "DC of checks you force", "saveAdvantage": "Advantage on checks you force", "checkDc": "Check DC", "checkDcVs": "Check DC against a condition",
+        "incomingAdvantage": "Advantage of attacks against you", "incomingDr": "DR against some attacks",
+        "defense_ad": "AD", "defense_pd": "PD", "defense_td": "TD", "defense_md": "MD", "defense_dr": "DR",
+        "health_max": "Max Health", "speed": "Move Speed", "reactions": "Reactions", "critThreshold": "Critical range", "ris": "Readied item slots"
+      },
       "Add": "Add modifier",
       "Delete": "Remove modifier",
       "Label": "Label (shown on the card)",
@@ -581,21 +601,36 @@
       "Subpath": "Sub-path",
       "Prerequisite": "Prerequisite",
       "Category": "Attack Category",
-      "Trait": "Attack Trait (override)",
-      "Defense": "Target Defense",
+      "Trait": "Attack Trait",
+      "Defense": "Against",
       "Weapon": "Weapon",
       "WeaponHint": "Which owned weapon this attack uses (base dice + type gating). Auto = first equipped.",
-      "Activities": "Activities",
-      "AddActivity": "Add activity",
-      "DeleteActivity": "Remove activity",
-      "AddDamage": "Add damage part",
-      "Inflict": "Inflicts",
-      "AddInflict": "Add inflicted condition",
-      "InflictAmount": "amount (e.g. 1 or @proficiency)",
+      "Activities": "What it does",
+      "AddAttack": "Attack",
+      "AddCheck": "Check",
+      "AddPlainDamage": "Damage",
+      "DeleteActivity": "Remove",
+      "AddDamage": "Add damage",
+      "RemoveDamage": "Remove this damage",
+      "Inflict": "Condition",
+      "InflictHit": "Conditions on a hit",
+      "InflictFail": "Conditions on a failed check",
+      "AddInflict": "Add a condition",
+      "RemoveInflict": "Remove this condition",
+      "InflictAmount": "Levels: a number, dice (1d6) or a formula (@proficiency). One check is made for each level.",
+      "Leveled": "Conditions with levels",
+      "States": "States",
+      "Choice": "Choice",
+      "ChosenWhenUsed": "Chosen when used",
+      "ChooseFrom": "Choose from",
+      "ChoicePrompt": "Which condition?",
+      "NotResisted": "No check",
+      "ResistedHint": "The check the target makes to resist it after the hit",
+      "Stacks": "Adds to levels the target already has",
       "Pool": "Pool Cost",
       "PoolAmount": "amount",
       "Range": "Range",
-      "NoActivities": "No activities — add one to make this ability do something when used.",
+      "NoActivities": "Text only: using it posts its description. Add an attack, a check or damage for the system to run it.",
       "Use": "Use",
       "Empty": "No abilities yet — drag from a compendium or use +.",
       "ExtraAp": "Extra AP"
@@ -761,19 +796,28 @@
     },
     "Activity": {
       "Attack": "Attack",
-      "Save": "Save",
+      "Save": "Check",
       "Damage": "Damage",
       "Utility": "Utility",
       "Label": "Label (optional)",
-      "SaveTrait": "Save Trait (target rolls)",
-      "SaveDc": "Save DC",
-      "SaveDcAuto": "auto (your Check DC)"
+      "SaveTrait": "The target rolls",
+      "SaveDc": "Check DC",
+      "SaveDcAuto": "its user's Check DC",
+      "OnSuccess": "On a success",
+      "SuccessNone": "No damage",
+      "SuccessHalf": "Half damage",
+      "ToHitAuto": "auto",
+      "ToHitHint": "The whole to-hit a stat block prints (for +12, type 12). Leave it empty to roll with Proficiency and the Trait.",
+      "UsualTrait": "The usual Trait",
+      "AutoHit": "Always hits",
+      "NoDamage": "Deals no damage"
     },
     "Damage": {
       "Count": "Dice count (e.g. 1 or @madness)",
       "Denomination": "Die",
       "Type": "Type",
-      "FormulaOverride": "Formula override"
+      "AddTrait": "Trait added to the damage",
+      "FormulaHint": "e.g. 2d10+5"
     },
     "Card": {
       "Preview": "Roll Preview",
@@ -1063,6 +1107,14 @@
       "Item": "Sacadia Item Sheet"
     },
     "Effect": {
+      "ForTargets": "For its targets",
+      "ForTargetsHint": "Custom effects this ability gives. When it's used, the GM gets a button to give each one to each target.",
+      "AddForTargets": "Effect for its targets",
+      "ForOwner": "On whoever has this ability",
+      "CanGive": "{name} can give:",
+      "GiveTo": "Give to {name}",
+      "Given": "{name} now has {effect}.",
+      "Gone": "That effect or creature is gone.",
       "Source": "Source",
       "Toggle": "Toggle Effect",
       "Temporary": "Temporary Effects",
@@ -1205,6 +1257,17 @@
       "Glidestep": "Glidestep: melee hit on a new target — your 5ft adjust is recovered."
     },
     "Usage": {
+      "Legend": "Limits",
+      "HowOften": "Can be used",
+      "Times": "Times",
+      "Any": "Any number of times",
+      "PerTurn": "per turn",
+      "PerCombat": "per combat",
+      "PerRest": "per quick rest",
+      "PerTarget": "Counted for each target",
+      "When": "Only when",
+      "Always": "Any time",
+      "BelowHalf": "Below half Health",
       "Requires": "{name} applies when {req}. Use it anyway?",
       "Exceeded": "{name} has been used {used}/{max} times {per}. Use it anyway?",
       "Per": {
@@ -1268,6 +1331,42 @@
       "TileAdjacent": "Pick a tile that touches the cloud (no diagonals).",
       "SwarmEffects": "Swarm Effects: {name} takes at most {cap} from that attack — and loses Focus on Swarm Effects.",
       "OutOfRange": "That point is {dist}ft away, beyond {name}’s {range}ft range. Place it anyway?"
+    },
+    "Trap": {
+      "Hint": "A trap, a hazard or a patch of ground that acts on its own. Leave out what it doesn't do.",
+      "What": "The trap or zone",
+      "Affects": "Affects",
+      "All": "Everyone",
+      "Friendly": "The players' side (friendly tokens)",
+      "Hostile": "Hostile creatures",
+      "Enemies": "Enemies of its caster",
+      "Allies": "Allies of its caster",
+      "When": "Acts on a creature",
+      "OnEnter": "entering",
+      "OnTurnStart": "starting its turn inside",
+      "Once": "Only once",
+      "OnceHint": "It switches itself off after the first creature sets it off.",
+      "Off": "Switched off",
+      "Does": "What it does",
+      "Untyped": "No type",
+      "Check": "Check",
+      "NoCheck": "No check",
+      "Avoid": "Passing the check",
+      "AvoidNot": "doesn't change the damage",
+      "AvoidAll": "avoids the damage",
+      "AvoidHalf": "halves the damage",
+      "Gives": "Failing gives",
+      "GivesHint": "One check for each level. A creature that already has the condition isn't given it again.",
+      "Levels": "Levels",
+      "Inside": "While inside",
+      "Status": "Creatures have",
+      "StatusHint": "Given on entering and taken away on leaving: Height on high ground, Obscured in fog.",
+      "AttackDis": "Attack at 1X disadvantage"
+    },
+    "GmManual": {
+      "Menu": "GM Manual",
+      "Open": "Open the GM Manual",
+      "Hint": "For the GM: running the game, and building enemies, abilities, custom effects, combats, maps and traps."
     },
     "Manual": {
       "Menu": "User Manual",
@@ -1457,7 +1556,7 @@
       "ancestry": "Ancestry"
     },
     "RegionBehavior": {
-      "zone": "Sacadia Zone"
+      "zone": "Sacadia Trap or Zone"
     }
   }
 }

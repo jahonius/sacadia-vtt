@@ -37,6 +37,39 @@ export async function onApplyCondition(event) {
   await actor.update(upd, prefer ? { sacadiaRendPrefer: prefer } : {});
 }
 
+/**
+ * An ability's effects for its targets (made on its Effects tab with "For its targets"): whisper the GM a button per effect
+ * and target. Whether it landed is the GM's to say, from the attack or check beside it.
+ */
+export async function offerEffects(item) {
+  const effects = item.effects.filter((e) => !e.transfer && !e.disabled);
+  const targets = Array.from(game.user.targets ?? []).filter((t) => t.actor);
+  if (!effects.length || !targets.length) return;
+  const esc = foundry.utils.escapeHTML;
+  const rows = effects.map((e) => `<div><b>${esc(e.name)}</b> ${targets.map((t) => `<button type="button" data-action="giveEffect" data-effect="${e.uuid}" data-target="${t.document.uuid}">`
+    + `${game.i18n.format('SACADIA.Effect.GiveTo', { name: esc(t.name) })}</button>`).join('')}</div>`);
+  await ChatMessage.create({ whisper: ChatMessage.getWhisperRecipients('GM').map((u) => u.id),
+    content: `<div class="sacadia gm-note">${game.i18n.format('SACADIA.Effect.CanGive', { name: esc(item.name) })}${rows.join('')}</div>` });
+}
+
+/** Give a target a copy of an ability's effect (GM only). Given again, it starts over instead of doubling. */
+export async function onGiveEffect(event) {
+  event.preventDefault();
+  if (!game.user.isGM) return;
+  const { effect: effectUuid, target } = event.currentTarget.dataset;
+  const effect = await fromUuid(effectUuid);
+  const doc = await fromUuid(target);
+  const actor = doc?.actor ?? doc;
+  if (!effect || !actor) return ui.notifications.warn(game.i18n.localize('SACADIA.Effect.Gone'));
+  const origin = effect.parent.uuid;
+  const old = actor.effects.filter((e) => e.origin === origin && e.name === effect.name).map((e) => e.id);
+  if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old);
+  const data = effect.toObject();
+  delete data._id;
+  await actor.createEmbeddedDocuments('ActiveEffect', [{ ...data, origin, disabled: false }]);
+  ui.notifications.info(game.i18n.format('SACADIA.Effect.Given', { name: actor.name, effect: effect.name }));
+}
+
 /** Set a target's Health to the button's absolute value (GM only; buttons live in GM whispers). */
 export async function onApplyHp(event) {
   event.preventDefault();

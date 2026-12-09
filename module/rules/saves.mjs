@@ -6,7 +6,7 @@ import { actorCheckDc, applyDamageTo, hpControls } from './damage.mjs';
 import { actorToken, confirmWarn, gmNote, ownsAbility } from '../helpers/actor-utils.mjs';
 import { applyConditionDeltas, conditionAttemptAllowed, conditionImmune, mergeInflicts, promptCheckSpends, stackingCap } from '../helpers/conditions.mjs';
 import { blackcloudDisadvantage, witchCheckAura } from '../helpers/auras.mjs';
-import { checkContext, foldCheckModifiers, planPool, scorePool } from '../helpers/check-pool.mjs';
+import { checkContext, foldCheckModifiers, planPool, scorePool, statBlockCheckItems } from '../helpers/check-pool.mjs';
 import { advantageText, cardHead, poolRows, postRollCard, traitEmblem } from '../helpers/chat-cards.mjs';
 import { consumeGrants } from './grants.mjs';
 import { damageAfterDr, evaluatePredicate, poolsAfterDamage, resolveModifierValue, sizeAdvantage, typedResistance } from '../helpers/derivation.mjs';
@@ -18,26 +18,26 @@ import { jewelryCheckItems } from '../helpers/goods.mjs';
  * A zone's Trait Check card for a creature in it (GM-side): DC = the caster's Check DC; damage (a dice formula,
  * rolled now) and inflicts land on a failure; `onSuccess: 'half'` halves the damage.
  */
-export async function zoneSaveCard({ caster, target, trait, damage, onSuccess = 'none', inflict = [], text }) {
-  const dc = actorCheckDc(caster);
+export async function zoneSaveCard({ caster = null, target, trait, damage, damageType = '', onSuccess = 'none', inflict = [], dc: fixed = null, label = '', text }) {
+  const dc = fixed ?? actorCheckDc(caster) ?? 10;
   let dmg = 0; const rolls = [];
   // Formulas may read the caster's numbers (Sharp Cloud's "(@finesse)d10").
-  if (damage) { const r = await new Roll(String(damage), caster.getRollData()).evaluate(); dmg = r.total; rolls.push(r); }
+  if (damage) { const r = await new Roll(String(damage), caster?.getRollData() ?? {}).evaluate(); dmg = r.total; rolls.push(r); }
   const inf = (inflict ?? []).map((i) => ({ ...i, label: game.i18n.localize(CONFIG.SACADIA.conditions[i.condition]?.label ?? CONFIG.SACADIA.simpleConditions[i.condition]?.label ?? i.condition) }));
   const infAttr = inf.length ? foundry.utils.escapeHTML(JSON.stringify(inf)) : '';
   const tl = trait ? game.i18n.localize(CONFIG.SACADIA.stats[trait]) : '';
-  await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: caster }), rolls,
+  await ChatMessage.create({ speaker: caster ? ChatMessage.getSpeaker({ actor: caster }) : { alias: label }, rolls,
     content: `<div class="sacadia chat-card note-card">${text}`
       + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="${trait ?? ''}" data-dc="${dc}" data-damage="${dmg}" data-onsuccess="${onSuccess}"`
-      + ` data-inflict="${infAttr}" data-casterpc="${caster.type === 'character' ? 1 : 0}" data-caster="${caster.uuid}">`
+      + ` data-dtype="${damageType}" data-inflict="${infAttr}" data-casterpc="${caster?.type === 'character' ? 1 : 0}" data-caster="${caster?.uuid ?? ''}">`
       + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc}${tl ? ` · ${tl}` : ''})</button></div></div>` });
 }
 
 /** A zone's automatic damage (no check — Focal Point). */
-export async function zoneDamage({ caster, target, formula, label }) {
-  const r = await new Roll(String(formula), caster.getRollData()).evaluate();
-  await postRollCard({ actor: caster, roll: r, icon: 'fa-solid fa-burst', title: label, tag: game.i18n.localize('SACADIA.Card.Damage'), meta: [target.name] });
-  const line = await applyDamageTo(target.actor, target.uuid, r.total, caster, caster.uuid);
+export async function zoneDamage({ caster = null, target, formula, damageType = '', label }) {
+  const r = await new Roll(String(formula), caster?.getRollData() ?? {}).evaluate();
+  await postRollCard({ actor: caster, alias: caster ? '' : label, roll: r, icon: 'fa-solid fa-burst', title: label, tag: game.i18n.localize('SACADIA.Card.Damage'), meta: [target.name] });
+  const line = await applyDamageTo(target.actor, target.uuid, r.total, caster, caster?.uuid ?? '', { damageType });
   await ChatMessage.create({ whisper: ChatMessage.getWhisperRecipients('GM').map((u) => u.id), content: `<div class="sacadia gm-note">${label}${line}</div>` });
 }
 
@@ -187,7 +187,7 @@ export async function onSaveRoll(event) {
   const baseMod = (trait ? Number(rd[trait]) || 0 : 0) + (Number(rd.proficiency) || 0) + (Number(rd.traitBonus) || 0);
   // The checker's abilities, and the jewelry they wear (1X Advantage against its condition, p.208).
   const items = actor.items.filter((i) => i.type === 'ability').map((i) => ({ name: i.name, modifiers: i.system.modifiers, id: i.flags?.sacadia?.catalogId, pickValue: i.system.pick?.kind ? (i.flags?.sacadia?.pickValue ?? '') : undefined }))
-    .concat(jewelryCheckItems([...actor.items]));
+    .concat(jewelryCheckItems([...actor.items]), statBlockCheckItems(actor));
   const selfOpts = actor.system._rollOptions?.() ?? {};
   const nums = actor.system._modifierNumbers?.() ?? {};
   const sinks = (actor.system.advantage?.trait ?? 0) - (actor.system.disadvantage?.trait ?? 0);

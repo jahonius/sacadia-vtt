@@ -14,7 +14,8 @@ import { deleteKey, replaceWith } from './helpers/update-ops.mjs';
 import { syncFocus } from './helpers/focus.mjs';
 import { prestigePreUpdate, prestigePostUpdate, temperedAuraSweep, onAnchorEnded } from './helpers/prestige.mjs';
 import { deathThreshold } from './helpers/derivation.mjs';
-import { ManualLauncher } from './helpers/manual.mjs';
+import { GmManualLauncher, ManualLauncher } from './helpers/manual.mjs';
+import { ZoneConfig } from './sheets/zone-config.mjs';
 import { defineZoneBehavior, configureZones, resizeMadnessZones, zonesOf, deleteZone, carryZones } from './helpers/zones.mjs';
 import { revealHidden } from './helpers/conditions.mjs';
 import { abilityItem, ownsAbility } from './helpers/actor-utils.mjs';
@@ -31,7 +32,7 @@ import { createItemMacro, rollItemMacro } from './rules/macros.mjs';
 import { drawConditionLevels, reflectStatusToSchema, syncConditionEffects } from './rules/token-display.mjs';
 import { endInsane, goInsane, onMindMap } from './rules/madness.mjs';
 import { hasGmRequest, pendingRequests, reportError, resolveRequests } from './rules/requests.mjs';
-import { onApplyCondition, onApplyHp, onCallOfTheDying, onCritSelf, onMarkDead } from './rules/card-actions.mjs';
+import { onApplyCondition, onApplyHp, onCallOfTheDying, onCritSelf, onGiveEffect, onMarkDead } from './rules/card-actions.mjs';
 import { onPostRoll } from './rules/reactions.mjs';
 import { onSaveRoll, zoneDamage, zoneSaveCard } from './rules/saves.mjs';
 import { reapOrphanGrants, removeSacadiaEffects } from './rules/grants.mjs';
@@ -93,6 +94,14 @@ Hooks.once('init', function () {
     icon: 'fa-solid fa-book',
     type: ManualLauncher,
     restricted: false,
+  });
+  game.settings.registerMenu('sacadia', 'gmManual', {
+    name: 'SACADIA.GmManual.Menu',
+    label: 'SACADIA.GmManual.Open',
+    hint: 'SACADIA.GmManual.Hint',
+    icon: 'fa-solid fa-book-skull',
+    type: GmManualLauncher,
+    restricted: true,
   });
 
   // When GM-request tracking began (helpers: resolveRequests / pendingRequests): only cards after it can be pending.
@@ -199,6 +208,7 @@ Hooks.once('init', function () {
     makeDefault: true,
     label: 'SACADIA.SheetLabels.Actor',
   });
+  DocumentSheetConfig.registerSheet(foundry.documents.RegionBehavior, 'sacadia', ZoneConfig, { types: ['zone'], makeDefault: true, label: 'TYPES.RegionBehavior.zone' });
   DocumentSheetConfig.unregisterSheet(Item, 'core', foundry.applications.sheets.ItemSheetV2);
   DocumentSheetConfig.registerSheet(Item, 'sacadia', SacadiaItemSheet, {
     makeDefault: true,
@@ -577,6 +587,20 @@ Hooks.once('ready', async () => {
   if (n) ui.notifications.info(game.i18n.format('SACADIA.Refresh.ReadyNotice', { n }), { permanent: true });
 });
 
+// Foundry's effect editor asks for an "Attribute Key": suggest the ones that do something, by name, as the GM types.
+Hooks.on('renderActiveEffectConfig', (app, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  if (!root) return;
+  const id = 'sacadia-effect-keys';
+  if (!root.querySelector(`#${id}`)) {
+    const list = document.createElement('datalist');
+    list.id = id;
+    for (const [value, label] of Object.entries(CONFIG.SACADIA.effectKeys)) list.append(Object.assign(document.createElement('option'), { value, label, textContent: label }));
+    root.append(list);
+  }
+  for (const input of root.querySelectorAll('.changes .key input')) input.setAttribute('list', id);
+});
+
 Hooks.on('renderActorDirectory', (app, html) => {
   if (!game.user.isGM) return;
   const root = html instanceof HTMLElement ? html : html?.[0];
@@ -723,6 +747,9 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   }
   for (const btn of html.querySelectorAll('[data-action="applyCondition"]')) {
     btn.addEventListener('click', onApplyCondition);
+  }
+  for (const btn of html.querySelectorAll('[data-action="giveEffect"]')) {
+    btn.addEventListener('click', onGiveEffect);
   }
   for (const btn of html.querySelectorAll('[data-action="critSelf"]')) {
     btn.addEventListener('click', onCritSelf);

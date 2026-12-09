@@ -25,6 +25,7 @@ import { registerSweeps } from './sweep.mjs';
 import { registerFlows } from './flows.mjs';
 import { registerAdventure, registerAdventureLook } from './adventure.mjs';
 import { registerBreachFight } from './breach-fight.mjs';
+import { registerAuthoring } from './authoring.mjs';
 import { registerIdentity } from './identity.mjs';
 import { registerDowntime } from './downtime.mjs';
 import { registerGoods } from './goods.mjs';
@@ -684,6 +685,7 @@ Hooks.on('quenchReady', (quench) => {
   registerIdentity(quench);
   registerDowntime(quench);
   registerGoods(quench);
+  registerAuthoring(quench);
   registerAdventure(quench);
   registerBreachFight(quench);
   registerAdventureLook(quench);

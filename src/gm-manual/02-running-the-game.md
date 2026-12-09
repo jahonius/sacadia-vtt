@@ -1,0 +1,93 @@
+# Running the Game
+
+## World settings
+
+**Game Settings → Configure Settings → Sacadia:**
+
+- **Combat resolution**
+  - *Default:* damage from player characters applies automatically; damage to player characters
+    waits for your click.
+  - *Fully automatic:* damage applies automatically in both directions.
+  - *Manual:* the system decides hit or miss only; you apply all damage yourself.
+- **Condition stacking**
+  - *Book* (default): a creature that already has a condition can't be given it again.
+  - *Additive:* a house rule where new levels add to existing ones.
+
+Players never see NPC defenses, DR, or Health in any resolution mode.
+
+## Your private notes
+
+Every attack and save sends you a private note with the numbers players don't see. It includes buttons
+for:
+
+- **Apply** (with DR), **No DR**, and **Undo** for damage, all setting Health to an exact value so
+  you can click them in any order;
+- applying or undoing condition levels;
+- the attacker's **critical choice**;
+- **after-the-roll reactions** (Block, Remaneuver, Black Rebuke …), labelled with who can use them;
+- giving a **custom effect** to a target (see *Custom Effects*);
+- marking an NPC **Dead**.
+
+## Turns
+
+Start a combat in the Combat Tracker. Everything tied to a turn (AP refresh, condition decay, Hemorrhage,
+the Insane table, auras, zones, Battle Fatigue, Focus upkeep) runs on **your** client as the active GM.
+Keep one GM connected during combat.
+
+Players roll initiative with the **Initiative** button on their sheets, which also adds their tokens to the combat.
+NPC sheets have the same button. Pressed with no combat running, it starts one on the scene you're viewing. Foundry
+only offers a roll to a combatant with no initiative. To roll again, use **Reset Initiative** in the Combat Tracker's
+**⋮** menu, or right-click one combatant and choose **Re-roll Initiative**.
+
+## Adventures
+
+The **Adventures** compendium holds ready-to-run adventures. Open it, then open an adventure and click
+**Import**. Its scenes, actors, journals, items, and tables are added to your world in their own folders.
+Importing again replaces them with fresh copies.
+
+- **The Breach** is a level-5 combat one-shot for four players on Chuni's Wall. Start with its **GM Guide**
+  journal, which covers setup, the four pregenerated heroes, the demons, and the battlefield. Its ballistas
+  and oil barrels are actors every player owns, so anyone can crew them. Its pit trap is a scene Region that
+  springs on its own. An optional prologue on the rulebook's world map walks the party to the wall with the
+  Travel Ledger. With the Augur: Nexus module active, importing it also files the area there: the battle map
+  inside the world map, with the characters and journal pages that belong to it. With one of Augur's premium
+  modules, it adds the Tianqi and Ager's Demons, their people and cities, and a quest.
+
+## Travel
+
+The **Travel Ledger** runs Sacadia's travel rules (pp.283–297) a day at a time, on the scene the party travels.
+Open it from a macro with `game.sacadia.travelLedger()` (The Breach has a **Travel Ledger** macro).
+
+- **The journey:** the route (one drawn with the Indy Route module, on that scene), the party's token, the
+  destination, how they travel, their pace, and their food and water.
+- **Each day:** pick the road, the weather and the terrain, and the travel Check DC, then **Travel Day**. It
+  works out the hexes and the supply eaten, moves the party along the route, and posts the day to chat.
+- **With Indy Route,** the day's leg draws on the map, the party token rides it, and the leg stays on the map as a
+  tile. Without it, the token moves to where the day ends.
+- **Undo** and **Start Over** take days back. The journey is kept on the scene, so it picks up where it left off.
+- **Travel checks** (navigating, scouting, foraging) are rolled at the table. The ledger logs each day's Check DC.
+
+## What you adjudicate
+
+- **Movement:** any push, pull, knock-back, charge path, or "move up to your speed". The check that
+  decides it is rolled for you; you move the tokens.
+- **The battlefield:** Cover, Cornered, Obscured, Shadowed, Height, and Hidden (after a successful
+  Sneak). Toggle them on tokens; the system applies their effects.
+- **Zones:** moving them (drag the Region) and whether they were placed within range. You can delete
+  a stray zone like any other Region.
+- **Rend on NPCs:** a monster wearing no armor can't be rended. To let Rend reach one that wears
+  armor, give it the armor as an equipped item. Its stat-block defenses already include that armor, so
+  only the points rended off the item come off them.
+- **Anything the card marks "GM applies":** Pull the Strand, and an Insane-table result chosen by
+  Incredulous Will.
+
+## If something looks wrong
+
+- **A number is off:** every card lists the modifiers that applied and where each came from. Check
+  the ability's dropdown settings (weapon family, chosen condition) and the token statuses (Raging,
+  Steadied, Beast Form).
+- **A turn effect didn't fire:** confirm the combat has started and a GM is connected.
+- **Compendium changes:** items on actors are copies. When the system updates the compendiums, a sheet with
+  out-of-date items says so in its header: press **Refresh**. To update every actor at once, use **Refresh compendium
+  items** at the top of the Actors tab. Equipped and stored items, quantities, Rend, picks and named weapons are kept.
+  An imported adventure is refreshed the same way, or import it again for fresh copies.

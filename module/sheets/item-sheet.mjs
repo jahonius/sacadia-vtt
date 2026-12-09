@@ -1,4 +1,8 @@
 import { prepareActiveEffectCategories } from '../helpers/effects.mjs';
+import { overStored } from '../helpers/form-merge.mjs';
+
+/** The requirement the Limits box offers by name; any other (build-authored) is kept as it is. */
+const BELOW_HALF = 'self:hp-below-half';
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -116,25 +120,44 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
     // Precompute per-activity UI flags + indices (templates can't use an `eq` helper).
     if (context.isAbility) {
+      const loc = (k) => game.i18n.localize(k);
+      const stored = item._source.system;
+      // On a creature, the editor leaves out what only a character's ability has (CSP, pools, Madness, catalog info).
+      context.onNpc = item.actor?.type === 'npc';
       context.activities = item.system.activities.map((act, idx) => ({
         ...act,
         idx,
         isAttack: act.type === 'attack',
         isSave: act.type === 'save',
         showDamage: ['attack', 'save', 'damage'].includes(act.type),
-        damage: act.damage.map((part, pIdx) => ({ ...part, pIdx })),
-        inflict: act.inflict.map((inf, iIdx) => ({ ...inf, iIdx })),
+        showInflict: ['attack', 'save'].includes(act.type),
+        onSuccessChoices: { none: loc('SACADIA.Activity.SuccessNone'), half: loc('SACADIA.Activity.SuccessHalf') },
+        // A part is either dice the system can step up (count, die, Trait) or a formula typed whole ("2d10+5").
+        damage: act.damage.map((part, pIdx) => ({ ...part, pIdx, structured: part.denomination != null && !part.formula })),
+        inflict: act.inflict.map((inf, iIdx) => ({ ...inf, iIdx, groups: SacadiaItemSheet.#conditionGroups(inf.condition),
+          leveled: !(inf.condition in CONFIG.SACADIA.simpleConditions) })),
       }));
+      context.damageTypes = Object.values(CONFIG.SACADIA.damageTypes).map((t) => loc(t.label));
+      // "Chosen when used": which conditions it offers.
+      context.hasChoice = item.system.activities.some((x) => x.inflict.some((i) => i.condition === '@choice'));
+      const offered = new Set((stored.choice?.options ?? []).map((o) => o.value));
+      context.choiceConditions = Object.entries(CONFIG.SACADIA.conditions).map(([value, c]) => ({ value, label: loc(c.label), selected: offered.has(value) }));
+      // Limits: how often, and only when.
+      const requires = (stored.usage?.requires ?? []).map((r) => r.atom).filter(Boolean);
+      context.usage = {
+        per: { '': loc('SACADIA.Usage.Any'), turn: loc('SACADIA.Usage.PerTurn'), combat: loc('SACADIA.Usage.PerCombat'), rest: loc('SACADIA.Usage.PerRest') },
+        when: requires.length === 0 ? '' : (requires.length === 1 && requires[0] === BELOW_HALF ? BELOW_HALF : 'custom'),
+        whenChoices: { '': loc('SACADIA.Usage.Always'), [BELOW_HALF]: loc('SACADIA.Usage.BelowHalf'),
+          ...(requires.length && !(requires.length === 1 && requires[0] === BELOW_HALF) ? { custom: stored.usage.requiresLabel || requires.join(', ') } : {}) },
+      };
       // Conditional modifiers editor: index each modifier + its predicate atoms for the template.
-      context.modifiers = item.system.modifiers.map((m, idx) => ({
-        ...m, idx, predicate: m.predicate.map((p, aIdx) => ({ atom: p.atom, aIdx })),
-      }));
       // Target/mode picker options as {value: label} objects — selectOptions keys an ARRAY by index
-      // (submitting "0"/"1" instead of the value), so an object is required for the value to persist.
-      context.modifierTargets = Object.fromEntries([
-        'toHit', 'damage', 'damageDice', 'dieStep', 'advantage.toHit', 'advantage.trait',
-        'defense.ad', 'defense.pd', 'defense.td', 'defense.md', 'defense.dr',
-      ].map((v) => [v, v]));
+      // (submitting "0"/"1" instead of the value), so an object is required for the value to persist. A target the list
+      // doesn't name is added to it: a select with no match would submit its first option instead.
+      const targets = Object.fromEntries(Object.entries(CONFIG.SACADIA.modifierTargets).map(([k, v]) => [k, loc(v)]));
+      context.modifiers = item.system.modifiers.map((m, idx) => ({
+        ...m, idx, predicate: m.predicate.map((p, aIdx) => ({ atom: p.atom, aIdx })), targets: m.target in targets ? targets : { ...targets, [m.target]: m.target },
+      }));
       context.modifierModes = { add: 'add', step: 'step' };
 
       // Weapon binding (only meaningful for an attack ability embedded on an actor). Offer the owner's
@@ -146,6 +169,8 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         for (const w of item.actor.items) {
           if (['gear', 'armor'].includes(w.type) && w.system.weaponType) context.weaponChoices[w.id] = w.name;
         }
+        // Nothing to choose between on a creature that carries no weapons.
+        if (context.onNpc && Object.keys(context.weaponChoices).length === 1) context.weaponChoices = null;
         context.boundWeapon = item.flags?.sacadia?.weapon ?? '';
       }
     }
@@ -155,8 +180,47 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       { secrets: item.isOwner, rollData: item.getRollData?.() ?? {}, relativeTo: item }
     );
 
-    context.effects = prepareActiveEffectCategories(item.effects);
+    context.effects = prepareActiveEffectCategories(context.isAbility ? item.effects.filter((e) => e.transfer) : item.effects);
+    context.targetEffects = context.isAbility ? item.effects.filter((e) => !e.transfer) : [];
     return context;
+  }
+
+  /** The conditions an ability can give, grouped for a select, with `current` always among them. */
+  static #conditionGroups(current) {
+    const loc = (k) => game.i18n.localize(k);
+    const options = (o) => Object.entries(o).map(([value, c]) => ({ value, label: loc(c.label), selected: value === current }));
+    const states = Object.fromEntries(Object.entries(CONFIG.SACADIA.simpleConditions).filter(([k, c]) => c.tone === 'debuff' || k === current));
+    return [
+      { label: loc('SACADIA.Ability.Leveled'), options: options(CONFIG.SACADIA.conditions) },
+      { label: loc('SACADIA.Ability.States'), options: options(states) },
+      { label: loc('SACADIA.Ability.Choice'), options: [{ value: '@choice', label: loc('SACADIA.Ability.ChosenWhenUsed'), selected: current === '@choice' }] },
+    ];
+  }
+
+  /**
+   * @override — lay the form over what's stored, so saving never resets what the editor doesn't show (see
+   * helpers/form-merge.mjs), and turn the two friendly fields (Only when, the conditions to choose from) into data.
+   */
+  _processFormData(event, form, formData) {
+    const data = super._processFormData(event, form, formData);
+    if (this.item.type !== 'ability') return data;
+    const { usageWhen, choiceConditions } = data;
+    delete data.usageWhen;
+    delete data.choiceConditions;
+    const stored = this.item.system.toObject();
+    for (const key of ['activities', 'modifiers']) if (data.system?.[key]) data.system[key] = overStored(stored[key], data.system[key]);
+    if (usageWhen !== undefined && usageWhen !== 'custom') {
+      data.system.usage = { ...data.system.usage, requires: usageWhen ? [{ atom: usageWhen }] : [],
+        requiresLabel: usageWhen === (stored.usage.requires[0]?.atom ?? '') ? stored.usage.requiresLabel : (usageWhen ? game.i18n.localize('SACADIA.Usage.BelowHalf') : '') };
+    }
+    if (choiceConditions !== undefined) {
+      const was = new Map(stored.choice.options.map((o) => [o.value, o]));
+      const picked = new Set([choiceConditions].flat().filter(Boolean));
+      const options = [...stored.choice.options.filter((o) => picked.has(o.value)),
+        ...[...picked].filter((v) => !was.has(v)).map((v) => ({ value: v, label: game.i18n.localize(CONFIG.SACADIA.conditions[v].label) }))];
+      data.system.choice = { prompt: stored.choice.prompt || game.i18n.localize('SACADIA.Ability.ChoicePrompt'), options };
+    }
+    return data;
   }
 
   /** Build tab metadata from static TABS, marking the active tab. */
@@ -246,9 +310,16 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   /*  Ability activities editor                   */
   /* -------------------------------------------- */
 
-  static async #onAddActivity() {
+  /** Add an attack, a check or plain damage (the button says which), ready to fill in. */
+  static async #onAddActivity(event, target) {
     const activities = this.item.system.toObject().activities ?? [];
-    activities.push({ type: 'attack' });
+    const type = target.dataset.type || 'attack';
+    const damage = this.item.actor?.type === 'npc' ? [{ count: '', denomination: null, formula: '' }] : [];
+    activities.push({
+      attack: { type, attack: { category: 'melee', defense: 'pd' }, damage },
+      save: { type, save: { trait: 'power' }, inflict: [{ condition: '', amount: '1' }] },
+      damage: { type, damage },
+    }[type] ?? { type });
     return this.item.update({ 'system.activities': activities });
   }
 
@@ -261,7 +332,7 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static async #onAddDamagePart(event, target) {
     const activities = this.item.system.toObject().activities;
     const act = activities[Number(target.dataset.activity)];
-    (act.damage ??= []).push({ count: '1', denomination: 6 });
+    (act.damage ??= []).push(this.item.actor?.type === 'npc' ? { count: '', denomination: null, formula: '' } : { count: '1', denomination: 6 });
     return this.item.update({ 'system.activities': activities });
   }
 
@@ -317,6 +388,12 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
   /** Create an Active Effect on this item. */
   static async #onCreateDoc(event, target) {
+    // On an ability: an effect its targets are given (a round, to start with), not one its owner carries.
+    if (target.dataset.for === 'targets') {
+      const [effect] = await this.item.createEmbeddedDocuments('ActiveEffect', [{ name: this.item.name, img: this.item.img, origin: this.item.uuid,
+        transfer: false, duration: { value: 1, units: 'rounds' } }]);
+      return effect?.sheet.render({ force: true });
+    }
     return this.item.createEmbeddedDocuments('ActiveEffect', [{
       name: game.i18n.format('DOCUMENT.New', { type: game.i18n.localize('DOCUMENT.ActiveEffect') }),
       img: 'icons/svg/aura.svg',

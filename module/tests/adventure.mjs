@@ -164,7 +164,8 @@ export function registerAdventure(quench) {
         assert.ok(conditionImmune(g, 'prone'), 'Grubnut is immune to Prone');
         const c = actor('Csenorras the Manyworm');
         assert.ok(conditionImmune(c, 'pinned'), 'Csenorras is immune to Pin');
-        assert.ok(w.items.some((i) => (i.system.modifiers ?? []).some((m) => m.target === 'resistAdvantage' && m.value === '3')), '3X on Power checks');
+        assert.equal(w.system.checkAdvantage.power, 3, '3X on Power checks');
+        assert.equal(w.items.getName('Bite').system.activities[0].attack.toHit, 12, 'Bite prints +12');
       });
 
       it('the journals render with every link resolved and every image loaded', async () => {
@@ -518,8 +519,19 @@ export function registerAdventure(quench) {
         const top = scene.levels.find((l) => l.name === 'Wall Top');
         await scene.updateEmbeddedDocuments('Level', [{ _id: ground.id, 'elevation.top': 40 }]);
         assert.equal(scene.levels.get(ground.id).elevation.top, 40, 'the stale copy');
+        // ... and before 0.3.14 a demon's to-hit and check advantage were modifiers, which mustn't add to the fields that replaced them.
+        const w = actor('Wanabbul the Vast');
+        const [bite, expertise] = ['Bite', 'Trait Expertise'].map((n) => w.items.getName(n));
+        const old = (target, value, scope = 'all') => [{ label: 'old', target, mode: 'add', scope, value, predicate: [] }];
+        await w.update({ 'system.checkAdvantage.power': 0 });
+        await bite.update({ 'system.modifiers': old('toHit', '4', 'breach_wanabbul_bite'),
+          'system.activities': bite.system.toObject().activities.map((a) => ({ ...a, attack: { ...a.attack, toHit: null } })) });
+        await expertise.update({ 'system.modifiers': old('resistAdvantage', '3') });
         await adventure.import({ dialog: false });
         await until(() => scene.levels.get(ground.id)?.elevation.top === 5, { what: 'the Ground level to end at 5ft again' });
+        assert.deepEqual([w.items.getName('Bite').system.modifiers.length, w.items.getName('Bite').system.activities[0].attack.toHit], [0, 12], 'Bite: the printed +12 alone');
+        assert.deepEqual([w.items.getName('Trait Expertise').system.modifiers.length, w.system.checkAdvantage.power], [0, 3], '3X, once');
+        assert.equal(w.items.filter((i) => i.name === 'Bite').length, 1, 'updated, not added again');
         await viewLevel(top);
         canvas.tokens.get(tokenOf('Chunrudar').id).control({ releaseOthers: true });
         await until(() => canvas.tokens.get(tokenOf('Wanabbul the Vast').id)?.isVisible, { timeout: 10000, what: 'Chunrudar to see Wanabbul' });

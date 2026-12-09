@@ -19,7 +19,7 @@
       "thumbnail": "systems/sacadia/assets/anvil-impact.png"
     }
   ],
-  "version": "0.3.13",
+  "version": "0.3.14",
   "flags": {
     "hotReload": {
       "extensions": [
@@ -60,6 +60,17 @@
       "system": "sacadia",
       "ownership": {
         "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      }
+    },
+    {
+      "name": "gm-manual",
+      "label": "Sacadia GM Manual",
+      "path": "packs/gm-manual",
+      "type": "JournalEntry",
+      "system": "sacadia",
+      "ownership": {
+        "PLAYER": "NONE",
         "ASSISTANT": "OWNER"
       }
     },
@@ -407,7 +418,7 @@
   },
   "socket": true,
   "manifest": "https://github.com/jahonius/sacadia-vtt/releases/latest/download/system.json",
-  "download": "https://github.com/jahonius/sacadia-vtt/releases/download/v0.3.13/system.zip",
+  "download": "https://github.com/jahonius/sacadia-vtt/releases/download/v0.3.14/system.zip",
   "background": "systems/sacadia/assets/anvil-impact.png",
   "gridDistance": 5,
   "gridUnits": "ft",

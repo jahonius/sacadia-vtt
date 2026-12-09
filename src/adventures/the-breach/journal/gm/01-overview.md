@@ -39,7 +39,7 @@ The fight has two acts:
 2. Open **Chuni's Wall** and activate it. It has two levels, Ground and Wall Top; {{page:gm/battlefield}} explains how they work.
 3. Give each player one of the four heroes: right-click the actor → **Configure Ownership** → *Owner*. Everyone can already view every hero (and the handouts), so let them pick first. Then make it their character: in the **Players** list (bottom left), right-click the player → **User Configuration** → **Character**. A player with nothing selected then rolls checks for that hero, and their view follows it.
 4. Share the {{journal:players}} pages: **The Characters**, then each player's **How to Play** page.
-5. The fight is already set up in the Combat Tracker, in the one-shot's turn order (the four heroes, then Wanabbul). To roll initiative instead, see {{page:gm/running-the-encounter}}. When the players are ready, press **Begin Combat**. For extra drama, open the Combat Tracker's settings (the cog at the top of the tracker) and choose one of Foundry's *Combat Themes* for sounds at the start of combat and each turn.
+5. The fight is already set up in the Combat Tracker, in the one-shot's turn order (the four heroes, then Wanabbul). To roll initiative instead, see {{page:gm/running-the-encounter}}. When the players are ready, press **Start Combat**. For extra drama, open the Combat Tracker's settings (the cog at the top of the tracker) and choose one of Foundry's *Combat Themes* for sounds at the start of combat and each turn.
 6. Read the **Demonology** handout aloud as soon as Wanabbul enters the fight.
 
 If a hero dies, that player takes the next unused character. With four players, roll up a fifth Tianqi wall guard or let them crew the siege engines until the end of the fight.
@@ -49,5 +49,7 @@ If a hero dies, that player takes the next unused character. With four players, 
 The rules changes from the 2024 PDF are listed on {{page:gm/conversion-notes}}.
 
 **Updated the system since you imported?** Import The Breach again for fresh copies of everything in it (it replaces what you imported before, including the battle map), or press **Refresh** on each hero's sheet to update just their abilities.
+
+**Building your own?** {{page:gm/what-runs-itself}} says what the system does for each demon and what you do. The {{manual:gm-manual}} shows how to make enemies, combats and maps like these.
 
 **Showing the adventure off?** {{page:gm/demo-walkthrough}} is a guided tour of the one-shot and of what Foundry does with it, step by step.

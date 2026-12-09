@@ -115,7 +115,7 @@ test("goods: a rune's changes, as chosen when bought (p.209)", () => {
 });
 
 test("goods: Shop for Bargains rolls real items, and its deals", () => {
-  const docs = fs.readdirSync(path.join(ROOT, "src/packs")).filter((p) => !["adventures", "user-manual", "cultures-journal"].includes(p)).flatMap(packDocs);
+  const docs = fs.readdirSync(path.join(ROOT, "src/packs")).filter((p) => !["adventures", "user-manual", "gm-manual", "cultures-journal"].includes(p)).flatMap(packDocs);
   const tables = {};
   for (const d of docs) if (d.flags?.sacadia?.bargain) tables[d.flags.sacadia.bargain] = (tables[d.flags.sacadia.bargain] ?? 0) + 1;
   for (const t of BARGAIN_TYPES.filter((b) => b.table)) assert.ok(tables[t.table] > 0, `${t.name} has items`);

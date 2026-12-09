@@ -1,8 +1,8 @@
 # Welcome
 
 This manual explains how to play *Sacadia's Art of War* in Foundry VTT with the Sacadia system: how to
-build a character, take a turn, and what the system does for you automatically. Players can read the
-first half; GMs should read all of it.
+build a character, take a turn, and what the system does for you automatically. GMs have a manual of their own as well,
+the **Sacadia GM Manual**.
 
 The rulebook is still the authority on the rules. This manual covers how those rules work **on the
 table**: which button does what, what gets rolled and applied for you, and what stays in the GM's hands.
@@ -47,6 +47,7 @@ always overrule the automation.
   **Lore Abilities**, Profession Masteries, **Profession Features & Legendary Masteries**, Basic Actions & Reactions,
   **Heritages & Ancestries** and **Cultures**, and equipment (weapons, armor, shields, adornments, personal goods,
   trinkets, home goods).
+- **The GM Manual** (GM only): running the game, and building enemies, combats, maps and traps. **Game Settings → GM Manual**.
 - **Adventures:** the **Adventures** compendium (GM only) holds **The Breach**, a level-5 one-shot ready to import.
 - **Rules version:** the system follows *Sacadia's Art of War* **v1.2** and the Prestige Classes
   addendum (v0.2-3).
