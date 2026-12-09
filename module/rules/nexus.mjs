@@ -1,7 +1,8 @@
 /**
  * An adventure filed in Augur: Nexus (the `augur-nexus` module), through Nexus's own API: The Breach's world map as the
- * world's Nexus scene, its battle map as a site inside it, the organizations, people, places and quest, and the journal
- * pages about each. Importing the adventure does it (with Nexus active); a world that had the adventure before Nexus is
+ * world's Nexus scene, its battle map as a site inside it, the organizations, people, places and quest, how they stand
+ * (organizations within organizations, seats, owners, rulers, trade, who's at war with whom), and the journal pages about
+ * each. Importing the adventure does it (with Nexus active); a world that had the adventure before Nexus is
  * offered it once; and the Prologue macro does it again on request. What's filed is the adventure's data
  * (src/adventures/the-breach/nexus.mjs, built into the world map's flags).
  *
@@ -15,8 +16,10 @@ import { sacDialog } from '../helpers/dialogs.mjs';
 import { reportError } from './requests.mjs';
 
 const NEXUS = 'augur-nexus';
+/** Augur's modules that let Nexus 1.5.9 and later make organizations, people, places and quests. */
+const PREMIUM = ['augur-fantasy', 'augur-scifi', 'hexlands', 'instant-dungeons'];
 /** Raise it when there's more to file: worlds filed at a lower number are offered the rest, once. */
-const FILING = 1;
+const FILING = 2; // 2 (0.3.15): the Tianqi's own organizations, owners, rulers, trade, the war
 
 const loc = (key, data) => (data ? game.i18n.format(`SACADIA.Nexus.${key}`, data) : game.i18n.localize(`SACADIA.Nexus.${key}`));
 const nexusActive = () => game.modules.get(NEXUS)?.active === true;
@@ -125,9 +128,50 @@ async function file(world) {
     const done = await record(`place:${l.key}`, l.html, () => nexus.createLocation({
       display: { name: l.name, imageSrc: l.img, color: l.color }, profile: { kindId: 'location', kindLabel: l.kind, summary: l.summary },
       hierarchy: { parent: { kind: 'scene', sceneId: world.id } }, dossier: { defaultTab: 'journal' }, tags }));
-    if (!done?.made || !l.seatOf) continue;
-    const [faction, place] = [nexus.getFactionConnectionTarget(entityId(`faction:${l.seatOf}`)), nexus.getLocationConnectionTarget(entityId(`place:${l.key}`))];
-    if (faction && place) await nexus.setFactionSeat(faction, place);
+  }
+
+  /* ---- how they stand: organizations within organizations, seats, owners, rulers, trade, war ---- */
+
+  // Each is set only where it isn't yet: what the GM has changed since stays as it is.
+  const target = (kind, key) => {
+    const id = key ? entityId(`${kind}:${key}`) : '';
+    if (!id) return null;
+    return { faction: nexus.getFactionConnectionTarget, place: nexus.getLocationConnectionTarget, person: nexus.getNpcConnectionTarget }[kind](id);
+  };
+  const all = { includeHidden: true };
+  const asFaction = (role) => ({ category: 'faction', role });
+  for (const f of content.factions) {
+    const [self, parent, seat] = [target('faction', f.key), target('faction', f.parent), target('place', f.seat)];
+    // As Nexus's own "parent organization" does it. A connection the two already have is left as it is.
+    if (self && parent) await nexus.addConnection(parent, self, { factionHierarchy: { schemaVersion: 1, parentNodeId: parent.id, childNodeId: self.id },
+      sourceView: asFaction('Related Organization'), targetView: asFaction('Related Organization') });
+    if (self && seat && !nexus.getFactionSeat(self, all)) await nexus.setFactionSeat(self, seat);
+  }
+  for (const l of content.places) {
+    const self = target('place', l.key);
+    if (!self) continue;
+    const [owner, ruler, center] = [target('faction', l.ownedBy), target('person', l.ruledBy), target('place', l.tradesThrough)];
+    if (owner && !nexus.getOwnership(self, all)) await nexus.setOwner(self, owner);
+    if (ruler && !nexus.getLocationLeader(self, all)) await nexus.setLocationLeader(self, ruler);
+    if (center && !nexus.getTradingCenter(self, all)) await nexus.setTradingCenter(self, center);
+    const id = entityId(`place:${l.key}`);
+    if (l.disclosure && nexus.getLocationPlayerDisclosureOverride(id) === 'inherit') await nexus.setLocationPlayerDisclosure(id, l.disclosure);
+  }
+  if (content.relations?.length) {
+    const opinions = await nexusApi('opinions');
+    for (const { between, role, opinions: held } of content.relations) {
+      const [a, b] = between.map((key) => target('faction', key));
+      if (!a || !b) continue;
+      const edge = await nexus.addConnection(a, b, { role, sourceView: asFaction(role), targetView: asFaction(role), trackOpinions: true });
+      if (!edge) continue;
+      await opinions.enableConnectionOpinions(edge.id); // (already on for two organizations, unless the GM turned it off)
+      for (const [key, { value, reason }] of Object.entries(held)) {
+        const observer = target('faction', key).id;
+        const now = opinions.resolveConnectionOpinion(edge.id, observer);
+        if (!now || now.base || now.adjustments.length) continue; // not tracked, or someone's set it already: leave it
+        await opinions.addConnectionOpinionAdjustment(edge.id, observer, { id: `sacadia-${key}`, label: reason, value });
+      }
+    }
   }
 
   /* ---- what's about what ---- */
@@ -257,9 +301,12 @@ export function keepNexusData(adventure, toUpdate) {
 /** ready: the adventure is in this world, but came before Nexus (or before there was this much to file). Offer, once. */
 export async function offerNexus() {
   const world = worldMap();
-  if (!world || !nexusActive() || (world.flags.sacadia.prologue.nexusFiled ?? 0) >= FILING) return;
+  const { nexusFiled = 0, nexusIds } = world?.flags.sacadia.prologue ?? {};
+  if (!world || !nexusActive() || nexusFiled >= FILING) return;
+  // Filed already, when Nexus made no organizations (no premium module), and still none: there's nothing more it would make.
+  if (nexusFiled && !Object.keys(nexusIds?.factions ?? {}).length && !PREMIUM.some((id) => game.modules.get(id)?.active)) return;
   const yes = await sacDialog.confirm({ window: { title: loc('OfferTitle') }, rejectClose: false, yes: { default: true }, no: { default: false },
-    content: `<p>${loc('Offer', { map: foundry.utils.escapeHTML(world.name) })}</p>` });
+    content: `<p>${loc(nexusFiled ? 'OfferMore' : 'Offer', { map: foundry.utils.escapeHTML(world.name) })}</p>` });
   if (yes) await fileAndTell(world);
   else if (yes === false) await world.update({ 'flags.sacadia.prologue.nexusFiled': FILING }); // closed: asked again next time
 }

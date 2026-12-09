@@ -1165,7 +1165,83 @@
       "RootTitle": "The Nexus Scene",
       "RootAsk": "Make <strong>{map}</strong> this world's Nexus scene, the top of the Nexus browser's tree? It's <strong>{root}</strong> now, which stays as it is otherwise.",
       "OfferTitle": "File The Breach in Augur: Nexus?",
-      "Offer": "The Breach is in this world, and Augur: Nexus is on. File the adventure there: <strong>{map}</strong> with Chuni's Wall inside it, and the people, places and journal pages that belong to them? What's already in Nexus stays as it is. (The Prologue macro does this any time.)"
+      "Offer": "The Breach is in this world, and Augur: Nexus is on. File the adventure there: <strong>{map}</strong> with Chuni's Wall inside it, and the people, places and journal pages that belong to them? What's already in Nexus stays as it is. (The Prologue macro does this any time.)",
+      "OfferMore": "There's more of The Breach to file in Augur: Nexus than was filed here before: its organizations, people and places, who holds and rules each city, and the Tianqi's war with Ager's Demons. File the rest now? What's already in Nexus stays as it is. (The Prologue macro does this any time.)"
+    },
+    "Shops": {
+      "Melee": "Melee weapons",
+      "Ranged": "Ranged weapons",
+      "GoodsType": "Goods and weapons",
+      "ArmorType": "Armor and shields",
+      "BoughtIn": "Bought from characters",
+      "ThisWorld": "This world",
+      "BargainType": "Bargain Type",
+      "Availability": "Availability",
+      "Standard": "Standard",
+      "Special": "Special order",
+      "Source": "Source",
+      "Characters": "Characters",
+      "Character": "Character",
+      "Slots": "slots",
+      "ChooseCharacter": "Choose a character you own.",
+      "NoPrice": "It has no price, so no merchant buys it.",
+      "SourceGone": "the compendium item it comes from is gone.",
+      "NotGoods": "Only goods, weapons and armor are traded.",
+      "NoneLeft": "There are none left.",
+      "Equipped": "Unequip it first.",
+      "Lit": "Put it out first.",
+      "InventoryChanged": "The inventory changed. Look over this trade again.",
+      "CantAfford": "{name} can't afford this.",
+      "Note": "{name} trades at {shop}: {parts}.",
+      "AShop": "a shop",
+      "Buys": "buys {items}",
+      "Sells": "sells {items}",
+      "Pays": "pays {price}",
+      "IsPaid": "is paid {price}",
+      "outfitter": {
+        "Name": "Outfitter",
+        "Description": "Adventuring gear, travel gear, baggage and light (rulebook p.266 Bargain Types: Adventuring Gear, Travel Gear, Baggage, Illumination)."
+      },
+      "weaponsmith": {
+        "Name": "Weaponsmith",
+        "Description": "Basic and military weapons; imbued weapons as special orders (Bargain Types: Basic, Military and Imbued Weapons)."
+      },
+      "bowyer": {
+        "Name": "Bowyer",
+        "Description": "Bows, crossbows, slings and other ranged weapons."
+      },
+      "armorer": {
+        "Name": "Armorer",
+        "Description": "Armor, shields and armor adornments (Bargain Types: Basic Armor Kits, Shields and Bucklers, Armor Adornments)."
+      },
+      "tailor": {
+        "Name": "Tailor",
+        "Description": "Clothes and the details added to them (Bargain Type: Clothes)."
+      },
+      "jeweler": {
+        "Name": "Jeweler",
+        "Description": "Jewelry, runes and baubles (Bargain Types: Armor Trinkets, Miscellany)."
+      },
+      "scribe": {
+        "Name": "Scribe",
+        "Description": "Ink, paperweave, blank scrolls, codices, sealing wax (Bargain Type: Literary Supplies)."
+      },
+      "crafter": {
+        "Name": "Crafter's Supplier",
+        "Description": "Crafting kits and their ingredients (Bargain Type: Crafting Kits)."
+      },
+      "cookware": {
+        "Name": "Cookware",
+        "Description": "Pots, bowls, cups, tableware, braziers (Bargain Type: Cooking Supplies)."
+      },
+      "stable": {
+        "Name": "Stable",
+        "Description": "Mounts and vehicles (Bargain Type: Mounts and Vehicles)."
+      },
+      "trader": {
+        "Name": "Trader",
+        "Description": "Food, drink, cloth, dyes, spices and livestock (Bargain Type: Trade Goods)."
+      }
     },
     "Travel": {
       "Ledger": "Travel Ledger",

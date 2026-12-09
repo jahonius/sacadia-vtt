@@ -106,7 +106,7 @@ test("adventure: the prologue's world map: the planned road, the party at Tianqi
   const km = (px / world.grid.size) * world.grid.distance / 0.621371;
   assert.ok(km > 120 && km < 160, `${Math.round(km)} km`);
   // What's filed in Nexus: every person's actor exists, and every link's ends are something that's filed or imported.
-  const { factions, people, places, links, quest, battleMap } = cfg.nexus;
+  const { factions, people, places, links, quest, battleMap, relations } = cfg.nexus;
   assert.ok(breach.scenes.some((s) => s._id === battleMap && s.flags.sacadia.breach), "the battle map");
   const actorIds = new Set(breach.actors.map((a) => `Actor.${a._id}`));
   for (const p of people) {
@@ -117,10 +117,33 @@ test("adventure: the prologue's world map: the planned road, the party at Tianqi
   assert.ok(people.find((p) => p.key === "ager").leader, "Ager leads his demons");
   assert.ok(people.find((p) => p.key === "monarch").leader, "the Monarch leads the Tianqi");
   for (const name of ["Wanabbul the Vast", "Grubnut", "Csenorras the Manyworm"]) assert.ok(people.some((p) => p.name === name), name);
+  // How they stand: every organization, person and place named is one that's filed.
+  const is = (list, key) => list.some((x) => x.key === key);
+  for (const f of factions) {
+    assert.ok(f.html, `${f.name}'s page`);
+    if (f.parent) assert.ok(is(factions, f.parent) && f.parent !== f.key, `${f.name} is part of ${f.parent}`);
+    if (f.seat) assert.ok(is(places, f.seat), `${f.name}'s seat: ${f.seat}`);
+  }
+  for (const name of ["The Cult of Glyphs", "The Goldwardens", "The Redwardens"]) {
+    assert.equal(factions.find((f) => f.name === name)?.parent, "tianqi", `${name} is the Tianqi's`);
+  }
   for (const l of places) {
     assert.ok(l.html && l.summary, `${l.name}'s page`);
-    if (l.seatOf) assert.ok(factions.some((f) => f.key === l.seatOf), `${l.name}: ${l.seatOf}`);
+    if (l.ownedBy) assert.ok(is(factions, l.ownedBy), `${l.name} is held by ${l.ownedBy}`);
+    if (l.ruledBy) assert.ok(is(people, l.ruledBy), `${l.name} is ruled by ${l.ruledBy}`);
+    if (l.tradesThrough) assert.ok(is(places, l.tradesThrough) && l.tradesThrough !== l.key, `${l.name} trades through ${l.tradesThrough}`);
+    if (l.disclosure) assert.ok(["limited", "full"].includes(l.disclosure), `${l.name}: ${l.disclosure}`);
   }
+  assert.deepEqual(places.filter((l) => l.tradesThrough).map((l) => l.key).sort(), ["kjerstwall", "low-ballom"], "the Tianqi trade through Tianqis");
+  for (const r of relations) {
+    assert.equal(r.between.length, 2);
+    for (const key of r.between) {
+      assert.ok(is(factions, key), `${r.role}: ${key}`);
+      const o = r.opinions[key];
+      assert.ok(o && o.reason && o.value >= -100 && o.value <= 100 && o.value !== 0, `${key}'s opinion`);
+    }
+  }
+  assert.ok(relations.some((r) => r.between.includes("tianqi") && r.between.includes("ager") && r.opinions.tianqi.value <= -75), "the Tianqi are bitter toward Ager");
   const keys = new Set([...factions.map((x) => `faction:${x.key}`), ...people.map((x) => `person:${x.key}`), ...places.map((x) => `place:${x.key}`)]);
   const documents = new Set(breach.journal.flatMap((j) => [`JournalEntry.${j._id}`, ...j.pages.map((x) => `JournalEntry.${j._id}.JournalEntryPage.${x._id}`)]));
   for (const l of links) for (const ref of [l.from, l.to]) assert.ok(["world", "battle"].includes(ref) || keys.has(ref) || documents.has(ref), `link: ${ref}`);

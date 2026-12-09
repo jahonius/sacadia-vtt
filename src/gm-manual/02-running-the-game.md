@@ -51,7 +51,8 @@ Importing again replaces them with fresh copies.
   springs on its own. An optional prologue on the rulebook's world map walks the party to the wall with the
   Travel Ledger. With the Augur: Nexus module active, importing it also files the area there: the battle map
   inside the world map, with the characters and journal pages that belong to it. With one of Augur's premium
-  modules, it adds the Tianqi and Ager's Demons, their people and cities, and a quest.
+  modules, it adds the Tianqi and Ager's Demons, their people and cities, and a quest: who holds and rules each
+  city, the Tianqi's three orders, and their war with Ager.
 
 ## Travel
 
@@ -61,11 +62,28 @@ Open it from a macro with `game.sacadia.travelLedger()` (The Breach has a **Trav
 - **The journey:** the route (one drawn with the Indy Route module, on that scene), the party's token, the
   destination, how they travel, their pace, and their food and water.
 - **Each day:** pick the road, the weather and the terrain, and the travel Check DC, then **Travel Day**. It
-  works out the hexes and the supply eaten, moves the party along the route, and posts the day to chat.
+  works out the hexes and the supply eaten, moves the party along the route, and posts the day to chat. The
+  world's clock moves on a day, for anything that keeps time by it (a calendar module, say).
 - **With Indy Route,** the day's leg draws on the map, the party token rides it, and the leg stays on the map as a
   tile. Without it, the token moves to where the day ends.
-- **Undo** and **Start Over** take days back. The journey is kept on the scene, so it picks up where it left off.
+- **Undo** and **Start Over** take days back, clock and all. The journey is kept on the scene, so it picks up where
+  it left off.
 - **Travel checks** (navigating, scouting, foraging) are rolled at the table. The ledger logs each day's Check DC.
+
+## Shops
+
+With the **Augur: Nexus** and **Augur: Fantasy** modules, a Nexus shop sells Sacadia's goods for Sacadia's coin.
+In a place's dossier, choose **New Shop** and pick one of the system's eleven **Shop Types**: Outfitter,
+Weaponsmith, Bowyer, Armorer, Tailor, Jeweler, Scribe, Crafter's Supplier, Cookware, Stable or Trader. Each is
+stocked from the system's goods by Bargain Type (p.266), at the rulebook's prices.
+
+- **Set Buys for to 50%** in the shop's Store Settings. A merchant pays half an item's price (p.266); Nexus's
+  default is 75%.
+- **Buying:** a player picks which of their characters pays and which receives the goods. The purse pays in gc
+  and sc, goods stack with what the character already has, and each trade posts a note to chat.
+- **Selling:** a shop buys goods, weapons and armor that have a price, but not what's equipped or lit.
+- **Treasury:** Nexus labels it in gp. It counts hundreds of silver, so it reads as gc at the default 100
+  silver to a gold.
 
 ## What you adjudicate
 

@@ -41,6 +41,7 @@ import { adoptOrigin, moveHeritageHp, queueIdentity, reconcileIdentityGrants } f
 import { whisperReactions } from './rules/attack.mjs';
 import { goodsItemChanged, stowIfFull } from './rules/goods.mjs';
 import { adventureImported, fileInNexus, keepNexusData, offerNexus } from './rules/nexus.mjs';
+import { registerNexusShops } from './rules/nexus-shops.mjs';
 import { sacDialog } from './helpers/dialogs.mjs';
 
 /* -------------------------------------------- */
@@ -528,6 +529,8 @@ Hooks.on('deleteItem', (item, options, userId) => { if (item.type === 'gear') go
 Hooks.on('preImportAdventure', (adventure, options, toCreate, toUpdate) => keepNexusData(adventure, toUpdate));
 Hooks.on('importAdventure', (adventure, options, created, updated) => { adventureImported(adventure, created, updated); });
 Hooks.once('ready', () => { if (game.users.activeGM === game.user) offerNexus().catch((e) => reportError('offering Augur: Nexus', e)); });
+// Augur: Nexus's shops trade in Sacadia's goods and coin (rules/nexus-shops.mjs), on every client: players trade too.
+Hooks.once('ready', () => { registerNexusShops(); });
 
 // Surprise "goes away … if they take damage" (book p.258): whichever client lowers a Surprised creature's
 // Health also clears the status (it has permission — it just updated the actor).

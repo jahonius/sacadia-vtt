@@ -1,6 +1,6 @@
 # Demo Walkthrough
 
-A guided tour of The Breach for showing the one-shot to someone: what Foundry does with it, and what the Sacadia system adds. It runs about an hour with everything in it; the optional parts are marked. It isn't a full playthrough. Each part shows a few turns, then skips ahead.
+A guided tour of The Breach for showing the one-shot to someone: what Foundry does with it, and what the Sacadia system adds. It runs a little over an hour with everything in it; the optional parts are marked. It isn't a full playthrough. Each part shows a few turns, then skips ahead.
 
 Each part has what to **do** and what to **point out**. *Foundry* marks what any Foundry game has; *Sacadia* marks what this system adds.
 
@@ -8,7 +8,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 - **Update** the Sacadia system from Foundry's setup screen, then import The Breach from the **Adventures** compendium. Import it again if you imported it before updating.
 - **Players:** give each player a hero and make it their character (steps 3–4 of {{page:gm/overview}}). Showing it alone? Make a player user for yourself and open a private browser window logged in as them: half the demo is how the two views differ.
-- **The prologue** needs the **Indy Route** and **Augur: Nexus** modules enabled. Without them, skip part 2.
+- **The prologue** needs the **Indy Route** and **Augur: Nexus** modules enabled. Without them, skip part 2. Part 9 also needs **Augur: Fantasy**.
 - **Turn the volume up** and pick a **Combat Theme** in the Combat Tracker's settings, for the sound at each turn.
 
 ## 1. The import (2 minutes)
@@ -25,7 +25,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 **Do:** follow {{page:gm/prologue}}:
 
 1. Run the **Prologue: The Ardus Yauga** macro. Everyone is taken to the rulebook's world map.
-2. Open the **Nexus** tab and show the tree: the Ardus Yauga, with Chuni's Wall inside it. Open the wall to show its guards and its journal pages. With one of Augur's premium modules, also show the Tianqi and Ager's Demons, their people and cities, and the quest.
+2. Open the **Nexus** tab and show the tree: the Ardus Yauga, with Chuni's Wall inside it. Open the wall to show its guards and its journal pages. With one of Augur's premium modules, also show the Tianqi and Ager's Demons, their people and cities, and the quest (part 9 goes further).
 3. Run the **Travel Ledger** macro. Travel a day or two: the leg draws in red, the party token rides it, and the day posts to chat.
 4. Play **Smoke Along the Wall** in Indy Route's Route Manager: the alarm running from fort to fort.
 5. Click the **Chuni's Wall** site to step everyone into the battle map.
@@ -117,7 +117,37 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 - *Sacadia:* his size helps him against the Pin (3X advantage this time).
 - *Sacadia:* the v1.2 dying rules: a hero below 0 is Wounded and gains a Battle Fatigue each turn. They fall Unconscious when it takes their last AP, and die at negative half their maximum Health.
 
-## 9. Wrapping up (3 minutes)
+## 9. Beyond the wall (10 minutes, optional)
+
+How the one-shot grows into a campaign. This part needs **Augur: Nexus** and **Augur: Fantasy**. Without them, skip it.
+
+**Do:**
+
+1. Open **Campaign Nexus** from the Augur tools and open **the Tianqi**. Show:
+   - their leader, the Monarch, and their seat, Low Ballom;
+   - their **Holdings**: Low Ballom, Kjerstwall and Tianqis;
+   - their **Suborganizations**: the Cult of Glyphs, the Goldwardens and the Redwardens;
+   - their **Diplomacy**: at war with Ager's Demons, and how bitterly each side sees it.
+2. Open **Low Ballom**: who holds it, who rules it, and that it trades through Tianqis. Then open **Qianpo** in the player window: players see only that it's unvisited.
+3. **Make a village.** In Campaign Nexus, choose **New Location**, then set:
+   - **Generator:** **Fantasy Location**;
+   - **Type:** **Agricultural Village**;
+   - **Parent Place:** the Ardus Yauga.
+
+   Press **Generate Candidate**, **Reroll** until you like it, then **Accept**.
+4. **Open a shop there.** In the village's dossier, choose **New Shop**. Pick **Outfitter** as its **Shop Type** and apply it. Under **Store Settings**, set **Buys for** to 50%.
+5. **Trade.** The heroes carry no coins, so first give Manchuthara 100 gc on her Inventory tab. Then press **Open Shop** and pick her as the **Wallet** and as the inventory. Buy two of something (shift-click takes the whole stack) and complete the trade. Then sell one back in a second trade.
+6. Open **Player Setup** and link each player to their hero. Each player's **Player Wheel** then shows their character and anything else you give them.
+
+**Point out:**
+
+- *Foundry modules:* Augur: Nexus keeps a campaign's factions, people and places: who holds, rules and fights whom. The Breach files the rulebook's account of the Tianqi and Ager (pp.60–63). Fantasy generates the rest: villages, factions and their people.
+- *Foundry modules:* Fantasy's people are its own (Human, Dwarf, Elf …), not Sacadia's. Rename them, or add Sacadia's peoples in **Nexus Templates**.
+- *Sacadia:* the shop is one of the system's eleven kinds, from the Outfitter to the Stable. Each is stocked from Sacadia's own goods at the rulebook's prices. Each trade is paid from her purse in gc and sc, what she buys lands in her inventory (stacked, for goods that stack), and a note posts to chat.
+- *Sacadia:* a shop buys goods back at half their price (p.266); that's what the 50% setting is for. It won't buy what a hero has equipped or lit.
+- *Sacadia:* every Travel Ledger day in part 2 also moved the world's clock forward a day, and **Undo** moved it back.
+
+## 10. Wrapping up (3 minutes)
 
 **Do:** open the **Sacadia User Manual** and the **Sacadia GM Manual** (from Game Settings, or the **⋮** menu in any sheet's header). In the GM Manual, show *Building an Enemy*: paste its example into a new NPC and read the report. Then end the combat.
 

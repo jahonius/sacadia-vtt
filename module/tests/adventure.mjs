@@ -572,6 +572,37 @@ export function registerAdventure(quench) {
           assert.equal(wanabbul.projections.actorUuid, actor('Wanabbul the Vast').uuid, 'linked to its actor');
           assert.equal(wanabbul.access.playerVisibility, 'hide', 'the players haven\'t met it');
         }
+        // How they stand, read back through Nexus's own API.
+        const nx = await import(foundry.utils.getRoute('modules/augur-nexus/scripts/api/index.js'));
+        const opinions = await import(foundry.utils.getRoute('modules/augur-nexus/scripts/api/opinions.js'));
+        const idOf = (type, name) => ofType(type).find((j) => j.name === name)?.flags['augur-nexus'].campaignEntity.id;
+        const place = (name) => nx.getLocationConnectionTarget(idOf('location', name));
+        const faction = (name) => nx.getFactionConnectionTarget(idOf('faction', name));
+        const between = async (a, b) => (await nx.inspectEntityRelationshipPair({ entityType: 'faction', entityId: idOf('faction', a) },
+          { entityType: 'faction', entityId: idOf('faction', b) })).edges;
+        const theWar = async () => {
+          const [war] = await between('The Tianqi', 'Ager\'s Demons');
+          return [faction('The Tianqi'), faction('Ager\'s Demons')].map((f) => opinions.resolveConnectionOpinion(war.id, f.id));
+        };
+        if (!locked) {
+          assert.equal(nx.getOwnership(place('Low Ballom'))?.owner.name, 'The Tianqi', 'the Tianqi hold Low Ballom');
+          assert.equal(nx.getOwnership(place('Qianpo'))?.owner.name, 'Ager\'s Demons', 'and Ager Qianpo');
+          assert.equal(nx.getLocationLeader(place('Low Ballom'))?.leader.name, 'The Monarch of the Tianqi', 'the Monarch rules Low Ballom');
+          assert.equal(nx.getLocationLeader(place('Qianpo'))?.leader.name, 'Ager, the Cannibal King', 'Ager rules Qianpo');
+          assert.equal(nx.getTradingCenter(place('Kjerstwall'))?.center.name, 'Tianqis', 'Kjerstwall trades through Tianqis');
+          assert.equal(nx.getTradingCenter(place('Low Ballom'))?.center.name, 'Tianqis', 'and Low Ballom');
+          assert.equal(nx.getLocationPlayerDisclosureOverride(idOf('location', 'Qianpo')), 'limited', 'the players haven\'t been to Qianpo');
+          assert.equal(nx.getFactionSeat(faction('The Redwardens'))?.place.name, 'Kjerstwall', 'the Redwardens are of Kjerstwall');
+          assert.equal(nx.getFactionSeat(faction('The Tianqi'))?.place.name, 'Low Ballom', 'the Tianqi rule from Low Ballom');
+          for (const name of ['The Cult of Glyphs', 'The Goldwardens', 'The Redwardens']) {
+            const edges = await between('The Tianqi', name);
+            assert.equal(edges.length, 1, name);
+            assert.deepInclude(edges[0].factionHierarchy, { parentNodeId: faction('The Tianqi').id, childNodeId: faction(name).id }, `${name} is the Tianqi's`);
+          }
+          const [tianqi, ager] = await theWar();
+          assert.deepEqual([tianqi.adjustmentTotal, ager.adjustmentTotal], [-90, -100], 'each side\'s opinion, with its reason');
+          assert.isAtMost(tianqi.score, -75, 'the Tianqi are bitter toward Ager');
+        }
         const marks = () => world.tiles.filter((t) => t.flags['augur-nexus']).length;
         const [journals, markers] = [game.journal.size, marks()];
         await macro.execute();
@@ -582,19 +613,27 @@ export function registerAdventure(quench) {
         assert.equal(sitesTo().length, 1, 'no second site');
         assert.equal(marks(), markers, 'or marker on the map');
         assert.equal(game.journal.size, journals, 'or anything else twice');
+        if (!locked) {
+          assert.deepEqual((await theWar()).map((o) => o.adjustments.length), [1, 1], 'the war\'s reasons once');
+          assert.lengthOf(await between('The Tianqi', 'The Redwardens'), 1, 'one connection to each of their own');
+        }
         assert.deepEqual(errors.errors, []);
       });
 
-      it('the Travel Ledger walks the party along the road a day at a time (hexes, supply, a chat card); Undo and Start Over take days back', async () => {
+      it('the Travel Ledger walks the party along the road a day at a time (hexes, supply, a chat card, the world\'s clock); Undo and Start Over take days back', async () => {
         const indy = game.modules.get('indy-route')?.active ? game.modules.get('indy-route').api : null;
         const travel = () => world.flags.sacadia.travel;
         const party = world.tokens.get(travel().tokenId);
         const start = { x: party.x, y: party.y };
         const dayTiles = () => world.tiles.filter((t) => t.flags?.sacadia?.travelDay).length;
         const ledger = new TravelLedger({ scene: world });
+        const { days } = game.time.calendar;
+        const DAY = days.hoursPerDay * days.minutesPerHour * days.secondsPerMinute;
+        const clock = game.time.worldTime;
         try {
           const since = Date.now();
           const day1 = await ledger.travelDay();
+          await until(() => game.time.worldTime === clock + DAY, { what: 'the world\'s clock a day on' });
           assert.equal(day1.hexes, 4, 'on foot on a dirt road');
           // The road's first stretch is straight and longer than a day, so the day is a straight 4 hexes.
           assert.closeTo(Math.hypot(party.x - start.x, party.y - start.y), 4 * pxPerHex(world.grid), 1.5, 'the party moved 4 hexes along the road');
@@ -606,22 +645,26 @@ export function registerAdventure(quench) {
           await world.setFlag('sacadia', 'travel', { today: { weather: -1, terrain: -1 } });
           const day2 = await ledger.travelDay();
           assert.equal(day2.hexes, 2, 'rain in the hills: 4 − 1 − 1');
+          await until(() => game.time.worldTime === clock + 2 * DAY, { what: 'two days on' });
           if (indy) assert.equal(dayTiles(), 2, 'each day stays on the map as a tile');
           await ledger.undoDay();
           assert.equal(travel().log.length, 1);
           assert.deepEqual({ x: party.x, y: party.y }, afterDay1, 'the party back where day 1 ended');
           assert.deepEqual([travel().food, travel().water], [2, 1], "day 2's supply back");
+          await until(() => game.time.worldTime === clock + DAY, { what: "day 2's time back" });
           if (indy) assert.equal(dayTiles(), 1, "day 2's tile gone");
           await ledger.startOver({ confirm: false });
           assert.equal(travel().log.length, 0);
           assert.deepEqual({ x: party.x, y: party.y }, start, 'the party back at Tianqis');
           assert.deepEqual([travel().food, travel().water], [3, 2], 'all the supply back');
+          await until(() => game.time.worldTime === clock, { what: 'the clock back where it was' });
           assert.equal(dayTiles(), 0);
           // Nothing of Indy Route's left on screen to follow the GM to the next scene.
           if (indy) assert.equal((window.__indyRouteBroadcast?.containers ?? []).filter((c) => !c.container?.destroyed).length, 0, 'no live lines');
           assert.deepEqual(errors.errors, []);
         } finally {
           await party.update(start, { animate: false });
+          if (game.time.worldTime !== clock) await game.time.set(clock);
           // What Nexus filed (its folders and journal entries) goes with the rest.
           for (const f of game.folders.filter((x) => !prior.folders.has(x.id))) fx.track(f);
           for (const j of game.journal.filter((x) => !prior.journal.has(x.id))) fx.track(j);
