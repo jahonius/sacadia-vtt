@@ -19,7 +19,7 @@
       "thumbnail": "systems/sacadia/assets/anvil-impact.png"
     }
   ],
-  "version": "0.3.14",
+  "version": "0.3.15",
   "flags": {
     "hotReload": {
       "extensions": [
@@ -418,7 +418,7 @@
   },
   "socket": true,
   "manifest": "https://github.com/jahonius/sacadia-vtt/releases/latest/download/system.json",
-  "download": "https://github.com/jahonius/sacadia-vtt/releases/download/v0.3.14/system.zip",
+  "download": "https://github.com/jahonius/sacadia-vtt/releases/download/v0.3.15/system.zip",
   "background": "systems/sacadia/assets/anvil-impact.png",
   "gridDistance": 5,
   "gridUnits": "ft",

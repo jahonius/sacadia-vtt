@@ -58,7 +58,7 @@ export function registerBreachFight(quench) {
     describe('The Breach, played', function () {
       this.timeout(90000);
       const fx = fixture();
-      let adventure, created, scene, combat, stub, errors, dice, ground, top;
+      let adventure, created, scene, combat, stub, errors, dice, ground, top, prior;
       /** What the person at the prompts answers: extra AP on a Consistent Roll, and an amount asked for. */
       const answers = { consistent: 0, amount: 0 };
       const actor = (name) => game.actors.find((a) => a.name === name && created.Actor.some((c) => c.id === a.id));
@@ -190,8 +190,11 @@ export function registerBreachFight(quench) {
         const pack = game.packs.get('sacadia.adventures');
         const entry = (await pack.getIndex()).find((e) => e.name === 'The Breach');
         adventure = await pack.getDocument(entry._id);
+        // What Augur: Nexus makes of the adventure (when it's active) goes with the rest.
+        prior = { folders: new Set(game.folders.map((f) => f.id)), journal: new Set(game.journal.map((j) => j.id)) };
         ({ created } = await adventure.import({ dialog: false }));
         assert.ok(created?.Scene?.length, 'the adventure imported afresh (an earlier run may have left it in the world)');
+        await game.sacadia.fileInNexus(); // importing started it: let it finish before the fight
         for (const d of created.Folder ?? []) fx.track(d);
         for (const [name, docs] of Object.entries(created)) if (name !== 'Folder') docs.forEach((d) => fx.track(d));
         scene = created.Scene.find((s) => s.flags.sacadia?.breach);
@@ -212,6 +215,17 @@ export function registerBreachFight(quench) {
         errors?.stop();
         canvas.tokens?.releaseAll();
         for (const t of [...game.user.targets]) t.setTarget(false, { releaseOthers: false });
+        if (prior) {
+          for (const f of game.folders.filter((x) => !prior.folders.has(x.id))) fx.track(f);
+          for (const j of game.journal.filter((x) => !prior.journal.has(x.id))) fx.track(j);
+        }
+        // Nexus turns deleting a map with sites into a confirm for its whole branch, and a plain delete() leaves both maps
+        // in the world (so the next run's import creates nothing): delete them telling it the deletion is handled.
+        if (game.modules.get('augur-nexus')?.active) {
+          await scrollingTextDone();
+          await foundry.canvas.animation.CanvasAnimation.terminateAll?.();
+          for (const s of created?.Scene ?? []) if (!s.deleted && game.scenes.has(s.id)) await s.delete({ 'augur-nexus': { nexusDeleteHandled: true } });
+        }
         await fx.cleanup();
       });
 

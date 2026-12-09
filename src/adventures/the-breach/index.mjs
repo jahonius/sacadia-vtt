@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GROUND_WALLS, TOP_WALLS, LEVEL_CHANGES, KINDS, WALL, LIGHTS, LIGHT_KINDS, CLEAR_OF_FOG, FOG_LINE } from './battlefield.mjs';
 import { WORLD, GRID as WORLD_GRID, WALL_FORT, ROAD, SMOKE, JOURNEY, ROAD_STYLE, SMOKE_STYLE } from './prologue.mjs';
-import { ABOUT, FACTIONS, MAPS, PEOPLE, PLACES, QUEST } from './nexus.mjs';
+import { ABOUT, FACTIONS, MAPS, PEOPLE, PLACES, QUEST, RELATIONS } from './nexus.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /**
@@ -909,6 +909,7 @@ export default function build(kit) {
     }),
     maps: { world: html(MAPS.world), battle: html(MAPS.battle) },
     places: PLACES.map(({ md, ...l }) => ({ ...l, html: html(md) })),
+    relations: RELATIONS,
     links: [
       ...Object.entries(ABOUT).flatMap(([from, pages]) => about(from, pages)),
       // The heroes are on the wall; Wanabbul comes for it.

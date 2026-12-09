@@ -1,13 +1,17 @@
 /**
  * What's filed in Augur: Nexus when the adventure is imported (module/rules/nexus.mjs, through Nexus's API): the area's two
- * organizations, the people in them (the demons as the reference characters, linked to their actors; the heroes as player
- * characters), its cities, the quest, and which journal pages are about whom and where. Text is Markdown, built to HTML
- * (with {{actor:…}} links) into the world map's flags; the lore is the rulebook's (v1.2 pp.26, 59–63) and the one-shot's.
+ * organizations and the Tianqi's own, the people in them (the demons as the reference characters, linked to their actors;
+ * the heroes as player characters), its cities (who owns and rules each, and where they trade), the war between the two,
+ * the quest, and which journal pages are about whom and where. Text is Markdown, built to HTML (with {{actor:…}} links)
+ * into the world map's flags; the lore is the rulebook's (v1.2 pp.26, 59–63, as printed) and the one-shot's.
  */
 
+/**
+ * Organizations. `parent`: the one it's part of; `seat`: the place it's run from.
+ */
 export const FACTIONS = [
   {
-    key: 'tianqi', name: 'The Tianqi', color: '#9a1c14', img: 'icons/environment/settlement/watchtower-castle-night.webp',
+    key: 'tianqi', name: 'The Tianqi', color: '#9a1c14', img: 'icons/environment/settlement/watchtower-castle-night.webp', seat: 'low-ballom',
     profile: { type: 'Divine monarchy', method: 'Blood glyphs and the wall', drive: 'Win the endless war against Ager',
       action: 'Man Chuni\'s Wall', theme: 'An empire at the end of ruin', focus: 'The Rootbinding' },
     md: `An empire at the end of ruin, the Tianqi stay alive through their union over a single purpose: to win an endless war
@@ -24,7 +28,7 @@ against Ager, the Cannibal King. They live in the Lower Heibrim, behind Chuni's 
 *Rulebook v1.2 pp.59–63.*`,
   },
   {
-    key: 'ager', name: 'Ager\'s Demons', color: '#3d2a44', img: 'icons/creatures/unholy/demon-horned-winged-laughing.webp',
+    key: 'ager', name: 'Ager\'s Demons', color: '#3d2a44', img: 'icons/creatures/unholy/demon-horned-winged-laughing.webp', seat: 'qianpo',
     profile: { type: 'Demon host', method: 'Hunger', drive: 'Destroy every Tianqi', action: 'Prowl the wall',
       theme: 'A curse', focus: 'The Tianqi' },
     md: `Beyond Chuni's Wall lies Qianpo, a blasted land ruled by Ager, the Cannibal King: a demon king who exists for the sole
@@ -39,6 +43,51 @@ human flesh. Tianqi legend counts eleven Demon Generals; the Ascendant heroes Ch
 
 *Rulebook v1.2 pp.26, 60, 62; The Breach.*`,
   },
+  {
+    key: 'glyphs', parent: 'tianqi', name: 'The Cult of Glyphs', color: '#6b4f2a', img: 'icons/sundries/scrolls/scroll-bound-sealed-red-gold.webp',
+    profile: { type: 'Holy cult', method: 'Glyph papers and written records', drive: 'Back the Monarch', action: 'Judge crimes',
+      theme: 'The power of the written word', focus: 'The Ascendant heroes' },
+    md: `The holy cult that backs the Monarch of the Tianqi. It worships the progenitor heroes Chunisaren and Babelia, and the
+Ascendant heroes who died fighting demons.
+
+- **Judges:** it holds many ruling authorities, and crimes are judged through it rather than a civil body. It is rarely
+  questioned: the Tianqi say that if the Cult of Glyphs did something wrong, they will die.
+- **Records:** it keeps the state's written records, and contorts history to its own aims.
+- **Glyph papers:** its oracular cult makes glyph papers of strongly hallowing power. Oracles and soldiers sneak into the
+  Heibrim to place them where they will stop the demons' advance.
+
+*Rulebook v1.2 p.62.*`,
+  },
+  {
+    key: 'goldwardens', parent: 'tianqi', seat: 'low-ballom', name: 'The Goldwardens', color: '#c8952e', img: 'icons/equipment/shield/heater-embossed-gold.webp',
+    profile: { type: 'Wardens' },
+    md: `Low Ballom, the Tianqi capital at the eastern end of Chuni's Wall, is home to the Goldwardens, as Kjerstwall, at its western
+end, is to the Redwardens.
+
+*Rulebook v1.2 p.60.*`,
+  },
+  {
+    key: 'redwardens', parent: 'tianqi', seat: 'kjerstwall', name: 'The Redwardens', color: '#b3261e', img: 'icons/magic/symbols/rune-sigil-hook-white-red.webp',
+    profile: { type: 'Wardens', method: 'Cursed blood magic' },
+    md: `Kjerstwall, at the western end of Chuni's Wall, is home to the Redwardens. Their cursed magicks make them Withered: the
+Withered are made, not born, by too much blood magic.
+
+The Glyphwardens, a class of Oracles unique to the Heibrim, know an ability called Redwarden's Bite.
+
+*Rulebook v1.2 pp.60, 63.*`,
+  },
+];
+
+/**
+ * How the organizations regard each other: a connection with that role, and each side's opinion of the other (-100 to
+ * 100; Nexus calls -75 and below bitter) with the reason, as Nexus's opinion adjustments.
+ */
+export const RELATIONS = [
+  { between: ['tianqi', 'ager'], role: 'At war',
+    opinions: {
+      tianqi: { value: -90, reason: 'The Rootbinding: the war against Ager comes before law, religion and family' },
+      ager: { value: -100, reason: 'Cursed, for eating one another under the Tianqi siege, with an unending hatred of the Tianqi' },
+    } },
 ];
 
 /**
@@ -71,24 +120,28 @@ export const PEOPLE = [
 ];
 
 /**
- * Places on the world map besides Chuni's Wall (which is a map of its own): the cities the rulebook describes. `seatOf` is the
- * organization that rules from there.
+ * Places on the world map besides Chuni's Wall (which is a map of its own): the cities the rulebook describes. `ownedBy`:
+ * the organization that holds it; `ruledBy`: the person; `tradesThrough`: the place its trade goes through (the rulebook:
+ * the Tianqi trade through Tianqis); `disclosure: 'limited'`: the players see it as unvisited until the GM opens it up.
  */
 export const PLACES = [
-  { key: 'low-ballom', name: 'Low Ballom', kind: 'City', color: '#c8952e', seatOf: 'tianqi', img: 'icons/environment/settlement/city-entrance.webp',
+  { key: 'low-ballom', name: 'Low Ballom', kind: 'City', color: '#c8952e', img: 'icons/environment/settlement/city-entrance.webp',
+    ownedBy: 'tianqi', ruledBy: 'monarch', tradesThrough: 'tianqis',
     summary: 'Capital of the Tianqi, at the wall\'s eastern end',
     md: `The capital of the Heibrim and the Tianqi seat of power, sprawling at the eastern end of Chuni's Wall. It is home to the
 Goldwardens and to the Monarch of all Tianqi, whose Glass Palace looks forever north beyond the wall.
 
 *Rulebook v1.2 p.60.*` },
   { key: 'kjerstwall', name: 'Kjerstwall', kind: 'City', color: '#9a1c14', img: 'icons/environment/settlement/watchtower-cliff.webp',
+    ownedBy: 'tianqi', tradesThrough: 'tianqis',
     summary: 'The second city of the Heibrim, at the wall\'s western end',
     md: `The second largest city in the Heibrim (*Kjerst* on the map), at the western end of Chuni's Wall and home to the Redwardens.
-The general who raised the wall was Chunisaren of Kjerst. Smoke signals run along the wall's forts between here and Low
-Ballom, several days' journey apart.
+Shrimp farmers trawl the lake's salty green waters for krill. The general who raised the wall was Chunisaren of Kjerst.
+Smoke signals run along the wall's forts between here and Low Ballom, several days' journey apart.
 
 *Rulebook v1.2 p.60.*` },
   { key: 'tianqis', name: 'Tianqis', kind: 'Port city', color: '#4f7f8f', img: 'icons/environment/settlement/ship.webp',
+    ownedBy: 'tianqi',
     summary: 'The Tianqi port, where the road to the wall begins',
     md: `The port through which the Tianqi trade with the cultures of the Friyu Yauga, to the east. The war with Ager shows in its many
 ruined buildings. It is not a city on the rise, and it would welcome trade and anyone who might help.
@@ -96,7 +149,8 @@ ruined buildings. It is not a city on the rise, and it would welcome trade and a
 The road to the wall starts here: past Valli Falls to Low Ballom, then north.
 
 *Rulebook v1.2 pp.61–62.*` },
-  { key: 'qianpo', name: 'Qianpo', kind: 'Cursed land', color: '#3d2a44', seatOf: 'ager', img: 'icons/environment/settlement/building-rubble.webp',
+  { key: 'qianpo', name: 'Qianpo', kind: 'Cursed land', color: '#3d2a44', img: 'icons/environment/settlement/building-rubble.webp',
+    ownedBy: 'ager', ruledBy: 'ager', disclosure: 'limited',
     summary: 'The blasted land of demons north of the wall',
     md: `Just north of Chuni's Wall, a blasted land of demons ruled by Ager, the Cannibal King. It was once a prosperous city, grown rich
 on the gold of the northern mountains, until the Tianqi besieged it and its starving people ate one another.

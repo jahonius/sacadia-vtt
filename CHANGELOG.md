@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.15
+
+More from Augur: Nexus and Augur: Fantasy.
+
+- **Nexus shops sell Sacadia's goods.** With Augur: Nexus and Augur: Fantasy, a shop's **Shop Type** can be one of eleven
+  Sacadia kinds: Outfitter, Weaponsmith, Bowyer, Armorer, Tailor, Jeweler, Scribe, Crafter's Supplier, Cookware, Stable or
+  Trader. Each is stocked from the system's goods by Bargain Type (p.266), at the rulebook's prices. A trade is paid from a
+  character's purse in gc and sc, goods stack with the ones they have, and each trade posts a note to chat. A shop won't buy
+  what's equipped, lit or unpriced. **Set a shop's Buys for to 50%:** a merchant pays half (p.266), and Nexus's default is
+  75%.
+- **The Breach files more in Nexus** (with one of Augur's premium modules): who holds and rules each city, the Tianqi's seat
+  at Low Ballom and Ager's at Qianpo, the Tianqi's three orders (the Cult of Glyphs, the Goldwardens and the Redwardens),
+  their war with Ager's Demons with each side's opinion of the other, Low Ballom and Kjerstwall trading through Tianqis, and
+  Qianpo shown to players as unvisited. A world that filed The Breach before is offered the rest once, on opening; what's
+  already in Nexus stays as it is.
+- **The Travel Ledger moves the world's clock** a day for each travel day, for calendar modules and anything else that
+  keeps time by it. Undo and Start Over move it back.
+- **The Demo Walkthrough** has a new optional part, **Beyond the wall**: the Tianqi's dossier, a village made with Fantasy,
+  a Sacadia shop in it, and a trade. The GM Manual has a **Shops** section.
+
 ## 0.3.14
 
 Building your own enemies, combats and maps, without code.

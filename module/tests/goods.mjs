@@ -228,6 +228,57 @@ export function registerGoods(quench) {
         if (!/Magic Items/.test(c.content)) assert.isAtLeast(links, 2, 'items on both deals');
       });
 
+      // With Augur: Nexus active (it isn't in the default test world), its shops trade in Sacadia's goods and coin.
+      it('Augur: Nexus\'s shops sell Sacadia\'s goods for its coin: a trade buys, stacks, sells and undoes', async function () {
+        if (!game.modules.get('augur-nexus')?.active) this.skip();
+        const shops = await import(foundry.utils.getRoute('modules/augur-nexus/scripts/api/shops.js'));
+        const { nexusShops } = await import('../rules/nexus-shops.mjs');
+        const { adapter, compendiumProvider } = nexusShops;
+        assert.equal(shops.getShopSystemAdapterId(null), 'sacadia', 'Nexus trades through Sacadia');
+        const presets = shops.getShopPresets().filter((p) => p.id.startsWith('sacadia:'));
+        assert.includeMembers(presets.map((p) => p.id), ['sacadia:outfitter', 'sacadia:weaponsmith', 'sacadia:armorer', 'sacadia:tailor']);
+        const catalog = await compendiumProvider.getCatalog({});
+        const index = await catalogIndex();
+        const [torch, sword] = ['torch', 'longsword'].map((cid) => catalog.find((x) => x.id === index.get(cid)?.uuid));
+        assert.equal(torch?.price.amount, 2, 'a Torch is 2sc');
+        assert.equal(sword?.price.amount, 5500, 'a Longsword 55gc');
+        assert.equal(adapter.formatPrice(5502), '55gc 2sc');
+        assert.ok(!catalog.some((x) => x.facets.shopTags.includes('property')), 'no houses');
+
+        const a = await fx.actor('Shopper', 'character', { money: { gc: 60, sc: 0 } });
+        const trade = async (bought, { sales = [], net } = {}) => {
+          const purchasedItemData = await Promise.all(bought.map(([p, q]) => adapter.buildItemData(p, q, { shopUuid: 'test' })));
+          const session = await adapter.createActorTradeSession({ wallet: a, inventoryActor: a, purchasedItemData, sales, netAmount: net });
+          await session.apply();
+          return session;
+        };
+        await trade([[torch, 2], [sword, 1]], { net: 5504 });
+        assert.deepEqual({ ...a.system.money }, { gc: 4, sc: 96 }, '55gc 4sc paid, with change');
+        assert.match(card().content, /Shopper trades at a shop: buys Torch ×2, Longsword; pays 55gc 4sc/);
+        const torches = () => a.items.filter((i) => i.name === 'Torch');
+        assert.deepEqual(torches().map((i) => i.system.quantity), [2]);
+        assert.equal(a.items.filter((i) => i.name === 'Longsword' && i.type === 'gear').length, 1, 'the sword');
+        assert.equal(torches()[0].flags['augur-nexus']?.shopProduct?.providerId, 'sacadia:compendium-goods', 'marked as from a shop');
+        assert.equal(torches()[0]._stats.compendiumSource, torch.id, 'and from its compendium item');
+        const again = await trade([[torch, 3]], { net: 6 });
+        assert.deepEqual(torches().map((i) => i.system.quantity), [5], 'more torches join the stack');
+        await again.rollback();
+        assert.deepEqual(torches().map((i) => i.system.quantity), [2], 'undone');
+        assert.deepEqual({ ...a.system.money }, { gc: 4, sc: 96 }, 'and paid back');
+        const [held] = torches();
+        assert.isTrue((await adapter.getSaleQuote(held)).eligible);
+        await held.update({ 'system.equipped': true });
+        assert.isFalse((await adapter.getSaleQuote(held)).eligible, 'not while it\'s readied');
+        await held.update({ 'system.equipped': false });
+        await trade([], { sales: [{ item: held, available: 2, line: { quantity: 1 } }], net: -1 });
+        assert.deepEqual(torches().map((i) => i.system.quantity), [1], 'one sold');
+        assert.deepEqual({ ...a.system.money }, { gc: 4, sc: 97 }, 'for a silver');
+        assert.match(card().content, /sells Torch; is paid 1sc/);
+        const view = await adapter.getActorView(a);
+        assert.equal(view.wallet, '4gc 97sc');
+        assert.match(view.weight, /\d+ \/ \d+ slots/);
+      });
+
       it('nothing errored', () => {
         assert.deepEqual(errors.errors, []);
       });

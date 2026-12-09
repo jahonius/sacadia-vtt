@@ -7,6 +7,9 @@
  * chat. With Indy Route active, the day's leg is drawn as an animated route the party token rides, then kept on the map as
  * a tile (the live line is cleared, so nothing lingers on other scenes). Without it, the token just moves. The route is
  * read from the scene's flags, so a route drawn with Indy Route still works if the module is off.
+ *
+ * Each day also moves the world's clock (Foundry's world time) on a day, so a calendar module, or Augur: Nexus's campaign
+ * clock, follows the journey. Undo and Start Over take the time back with the days.
  */
 import { METHODS, ROADS, PACES, WEATHER, TERRAIN, DIFFICULTY, HEX_KM, dailyHexes, dailySupply, isLaden, pxPerHex, pathLength,
   subpath } from '../helpers/travel.mjs';
@@ -18,6 +21,13 @@ const loc = (k) => game.i18n.localize(k);
 const fmt = (k, d) => game.i18n.format(k, d);
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ''));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A day on the world's calendar, in seconds. */
+const dayLength = () => {
+  const d = game.time.calendar?.days;
+  return d ? d.hoursPerDay * d.minutesPerHour * d.secondsPerMinute : 86400;
+};
+/** Move the world's clock (only a GM can). */
+const advanceTime = async (seconds) => { if (seconds && game.user.isGM) await game.time.advance(seconds); };
 
 const DEFAULTS = {
   routeId: '', tokenId: '', destination: '', method: 'foot', pace: 'normal', freshWater: false, food: 5, water: 5,
@@ -163,12 +173,13 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
       difficulty: st.today.difficulty, note: st.today.note, hexes: route ? Math.round(((to - from) / pxPerHex(scene.grid)) * 10) / 10 : hexes,
       from, to, ate, food: Math.max(0, st.food - ate.food), water: Math.max(0, st.water - ate.water),
       short: { food: Math.max(0, ate.food - st.food), water: Math.max(0, ate.water - st.water) },
-      tokenFrom: token ? { x: token.x, y: token.y } : null, tileId: null,
+      tokenFrom: token ? { x: token.x, y: token.y } : null, tileId: null, seconds: game.user.isGM ? dayLength() : 0,
     };
     if (route && to > from) entry.tileId = await this.#moveAlong(subpath(route.points, from, to), day, token);
     await scene.setFlag('sacadia', 'travel', {
       travelled: to, food: entry.food, water: entry.water, log: [...st.log, entry], today: { note: '' },
     });
+    await advanceTime(entry.seconds);
     await this.#postDay(entry, { route, total, token, destination: st.destination });
     return entry;
   }
@@ -250,7 +261,7 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     this.render();
   }
 
-  /** Undo the last day: its tile, the token's move, the supply it ate. */
+  /** Undo the last day: its tile, the token's move, the supply it ate, the time it took. */
   async undoDay() {
     const st = this.state;
     const d = st.log.at(-1);
@@ -260,9 +271,13 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     if (token && d.tokenFrom) await token.update(d.tokenFrom, { animate: false });
     await this.scene.setFlag('sacadia', 'travel', { travelled: d.from, food: st.food + d.ate.food - d.short.food,
       water: st.water + d.ate.water - d.short.water, log: st.log.slice(0, -1) });
+    await advanceTime(-(d.seconds ?? 0));
   }
 
-  /** Start over: every day's tile goes, the token goes back to where the journey began, and the supply eaten comes back. */
+  /**
+   * Start over: every day's tile goes, the token goes back to where the journey began, and the supply eaten and the time
+   * taken come back.
+   */
   async startOver({ confirm = true } = {}) {
     const st = this.state;
     if (!st.log.length) return;
@@ -274,6 +289,7 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     if (token && st.log[0].tokenFrom) await token.update(st.log[0].tokenFrom, { animate: false });
     const back = st.log.reduce((t, d) => ({ food: t.food + d.ate.food - d.short.food, water: t.water + d.ate.water - d.short.water }), { food: 0, water: 0 });
     await this.scene.setFlag('sacadia', 'travel', { travelled: 0, food: st.food + back.food, water: st.water + back.water, log: [] });
+    await advanceTime(-st.log.reduce((t, d) => t + (d.seconds ?? 0), 0));
   }
 
   _onClose(options) {
