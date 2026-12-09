@@ -105,8 +105,9 @@ test("adventure: the prologue's world map: the planned road, the party at Tianqi
   const px = road.points.slice(1).reduce((t, p, i) => t + Math.hypot(p.x - road.points[i].x, p.y - road.points[i].y), 0);
   const km = (px / world.grid.size) * world.grid.distance / 0.621371;
   assert.ok(km > 120 && km < 160, `${Math.round(km)} km`);
-  // What the macro files in Nexus: every person's actor exists, and every link names a faction, person or objective.
-  const { factions, people, quest } = cfg.nexus;
+  // What's filed in Nexus: every person's actor exists, and every link's ends are something that's filed or imported.
+  const { factions, people, places, links, quest, battleMap } = cfg.nexus;
+  assert.ok(breach.scenes.some((s) => s._id === battleMap && s.flags.sacadia.breach), "the battle map");
   const actorIds = new Set(breach.actors.map((a) => `Actor.${a._id}`));
   for (const p of people) {
     if (p.actorUuid) assert.ok(actorIds.has(p.actorUuid), `${p.name}'s actor`);
@@ -116,13 +117,30 @@ test("adventure: the prologue's world map: the planned road, the party at Tianqi
   assert.ok(people.find((p) => p.key === "ager").leader, "Ager leads his demons");
   assert.ok(people.find((p) => p.key === "monarch").leader, "the Monarch leads the Tianqi");
   for (const name of ["Wanabbul the Vast", "Grubnut", "Csenorras the Manyworm"]) assert.ok(people.some((p) => p.name === name), name);
-  const keys = new Set([...factions, ...people].map((x) => x.key));
+  for (const l of places) {
+    assert.ok(l.html && l.summary, `${l.name}'s page`);
+    if (l.seatOf) assert.ok(factions.some((f) => f.key === l.seatOf), `${l.name}: ${l.seatOf}`);
+  }
+  const keys = new Set([...factions.map((x) => `faction:${x.key}`), ...people.map((x) => `person:${x.key}`), ...places.map((x) => `place:${x.key}`)]);
+  const documents = new Set(breach.journal.flatMap((j) => [`JournalEntry.${j._id}`, ...j.pages.map((x) => `JournalEntry.${j._id}.JournalEntryPage.${x._id}`)]));
+  for (const l of links) for (const ref of [l.from, l.to]) assert.ok(["world", "battle"].includes(ref) || keys.has(ref) || documents.has(ref), `link: ${ref}`);
+  // Each hero is linked to their own handout. The players never see a demon before it comes: it's hidden, and without
+  // Nexus people (its actor's card shows to everyone) it's linked only to the GM Guide.
+  const page = (uuid) => breach.journal.flatMap((j) => j.pages.map((x) => ({ ...x, uuid: `JournalEntry.${j._id}.JournalEntryPage.${x._id}` }))).find((x) => x.uuid === uuid);
+  const gmGuide = `JournalEntry.${breach.journal.find((j) => j.ownership.default === 0)._id}`;
+  for (const p of people.filter((x) => x.pc)) {
+    assert.ok(links.some((l) => l.from === `person:${p.key}` && page(l.to)?.name === `How to Play ${p.name.split(" ")[0]}`), `${p.name}'s handout`);
+  }
+  for (const p of people.filter((x) => x.actorUuid && !x.pc)) {
+    assert.ok(p.secret, `${p.name} is hidden`);
+    for (const l of links.filter((x) => x.to === `person:${p.key}` && x.people !== true)) assert.equal(l.from, gmGuide, `${p.name}: ${l.from}`);
+  }
   for (const [slot, goal, target] of quest.links) {
     assert.ok(keys.has(target), `${slot}: ${target}`);
     if (goal) assert.ok(quest.objectives.some((o) => o.key === goal), `${slot}: objective ${goal}`);
   }
   const prologue = breach.macros.find((m) => m.name === "Prologue: The Ardus Yauga");
-  for (const call of ["createLinkedSceneSite", "createFaction", "createNpc", "createQuest", "connectQuestEntity"]) assert.match(prologue.command, new RegExp(call));
+  assert.match(prologue.command, /game\.sacadia\.fileInNexus/);
   assert.match(breach.macros.find((m) => m.name === "Travel Ledger").command, /game\.sacadia\.travelLedger/);
   assert.doesNotMatch(JSON.stringify(breach), /Tianois/, "the port is Tianqis");
 });

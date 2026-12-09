@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GROUND_WALLS, TOP_WALLS, LEVEL_CHANGES, KINDS, WALL, LIGHTS, LIGHT_KINDS, CLEAR_OF_FOG, FOG_LINE } from './battlefield.mjs';
 import { WORLD, GRID as WORLD_GRID, WALL_FORT, ROAD, SMOKE, JOURNEY, ROAD_STYLE, SMOKE_STYLE } from './prologue.mjs';
-import { FACTIONS, PEOPLE, QUEST } from './nexus.mjs';
+import { ABOUT, FACTIONS, MAPS, PEOPLE, PLACES, QUEST } from './nexus.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /**
@@ -882,8 +882,8 @@ export default function build(kit) {
 
   // The Ardus Yauga, for an optional opening on the road to the wall. Its two routes are Indy Route's (scene flags, as
   // its Route Manager saves them). The Travel Ledger moves the party (a token of its own, at Tianqis) along the road a day
-  // at a time. The Prologue macro files the area in Augur: Nexus through its API: the map as the Nexus scene, Chuni's
-  // Wall as a site that opens the battle map, and the organizations, people and quest in nexus.mjs. Without the modules
+  // at a time. Importing the adventure files the area in Augur: Nexus, when it's active (module/rules/nexus.mjs): the map
+  // as the Nexus scene, Chuni's Wall as a site that opens the battle map, and what's in nexus.mjs. Without the modules
   // it's a map to talk over, and the ledger still moves the token.
   const WORLD_LEVEL = id('level', 'ardus-yauga');
   const xy = ([x, y]) => ({ x, y });
@@ -895,15 +895,42 @@ export default function build(kit) {
     texture: { src: 'icons/environment/people/group.webp' }, width: PARTY_SIZE, height: PARTY_SIZE,
     x: ROAD[0][0] - (PARTY_SIZE * WORLD_GRID.size) / 2, y: ROAD[0][1] - (PARTY_SIZE * WORLD_GRID.size) / 2,
     level: WORLD_LEVEL, elevation: 0, disposition: 1, displayName: 30, displayBars: 0, lockRotation: true, _regions: [], flags: {} };
-  // What the macro files in Nexus, built here (Markdown, actor links) for it to read from the scene's flags.
+  // What's filed in Nexus, built here (Markdown, actor and page links) for the system to read from the scene's flags.
   const actorOf = (key) => actors.find((a) => a._id === id('actor', key));
   const html = (md) => kit.markdown(md).html;
+  const pageUuid = (ref) => {
+    const [j, slug] = ref.split('/');
+    if (!journal.find((e) => e._id === id('journal', j))?.pages.some((x) => x._id === pageId(j, slug))) throw new Error(`nexus.mjs: no journal page "${ref}"`);
+    return `JournalEntry.${id('journal', j)}.JournalEntryPage.${pageId(j, slug)}`;
+  };
+  // A page's part in a connection: whose it is.
+  const pageRole = (ref) => (ref.startsWith('gm/') ? 'GM Guide' : 'Handout');
+  const about = (from, pages) => pages.map((ref) => ({ from, to: pageUuid(ref), role: pageRole(ref) }));
+  const guards = PEOPLE.filter((x) => x.pc);
+  const demonPeople = PEOPLE.filter((x) => x.secret);
   const nexus = {
+    tag: 'The Breach', battleMap: sceneId,
     factions: FACTIONS.map(({ md, ...f }) => ({ ...f, html: html(md) })),
-    people: PEOPLE.map(({ md, actor, ...p }) => {
+    people: PEOPLE.map(({ md, actor, pages, ...x }) => {
       const a = actor ? actorOf(actor) : null;
-      return { ...p, name: p.name ?? a.name, img: p.img ?? a.img, actorUuid: a ? `Actor.${a._id}` : null, html: html(md) };
+      // Their page ends with the journal pages about them, so those are a click away in the text too.
+      const read = pages ? `\n\n**Read:** ${pages.map((ref) => `{{page:${ref}}}`).join(' · ')}` : '';
+      return { ...x, name: x.name ?? a.name, img: x.img ?? a.img, actorUuid: a ? `Actor.${a._id}` : null, html: html(md + read) };
     }),
+    maps: { world: html(MAPS.world), battle: html(MAPS.battle) },
+    places: PLACES.map(({ md, ...l }) => ({ ...l, html: html(md) })),
+    links: [
+      ...Object.entries(ABOUT).flatMap(([from, pages]) => about(from, pages)),
+      // The heroes are on the wall; Wanabbul comes for it.
+      ...guards.map((x) => ({ from: 'battle', to: `person:${x.key}`, role: x.role })),
+      { from: 'battle', to: 'person:wanabbul', role: 'Demon', people: true },
+      // Each person's pages. Where Nexus makes no people (`people: false`), the characters' actors are linked to their whole
+      // journals instead: a journal's connections are the ones Nexus shows. Nexus shows everyone an actor's card, so the
+      // demons are linked only to the GM Guide, which the players can't open.
+      ...PEOPLE.flatMap((x) => about(`person:${x.key}`, x.pages ?? []).map((l) => ({ ...l, people: true }))),
+      ...guards.map((x) => ({ from: `JournalEntry.${id('journal', 'players')}`, to: `person:${x.key}`, role: x.role, people: false })),
+      ...demonPeople.map((x) => ({ from: `JournalEntry.${id('journal', 'gm')}`, to: `person:${x.key}`, role: x.role, people: false })),
+    ],
     quest: { ...QUEST, md: undefined, image: asset(QUEST.image), html: html(QUEST.md) },
   };
   const worldScene = {
@@ -921,7 +948,7 @@ export default function build(kit) {
     ownership: { default: NONE },
     flags: {
       sacadia: { adventure: 'the-breach',
-        // Read by the Prologue macro: the routes, where the Nexus site goes, and what it files in Nexus.
+        // The routes, where the Nexus site goes, and what's filed in Nexus (module/rules/nexus.mjs).
         prologue: { road: id('route', 'road'), smoke: id('route', 'smoke'),
           site: { name: 'Chuni\'s Wall', x: WALL_FORT[0], y: WALL_FORT[1], iconSize: 48 }, nexus },
         // The Travel Ledger's journey (apps/travel-ledger.mjs), ready on the road.
@@ -945,7 +972,7 @@ export default function build(kit) {
   const macros = [{ _id: id('macro', 'breach'), name: 'Breach Chuni\'s Wall', type: 'script', scope: 'global', folder: F.macros._id,
     img: 'icons/environment/settlement/building-rubble.webp', command: fs.readFileSync(path.join(HERE, 'macros', 'breach-the-wall.js'), 'utf8'),
     ownership: { default: NONE }, flags: { sacadia: { adventure: 'the-breach' } } },
-  // The prologue: the world map for everyone, and the area filed in Augur: Nexus.
+  // The prologue: the world map for everyone (and the area filed in Augur: Nexus, if importing didn't).
   { _id: id('macro', 'prologue'), name: 'Prologue: The Ardus Yauga', type: 'script', scope: 'global', folder: F.macros._id, sort: -2,
     img: 'icons/tools/navigation/map-chart-tan.webp', command: fs.readFileSync(path.join(HERE, 'macros', 'prologue.js'), 'utf8'),
     ownership: { default: NONE }, flags: { sacadia: { adventure: 'the-breach' } } },

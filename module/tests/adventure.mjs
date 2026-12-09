@@ -37,7 +37,7 @@ export function registerAdventure(quench) {
     describe('The Breach (Adventure compendium)', function () {
       this.timeout(90000);
       const fx = fixture();
-      let adventure, created, scene, stub, errors;
+      let adventure, created, scene, stub, errors, prior;
       const actor = (name) => game.actors.find((a) => a.name === name && created.Actor.some((c) => c.id === a.id));
       const tokenOf = (name) => scene.tokens.find((t) => t.name === name);
       // Map pixels → canvas coordinates (the scene's padding offsets the map), and a scripted move that ignores walls
@@ -92,11 +92,14 @@ export function registerAdventure(quench) {
         const pack = game.packs.get('sacadia.adventures');
         const entry = (await pack.getIndex()).find((e) => e.name === 'The Breach');
         adventure = await pack.getDocument(entry._id);
+        // What Augur: Nexus makes of the adventure (when it's active) goes with the rest.
+        prior = { folders: new Set(game.folders.map((f) => f.id)), journal: new Set(game.journal.map((j) => j.id)) };
         // Track folders first so cleanup (which goes in reverse) removes their contents before them.
         ({ created } = await adventure.import({ dialog: false }));
         for (const d of created.Folder ?? []) fx.track(d);
         for (const [name, docs] of Object.entries(created)) if (name !== 'Folder') docs.forEach((d) => fx.track(d));
         scene = created.Scene.find((s) => s.flags.sacadia?.breach);
+        await game.sacadia.fileInNexus(); // importing started it: wait for it
       });
       after(async () => {
         stub?.restore();
@@ -525,12 +528,15 @@ export function registerAdventure(quench) {
 
       // Last: these two make the world map the active scene, and the second puts things back. With Augur: Nexus and Indy
       // Route installed and active (they aren't in the default test world), they also check what those do.
-      let world, active, prior;
-      it('the Prologue macro opens the world map; with Augur: Nexus it files the area there, once', async () => {
+      let world, active;
+      it('importing files the area in Augur: Nexus, when it\'s active; re-importing and the Prologue macro add nothing twice', async () => {
         world = created.Scene.find((s) => s.flags.sacadia?.prologue);
         active = game.scenes.active;
-        prior = { folders: new Set(game.folders.map((f) => f.id)), journal: new Set(game.journal.map((j) => j.id)) };
         const macro = created.Macro.find((m) => m.name === 'Prologue: The Ardus Yauga');
+        if (!game.modules.get('augur-nexus')?.active) {
+          assert.deepEqual(await game.sacadia.fileInNexus(), { filed: false, locked: '' }, 'nothing to do without it');
+          assert.isUndefined(world.flags.sacadia.prologue.nexusFiled);
+        }
         await macro.execute();
         await until(() => world.active && canvas.scene?.id === world.id && canvas.ready, { timeout: 20000, what: 'the world map' });
         assert.deepEqual(errors.errors, []);
@@ -539,18 +545,32 @@ export function registerAdventure(quench) {
         const sitesTo = () => Object.values(world.getFlag('augur-nexus', 'sites')?.records ?? {}).filter((r) => r.linkedSceneId === scene.id);
         const filed = () => game.journal.filter((j) => !prior.journal.has(j.id) && j.flags?.['augur-nexus']?.campaignEntity);
         const ofType = (type) => filed().filter((j) => j.flags['augur-nexus'].campaignEntity.type === type);
+        // Nexus 1.5.9+ makes organizations, people, places and quests only with one of Augur's premium modules.
+        const { locked } = await game.sacadia.fileInNexus();
+        const made = (n) => (locked ? 0 : n);
         assert.isTrue(world.getFlag('augur-nexus', 'nexusRoot'), 'the Nexus scene');
         assert.equal(sitesTo().length, 1, 'a site that opens the battle map');
         assert.equal(scene.getFlag('augur-nexus', 'lineage')?.parentSceneId, world.id, 'the battle map sits under the world map');
-        assert.equal(ofType('faction').length, cfg.nexus.factions.length, 'the organizations');
-        assert.equal(ofType('npc').length, cfg.nexus.people.length, 'their people');
-        assert.equal(ofType('quest').length, 1, 'the quest');
-        const wanabbul = ofType('npc').find((j) => j.name === 'Wanabbul the Vast');
-        assert.equal(wanabbul.flags['augur-nexus'].campaignEntity.projections.actorUuid, actor('Wanabbul the Vast').uuid, 'linked to its actor');
-        const count = filed().length;
+        assert.equal(ofType('faction').length, made(cfg.nexus.factions.length), 'the organizations');
+        assert.equal(ofType('npc').length, made(cfg.nexus.people.length), 'their people');
+        assert.equal(ofType('location').length, made(cfg.nexus.places.length), 'the cities');
+        assert.equal(ofType('quest').length, made(1), 'the quest');
+        if (!locked) {
+          const wanabbul = ofType('npc').find((j) => j.name === 'Wanabbul the Vast').flags['augur-nexus'].campaignEntity;
+          assert.equal(wanabbul.projections.actorUuid, actor('Wanabbul the Vast').uuid, 'linked to its actor');
+          assert.equal(wanabbul.access.playerVisibility, 'hide', 'the players haven\'t met it');
+        }
+        const marks = () => world.tiles.filter((t) => t.flags['augur-nexus']).length;
+        const [journals, markers] = [game.journal.size, marks()];
         await macro.execute();
-        assert.equal(sitesTo().length, 1, 'running it again makes no second site');
-        assert.equal(filed().length, count, 'or anything else twice');
+        await adventure.import({ dialog: false });
+        await game.sacadia.fileInNexus();
+        assert.isTrue(world.getFlag('augur-nexus', 'nexusRoot'), 'still the Nexus scene after a re-import');
+        assert.equal(scene.getFlag('augur-nexus', 'lineage')?.parentSceneId, world.id, 'the battle map still inside it');
+        assert.equal(sitesTo().length, 1, 'no second site');
+        assert.equal(marks(), markers, 'or marker on the map');
+        assert.equal(game.journal.size, journals, 'or anything else twice');
+        assert.deepEqual(errors.errors, []);
       });
 
       it('the Travel Ledger walks the party along the road a day at a time (hexes, supply, a chat card); Undo and Start Over take days back', async () => {

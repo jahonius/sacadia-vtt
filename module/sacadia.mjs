@@ -39,6 +39,7 @@ import { reconcileBasicGrants, reconcileProfessionGrants, refreshWorldItems, ref
 import { adoptOrigin, moveHeritageHp, queueIdentity, reconcileIdentityGrants } from './rules/identity.mjs';
 import { whisperReactions } from './rules/attack.mjs';
 import { goodsItemChanged, stowIfFull } from './rules/goods.mjs';
+import { adventureImported, fileInNexus, keepNexusData, offerNexus } from './rules/nexus.mjs';
 import { sacDialog } from './helpers/dialogs.mjs';
 
 /* -------------------------------------------- */
@@ -54,6 +55,8 @@ Hooks.once('init', function () {
     rollItemMacro,
     // The Travel Ledger: Sacadia's travel rules a day at a time, for the party on a scene (the viewed one by default).
     travelLedger: (scene) => TravelLedger.open(scene),
+    // File the imported adventure in Augur: Nexus, or fill in what's missing there (the Prologue macro).
+    fileInNexus,
   };
 
   // Add custom constants for configuration.
@@ -509,6 +512,12 @@ Hooks.on('deleteItem', (item, options, userId) => {
 Hooks.on('preCreateItem', (item, data, operation, userId) => { if (userId === game.user.id) stowIfFull(item, operation); });
 Hooks.on('updateItem', (item, changes, options, userId) => { if (item.type === 'gear') goodsItemChanged(item, changes, userId); });
 Hooks.on('deleteItem', (item, options, userId) => { if (item.type === 'gear') goodsItemChanged(item, null, userId); });
+
+// Augur: Nexus (rules/nexus.mjs): an imported adventure is filed there; importing over an earlier copy keeps what Nexus has on
+// it; and a world that had the adventure before Nexus is offered it, once.
+Hooks.on('preImportAdventure', (adventure, options, toCreate, toUpdate) => keepNexusData(adventure, toUpdate));
+Hooks.on('importAdventure', (adventure, options, created, updated) => { adventureImported(adventure, created, updated); });
+Hooks.once('ready', () => { if (game.users.activeGM === game.user) offerNexus().catch((e) => reportError('offering Augur: Nexus', e)); });
 
 // Surprise "goes away … if they take damage" (book p.258): whichever client lowers a Surprised creature's
 // Health also clears the status (it has permission — it just updated the actor).
