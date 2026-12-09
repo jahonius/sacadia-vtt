@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.13
 
 - **The Breach sets up Augur: Nexus for you.** With the module active, importing the adventure files it there (before,
   you had to run the Prologue macro):
