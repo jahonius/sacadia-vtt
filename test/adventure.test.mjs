@@ -237,12 +237,16 @@ test("adventure: each weapon arrives with its generated attack, bound to it", ()
   assert.match(sword.system.traits, /\bheavy\b/, "Heavy Weapons Mastery reads the heavy trait");
 });
 
-test("adventure: NPC attacks reach their stat-block to-hit through a scoped modifier", () => {
+test("adventure: the demons carry their stat blocks in the fields a GM edits", () => {
   const wanabbul = breach.actors.find((a) => a.name === "Wanabbul the Vast");
   const bite = wanabbul.items.find((i) => i.name === "Bite");
-  const mod = bite.system.modifiers.find((m) => m.target === "toHit");
-  assert.equal(mod.scope, bite.flags.sacadia.catalogId);
-  assert.equal(wanabbul.system.stats.power.value + Number(mod.value), 12);
+  assert.equal(bite.system.activities[0].attack.toHit, 12);
+  assert.equal(wanabbul.system.checkAdvantage.power, 3);
+  // Nothing on a demon adds to those fields (a re-import has to clear the modifiers older copies carried).
+  for (const a of breach.actors.filter((x) => x.type === "npc")) {
+    for (const i of a.items.filter((x) => x.type === "ability" && x.name !== "Demon Resistances")) assert.deepEqual(i.system.modifiers, [], `${a.name} / ${i.name}`);
+  }
+  assert.deepEqual(breach.actors.find((a) => a.name === "Grubnut").system.immunities, ["fatigue", "prone"]);
   assert.equal(wanabbul.system.speed, 20);
   assert.equal(wanabbul.system.size, "gigantic");
   assert.equal(wanabbul.prototypeToken.width, 5);

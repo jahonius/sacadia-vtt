@@ -300,7 +300,8 @@ export default class SacadiaActorBase extends SacadiaDataModel {
    */
   _prepareSpeed(slowed = 0) {
     const opts = this._rollOptions?.() ?? {};
-    const base = Number(this._source?.speed) || 30;
+    // 0 is a speed too (a ballista, a rooted thing): only a missing one is 30.
+    const base = this._source?.speed == null ? 30 : Number(this._source.speed);
     // Finesse trait boon (book p.227): "For every 3 levels of Finesse you take, gain 5ft to your Move speed."
     const finesseBoon = this.parent?.type === 'character' ? 5 * Math.floor((this.stats?.finesse?.value ?? 0) / 3) : 0;
     let value = base + finesseBoon + (this.bonuses.speed ?? 0);

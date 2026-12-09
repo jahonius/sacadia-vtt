@@ -1,4 +1,25 @@
 <section class="tab {{tabs.effects.cssClass}}" data-group="primary" data-tab="effects">
+  {{!-- An ability's effects are of two kinds: what it gives its targets, and what its owner has while they have it. --}}
+  {{#if isAbility}}
+  <div class="target-effects">
+    <h3>{{localize 'SACADIA.Effect.ForTargets'}}</h3>
+    <p class="hint">{{localize 'SACADIA.Effect.ForTargetsHint'}}</p>
+    <ol class="item-list">
+      {{#each targetEffects as |effect|}}
+      <li class="item effect draggable flexrow" data-effect-id="{{effect.id}}">
+        <div class="item-name effect-name"><img class="item-image" src="{{effect.img}}" width="24" height="24" alt=""/><h4>{{effect.name}}</h4></div>
+        <div class="effect-duration">{{effect.duration.label}}</div>
+        <div class="item-controls">
+          <a data-action="viewDoc" data-tooltip="{{localize 'DOCUMENT.Update' type='Effect'}}"><i class="fas fa-edit"></i></a>
+          <a data-action="deleteDoc" data-tooltip="{{localize 'DOCUMENT.Delete' type='Effect'}}"><i class="fas fa-trash"></i></a>
+        </div>
+      </li>
+      {{/each}}
+    </ol>
+    <button type="button" data-action="createDoc" data-for="targets"><i class="fa-solid fa-plus"></i> {{localize 'SACADIA.Effect.AddForTargets'}}</button>
+    <h3>{{localize 'SACADIA.Effect.ForOwner'}}</h3>
+  </div>
+  {{/if}}
   <ol class="items-list effects-list">
     {{#each effects as |section sid|}}
       <li class="items-header flexrow" data-effect-type="{{section.type}}">

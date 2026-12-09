@@ -59,7 +59,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 ## 5. The siege (15 minutes)
 
-**Do:** press **Begin Combat**. The order is already set: the four heroes, then Wanabbul. On each turn, open that hero's sheet (or have the player do it).
+**Do:** press **Start Combat**. The order is already set: the four heroes, then Wanabbul. On each turn, open that hero's sheet (or have the player do it).
 
 1. **Selthimor aims the Wall Ballista:** target Wanabbul, open the ballista's sheet and use **Aim the Ballista**.
 2. **Chunrudar fires it:** **Fire the Ballista**. Press **Apply** on your private note to deal the damage. Each crew member pays for their step on their own sheet: **Other** among the basic actions (1 AP), and both hands marked on the limb tiles.
@@ -119,10 +119,11 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 ## 9. Wrapping up (3 minutes)
 
-**Do:** open the **Sacadia User Manual** (from Game Settings, or the **⋮** menu in any sheet's header). Show the GM chapter's settings, then end the combat.
+**Do:** open the **Sacadia User Manual** and the **Sacadia GM Manual** (from Game Settings, or the **⋮** menu in any sheet's header). In the GM Manual, show *Building an Enemy*: paste its example into a new NPC and read the report. Then end the combat.
 
 **Point out:**
 
 - *Sacadia:* what's automated (rolls, resolution, conditions, turn upkeep, nearly every ability) and what stays with the GM: movement, range, and judgment calls. When something looks wrong, the system asks *"Use it anyway?"* rather than refusing.
 - *Sacadia:* ending the combat clears marks, temporary Health and once-per-combat uses.
+- *Sacadia:* the demons aren't built into the system. A pasted stat block makes a creature that fights the same way, and the report says which abilities are the GM's to run ({{page:gm/what-runs-itself}} has that for each demon here).
 - Where to go next: {{page:gm/running-the-encounter}} to run the fight for real, and {{page:gm/optional-demons}} for the three harder demons.

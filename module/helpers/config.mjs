@@ -680,6 +680,32 @@ SACADIA.attackCategories = {
 };
 
 /**
+ * What a hand-made Active Effect can change (its Changes tab's "Attribute Key"), with a name for each: suggested as a GM
+ * types, and listed in the GM Manual's "Custom Effects". All are added to with the type Add; a minus sign takes away.
+ */
+SACADIA.effectKeys = {
+  'system.bonuses.defense.ad': 'AD', 'system.bonuses.defense.pd': 'PD', 'system.bonuses.defense.td': 'TD', 'system.bonuses.defense.md': 'MD',
+  'system.bonuses.defense.dr': 'DR',
+  'system.bonuses.toHit.all': 'To-hit, every attack', 'system.bonuses.toHit.melee': 'To-hit, melee', 'system.bonuses.toHit.ranged': 'To-hit, ranged',
+  'system.bonuses.toHit.magic': 'To-hit, magic',
+  'system.bonuses.damage.all': 'Damage, every attack', 'system.bonuses.damage.melee': 'Damage, melee', 'system.bonuses.damage.ranged': 'Damage, ranged',
+  'system.bonuses.damage.magic': 'Damage, magic',
+  'system.advantage.toHit': 'Advantage on attacks', 'system.disadvantage.toHit': 'Disadvantage on attacks',
+  'system.advantage.trait': 'Advantage on checks', 'system.disadvantage.trait': 'Disadvantage on checks', 'system.bonuses.trait': 'Every check',
+  'system.bonuses.incomingAdvantage': 'Advantage of attacks against it', 'system.damageTaken': 'Extra damage from every hit it takes',
+  'system.bonuses.speed': 'Move Speed (feet)', 'system.bonuses.reactions': 'Reactions each round',
+};
+
+/**
+ * What a conditional modifier can move, for the ability editor's list (value → label). The numbers themselves are folded
+ * in base-actor (`#foldModifier`), or at the roll, check or hit they apply to.
+ */
+SACADIA.modifierTargets = Object.fromEntries(['toHit', 'damage', 'damageDice', 'dieStep', 'advantage.toHit', 'advantage.trait', 'trait',
+  'resistAdvantage', 'resistBonus', 'saveDc', 'saveAdvantage', 'checkDc', 'checkDcVs', 'incomingAdvantage', 'incomingDr',
+  'defense.ad', 'defense.pd', 'defense.td', 'defense.md', 'defense.dr', 'health.max', 'speed', 'reactions', 'critThreshold', 'ris']
+  .map((k) => [k, `SACADIA.Modifier.Targets.${k.replace('.', '_')}`]));
+
+/**
  * Activity types an ability can perform when used. An ability holds zero or more activities.
  * @type {Record<string, string>}
  */
@@ -694,7 +720,7 @@ SACADIA.activityTypes = {
  * Standard die denominations for structured damage parts (keys are the die sizes).
  * @type {Record<string, string>}
  */
-SACADIA.dieDenominations = { 2: 'd2', 4: 'd4', 6: 'd6', 8: 'd8', 10: 'd10' };
+SACADIA.dieDenominations = { 2: 'd2', 4: 'd4', 6: 'd6', 8: 'd8', 10: 'd10', 12: 'd12' }; // no d12 on the ladder, but Heavy Bloom rolls them
 
 /**
  * The book's dice-type ladder (p.218): 1D2 → … → 1D10 → 2D6 → … → 20D10. Dice count doubles

@@ -49,13 +49,13 @@ export function cardHead({ icon, img, title, tag = '', meta = [], titleHtml = fa
  * for the parts of the total. `parts`: [{ label, value?, warn? }]. Honors the chat's visibility mode; a blind roll
  * shows only "rolled privately" to the roller, as Foundry's own roll would.
  */
-export async function postRollCard({ actor, roll, icon, img, title, tag = '', meta = [], parts = [], flags }) {
+export async function postRollCard({ actor, alias = '', roll, icon, img, title, tag = '', meta = [], parts = [], flags }) {
   if (!roll._evaluated) await roll.evaluate();
   const content = await foundry.applications.handlebars.renderTemplate(CHECK_TEMPLATE, {
     icon, img, title, tag, meta: meta.filter(Boolean), parts, rollHtml: await roll.render(),
   });
   return ChatMessage.create(ChatMessage.applyMode({
-    speaker: ChatMessage.getSpeaker({ actor }), content, rolls: [roll], sound: CONFIG.sounds.dice, ...(flags ? { flags } : {}),
+    speaker: alias ? { alias } : ChatMessage.getSpeaker({ actor }), content, rolls: [roll], sound: CONFIG.sounds.dice, ...(flags ? { flags } : {}),
   }));
 }
 

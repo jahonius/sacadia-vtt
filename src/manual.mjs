@@ -1,10 +1,11 @@
 /**
- * The in-system User Manual: `src/manual/NN-slug.md` → one JournalEntry ("Sacadia User Manual") with a text
- * page per file, built into the `user-manual` compendium by build-packs.mjs. Pages are stored as HTML (the
+ * The in-system manuals: `src/manual/NN-slug.md` → one JournalEntry ("Sacadia User Manual") with a text
+ * page per file, built into the `user-manual` compendium by build-packs.mjs. `src/gm-manual` and `src/gm-tracker` make the
+ * GM's compendium (`gm-manual`) the same way. Pages are stored as HTML (the
  * format Foundry renders without a client-side conversion step).
  *
  * The Markdown converter covers the subset the manual uses: `#`–`####` headings, paragraphs, `-` and `1.` lists
- * (one nested level, two-space indent), `|` tables, `>` quotes, `---` rules, and inline **bold**, *italic*, ![images](src),
+ * (one nested level, two-space indent), ``` code blocks, `|` tables, `>` quotes, `---` rules, and inline **bold**, *italic*, ![images](src),
  * `code` and [links](url). Kept deliberately small — no dependency.
  */
 import fs from 'node:fs';
@@ -39,6 +40,14 @@ export function markdownToHtml(md) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const line = raw.trimEnd();
+    if (line.startsWith('```')) {
+      flush();
+      const code = [];
+      for (i++; i < lines.length && !lines[i].startsWith('```'); i++) code.push(lines[i]);
+      // No <code> inside: Foundry's styles collapse its line breaks, and these blocks are there to be copied.
+      out.push(`<pre style="white-space: pre-wrap">${esc(code.join('\n'))}</pre>`);
+      continue;
+    }
     if (!line.trim()) { flushPara(); if (list && !/^\s+\S/.test(lines[i + 1] ?? '') && !/^(\s*)([-*]|\d+\.)\s/.test(lines[i + 1] ?? '')) flushList(); continue; }
     const h = /^(#{1,4})\s+(.*)$/.exec(line);
     if (h) {
@@ -95,8 +104,9 @@ export function markdownToHtml(md) {
  * Build the manual's JournalEntry + pages from a folder of Markdown files (sorted by name).
  * @param {string} dir
  * @param {(key:string)=>string} makeId  stable 16-char id from a key
+ * @param {{name?: string, ownership?: number, sort?: number}} [options]
  */
-export function buildManual(dir, makeId) {
+export function buildManual(dir, makeId, { name = 'Sacadia User Manual', ownership = 2, sort = 0 } = {}) {
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort();
   const entryId = makeId('manual');
   const pages = files.map((f, i) => {
@@ -111,8 +121,8 @@ export function buildManual(dir, makeId) {
     };
   });
   const entry = {
-    _id: entryId, _key: `!journal!${entryId}`, name: 'Sacadia User Manual',
-    pages: pages.map((p) => p._id), ownership: { default: 2 }, sort: 0, flags: { sacadia: { manual: true } },
+    _id: entryId, _key: `!journal!${entryId}`, name,
+    pages: pages.map((p) => p._id), ownership: { default: ownership }, sort, flags: { sacadia: { manual: true } },
   };
   return { entry, pages };
 }

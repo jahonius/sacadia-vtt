@@ -177,6 +177,10 @@
       <span class="sac-label">{{localize 'SACADIA.Resist.Typed'}}</span>
       <input type="text" name="system.resistances" value="{{system.resistances}}" placeholder="{{localize 'SACADIA.Header.NoResistances'}}"/>
     </label>
+    <div class="sac-field immunities-field" data-tooltip="{{localize 'SACADIA.Npc.ImmuneHint'}}">
+      <span class="sac-label">{{localize 'SACADIA.Npc.Immune'}}</span>
+      <multi-select name="system.immunities" aria-label="{{localize 'SACADIA.Npc.Immune'}}">{{#each immunityChoices as |c|}}<option value="{{c.value}}" {{#if c.selected}}selected{{/if}}>{{c.label}}</option>{{/each}}</multi-select>
+    </div>
     {{/unless}}
   </div>
 </header>

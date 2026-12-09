@@ -307,22 +307,15 @@ export default function build(kit) {
   const SAVE = (trait, inflict = [], extra = {}) => ({ type: 'save', label: '', save: { trait, dc: null, onSuccess: 'none' },
     damage: extra.damage ? damage(extra.damage, extra.type) : [], inflict });
 
-  /**
-   * One NPC ability. `toHit` is the stat block's full to-hit: the gap above the attack's trait is a modifier scoped to
-   * this ability (NPCs have no Proficiency, so their stats hold the stat-block check modifiers).
-   */
-  function npcAbility(owner, stats, key, s) {
+  /** One NPC ability. `toHit` is the stat block's printed to-hit (the attack's own field in the editor). */
+  function npcAbility(owner, key, s) {
     const catalogId = `breach_${owner}_${key}`;
     const activities = [];
-    const modifiers = [];
     if (s.attack) {
       const category = s.attack.category ?? 'melee';
-      const trait = { melee: 'power', ranged: 'finesse', magic: 'wiles' }[category];
-      activities.push({ type: 'attack', label: '', attack: { category, trait: '', defense: s.attack.defense ?? 'pd' },
+      activities.push({ type: 'attack', label: '', attack: { category, trait: '', defense: s.attack.defense ?? 'pd', toHit: s.attack.autoHit ? null : (s.attack.toHit ?? null) },
         damage: s.attack.noDamage ? [] : damage(s.attack.damage, s.attack.type), inflict: s.attack.inflict ?? [],
         noDamage: !!s.attack.noDamage, autoHit: !!s.attack.autoHit });
-      const gap = (s.attack.toHit ?? stats[trait]) - stats[trait];
-      if (gap && !s.attack.autoHit) modifiers.push({ label: s.name, target: 'toHit', mode: 'add', scope: catalogId, value: String(gap), predicate: [] });
     }
     if (s.save) activities.push(s.save);
     return kit.item(`actor:${owner}`, key, {
@@ -332,7 +325,8 @@ export default function build(kit) {
         costs: { ap: s.ap ?? ((s.tag ?? 'action') === 'action' || s.tag === 'focus' ? 1 : 0), csp: 0, madness: 0, limbs: s.limbs ?? [] },
         range: s.range ?? { value: null, type: '' },
         meta: { profession: '', subpath: '', prerequisite: '' },
-        activities, modifiers,
+        activities,
+        modifiers: [], // said outright, so a re-import clears the to-hit modifiers abilities carried before 0.3.14
         ...(s.choice ? { choice: s.choice } : {}),
         ...(s.usage ? { usage: { per: '', max: 1, perTarget: false, requires: [], requiresLabel: '', upgrades: [], ...s.usage } } : {}),
       },
@@ -341,12 +335,6 @@ export default function build(kit) {
     });
   }
 
-  /** Condition immunities as a transferred effect on a passive (read via `bonuses.immune`, helpers/conditions.mjs). */
-  const immunity = (label, conditions) => [{ name: label, img: 'icons/svg/aura.svg', transfer: true, disabled: false,
-    changes: conditions.map((c) => ({ key: `system.bonuses.immune.${c}`, mode: 2, value: '1', priority: null })) }];
-  /** Advantage on Trait Checks of one trait (the stat blocks' "Roll with NX Advantage"). */
-  const traitAdvantage = (trait, n) => ({ label: `${trait[0].toUpperCase()}${trait.slice(1)} Checks (${n}X advantage)`, target: 'resistAdvantage',
-    mode: 'add', scope: 'all', value: String(n), predicate: [{ atom: `self:checking:trait:${trait}` }] });
   /** Natural armor that can be rended (the stat blocks' "PD 19(3)"); the stored defenses already count it. */
   const hide = (owner, pd) => kit.item(`actor:${owner}`, 'natural_armor', {
     name: 'Demonic Hide', type: 'armor', img: 'icons/commodities/leather/scales-brown.webp',
@@ -358,12 +346,13 @@ export default function build(kit) {
     const owner = key;
     const actorId = id('actor', key);
     kit.register('actor', key, `Actor.${actorId}`, s.name);
-    const items = Object.entries(s.abilities).map(([k, a]) => npcAbility(owner, s.stats, k, a));
+    const items = Object.entries(s.abilities).map(([k, a]) => npcAbility(owner, k, a));
     if (s.traitAdvantage) {
       items.push(kit.item(`actor:${owner}`, 'trait_expertise', {
         name: 'Trait Expertise', type: 'ability', img: 'icons/svg/upgrade.svg',
         system: { description: p(s.traitAdvantage.map(([t, n]) => `Rolls ${t[0].toUpperCase()}${t.slice(1)} Checks with ${n}X Advantage.`).join(' ')),
-          tag: 'passive', costs: { ap: 0, csp: 0, madness: 0, limbs: [] }, modifiers: s.traitAdvantage.map(([t, n]) => traitAdvantage(t, n)) },
+          // The advantage itself is on the Stats tab (`checkAdvantage`); an empty list clears it off copies imported before 0.3.14.
+          tag: 'passive', costs: { ap: 0, csp: 0, madness: 0, limbs: [] }, modifiers: [] },
         flags: { sacadia: { catalogId: `breach_${owner}_trait_expertise` } },
       }));
     }
@@ -378,6 +367,8 @@ export default function build(kit) {
         ap: { value: s.ap, max: s.ap },
         defenses: s.defenses, checkDc: s.checkDc, cr: s.level ?? 0, role: s.role ?? '', creatureType: s.creatureType ?? '',
         size: s.size ?? 'medium', speed: s.speed ?? 30, resistances: s.resistances ?? '',
+        checkAdvantage: Object.fromEntries(Object.keys(s.stats).map((t) => [t, s.traitAdvantage?.find(([k]) => k === t)?.[1] ?? 0])),
+        immunities: s.immune ?? [],
         biography: s.biography ?? '',
       },
       prototypeToken: token(s.name, s.token ?? `tokens/${key}.webp`, { disposition: s.disposition ?? DISPOSITION.hostile,
@@ -454,7 +445,7 @@ export default function build(kit) {
 
   const grubnut = npc('grubnut', {
     name: 'Grubnut', img: 'grubnut.webp', folder: F.optional._id, sort: 100, level: 9, role: 'Demon of Qianpo (optional, harder)',
-    creatureType: 'demon', size: 'huge', tokenSize: 3, hp: 700, ap: 4, speed: 20, checkDc: 17,
+    creatureType: 'demon', immune: ['fatigue', 'prone'], size: 'huge', tokenSize: 3, hp: 700, ap: 4, speed: 20, checkDc: 17,
     defenses: { ad: 15, pd: 20, td: 20, md: 15, dr: 0 }, rend: 3,
     stats: { power: 7, finesse: 7, wiles: 4, courage: 5, fate: 6 },
     traitAdvantage: [['power', 1]],
@@ -492,7 +483,6 @@ export default function build(kit) {
         'If you slam a wall, the wall takes 5D10 damage and all creatures within 30ft of the point of impact along the wall make a Finesse '
           + 'Check against your Check DC or are knocked Prone. <em>(Apply the 1X disadvantage from the save card.)</em>'] },
       squirming_beast: { name: 'Squirming Beast', tag: 'passive', img: 'icons/environment/creatures/bug-worm-toothed-grey.webp',
-        effects: immunity('Squirming Beast', ['fatigue', 'prone']),
         text: 'This creature is immune to Fatigue and Prone. It has 1X advantage against any physical condition (e.g., Pin) — in v1.2 its '
           + 'Huge size already gives it 2X against Medium creatures, which applies instead.' },
     },
@@ -513,14 +503,14 @@ export default function build(kit) {
         + 'every condition it had. Every dice type a swarm deals drops by two dice types, and each swarm has 1 less AP.',
       'As an action, a swarm can merge with another of the same size into a larger swarm, reversing all splitting effects (keeping the '
         + 'maximum set of conditions from either swarm). <em>Use the "Csenorras Swarm" actors for the split forms.</em>'] },
-    swallow: { name: 'Swallow', limbs: L.body, range: melee(5), img: 'icons/magic/control/debuff-chains-ropes-net-red-orange.webp',
+    swallow: { name: 'Swallow', limbs: L.body, range: melee(5), usage: { per: 'combat', max: 1, perTarget: true }, img: 'icons/magic/control/debuff-chains-ropes-net-red-orange.webp',
       save: SAVE('finesse', [{ condition: 'pinned', amount: String(swallowPin) }]),
       text: [`Choose one target within 5ft. That target makes Finesse Checks against ${swallowPin} levels of Pin. If they take at least 1, move `
         + 'over that target\'s square (centering on it). For as long as that creature has any levels of Pin, they cannot sense anything '
         + `outside of Csenorras or take reactions, and they take ${extra.swallowDamage ?? '3D10'} Piercing Damage at the start of each of their turns.`,
       'Only usable while at least 3×3 in size, and only once per unique target. (Attempts one level less Pin once Csenorras has split.)'] },
     swarm_beast: { name: 'Swarm Beast', tag: 'passive', img: 'icons/environment/creatures/bug-worm-toothed-grey.webp',
-      effects: immunity('Swarm Beast', SWARM_IMMUNE), text: swarmText },
+      text: swarmText },
   });
   const csenorrasBio = (form) => p(`<em>${form}</em>`, 'A giant writhing mass of black worms, loosely organized around a human skull somewhere deep '
     + 'within. It keeps a semblance of collective intelligence, but it is alien now.',
@@ -532,7 +522,7 @@ export default function build(kit) {
 
   const csenorras = npc('csenorras', {
     name: 'Csenorras the Manyworm', img: 'csenorras.webp', folder: F.optional._id, sort: 200, level: 9, role: 'Demon of Qianpo (optional, hardest swarm)',
-    creatureType: 'demon', size: 'huge', tokenSize: 4, hp: 640, ap: 5, speed: 20, checkDc: 17, linked: false,
+    creatureType: 'demon', immune: SWARM_IMMUNE, size: 'huge', tokenSize: 4, hp: 640, ap: 5, speed: 20, checkDc: 17, linked: false,
     defenses: { ad: 15, pd: 20, td: 20, md: 15, dr: 0 },
     stats: { power: 6, finesse: 7, wiles: 4, courage: 4, fate: 5 },
     traitAdvantage: [['finesse', 1]],
@@ -542,7 +532,7 @@ export default function build(kit) {
   // The split forms: one square smaller, dice two types lower, 1 AP less, and one less Pin on Swallow (ladder: 2D10 → 2D6 → 1D8).
   const swarm1 = npc('csenorras_swarm_1', {
     name: 'Csenorras Swarm (split once)', img: 'csenorras.webp', token: 'tokens/csenorras.webp', folder: F.optional._id, sort: 210, level: 9,
-    role: 'Split swarm', creatureType: 'demon', size: 'huge', tokenSize: 3, hp: 320, ap: 4, speed: 20, checkDc: 17, linked: false,
+    role: 'Split swarm', creatureType: 'demon', immune: SWARM_IMMUNE, size: 'huge', tokenSize: 3, hp: 320, ap: 4, speed: 20, checkDc: 17, linked: false,
     defenses: { ad: 15, pd: 20, td: 20, md: 15, dr: 0 }, stats: { power: 6, finesse: 7, wiles: 4, courage: 4, fate: 5 },
     traitAdvantage: [['finesse', 1]],
     biography: csenorrasBio('Csenorras after one split · 3×3 · 4 AP. Set HP to half of Csenorras\'s current HP when it splits.'),
@@ -550,7 +540,7 @@ export default function build(kit) {
   });
   const swarm2 = npc('csenorras_swarm_2', {
     name: 'Csenorras Swarm (split twice)', img: 'csenorras.webp', token: 'tokens/csenorras.webp', folder: F.optional._id, sort: 220, level: 9,
-    role: 'Split swarm', creatureType: 'demon', size: 'large', hp: 160, ap: 3, speed: 20, checkDc: 17, linked: false,
+    role: 'Split swarm', creatureType: 'demon', immune: SWARM_IMMUNE, size: 'large', hp: 160, ap: 3, speed: 20, checkDc: 17, linked: false,
     defenses: { ad: 15, pd: 20, td: 20, md: 15, dr: 0 }, stats: { power: 6, finesse: 7, wiles: 4, courage: 4, fate: 5 },
     traitAdvantage: [['finesse', 1]],
     biography: csenorrasBio('Csenorras after two splits · 2×2 · 3 AP. Too small to Swallow (needs 3×3). Set HP to half of its parent swarm\'s current HP.'),
@@ -559,7 +549,7 @@ export default function build(kit) {
 
   const weaver = npc('weavers_daughter', {
     name: 'The Weaver\'s Daughter', img: 'weavers-daughter.webp', token: 'tokens/weavers-daughter.webp', folder: F.optional._id, sort: 300, level: 8, role: 'Demon of Qianpo (optional, deadliest)',
-    creatureType: 'demon', size: 'medium', hp: 400, ap: 4, speed: 20, checkDc: 18,
+    creatureType: 'demon', immune: ['fatigue'], size: 'medium', hp: 400, ap: 4, speed: 20, checkDc: 18,
     defenses: { ad: 15, pd: 18, td: 18, md: 15, dr: 0 }, rend: 2,
     stats: { power: 4, finesse: 4, wiles: 8, courage: 5, fate: 8 },
     biography: p('<em>Level 8 Demon · Medium · Prof. +4 · 4 AP · Talents: Perception +8, Religion +10.</em>',
@@ -593,7 +583,6 @@ export default function build(kit) {
       change_shape: { name: 'Change Shape', tag: 'focus', limbs: L.focus, img: 'icons/magic/control/silhouette-hold-change-blue.webp',
         text: 'The Weaver\'s Daughter may take on the form of any humanoid creature with a Focus action, maintaining the effect until her Focus ends.' },
       demon_resistances: { name: 'Demon Resistances', tag: 'passive', img: 'icons/svg/aura.svg',
-        effects: immunity('Demon Resistances', ['fatigue']),
         text: 'This creature is immune to Fatigue and has 1X advantage against Panic or Taunt.' },
     },
   });
@@ -712,6 +701,7 @@ export default function build(kit) {
   kit.register('scene', 'chunis-wall', `Scene.${sceneId}`, 'Chuni\'s Wall');
   kit.register('scene', 'ardus-yauga', `Scene.${worldId}`, 'The Ardus Yauga');
   kit.register('table', 'which-demon', `RollTable.${tableId}`, 'Which Demon Attacks?');
+  kit.register('manual', 'gm-manual', `Compendium.sacadia.gm-manual.JournalEntry.${kit.packId('gm-manual', 'manual')}`, 'Sacadia GM Manual');
   kit.register('manual', 'manual', `Compendium.sacadia.user-manual.JournalEntry.${kit.packId('user-manual', 'manual')}`, 'Sacadia User Manual');
 
   const JOURNALS = [
@@ -961,7 +951,7 @@ export default function build(kit) {
   };
 
   // The fight, ready in the Combat Tracker in the one-shot's turn order (the heroes 4 → 1, Wanabbul after them): the GM
-  // only presses Begin Combat.
+  // only presses Start Combat.
   const combatant = (t, initiative) => ({ _id: id('combatant', t._id), actorId: t.actorId, tokenId: t._id, sceneId, initiative, hidden: false,
     defeated: false, flags: {} });
   const combat = { _id: id('combat', 'the-breach'), name: 'The Breach', scene: sceneId, active: true, round: 0, turn: null, sort: 0, flags: {},

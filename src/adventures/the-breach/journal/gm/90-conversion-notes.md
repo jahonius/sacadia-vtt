@@ -32,7 +32,7 @@ The heroes' Check DCs are 15 (the one-shot said 14), from the v1.2 formula `9 + 
 
 Monsters aren't built from player rules, so the stat blocks keep their numbers, with these conversions:
 
-- **NPC stats** hold the stat block's full Trait Check modifiers (NPCs have no Proficiency in the system). Each attack's printed to-hit is reached with a bonus scoped to that attack. "Roll with NX Advantage" is a *Trait Expertise* passive.
+- **NPC stats** hold the stat block's full Trait Check modifiers (NPCs have no Proficiency in the system). Each attack has its printed to-hit. "Roll with NX Advantage" is the **X adv.** under that Trait on the Stats tab.
 - **Defenses.** The one-shot gives PD and MD only. TD is set equal to PD (it was one "physical defense" then), and AD to the lowest defense, which is what Chunrudar's *Imbued Fury* targets.
 - **Rend.** "PD 19(3)" is a *Demonic Hide* armor item with 3 PD; rend comes off it. Csenorras can't be rended (Swarm Beast).
 - **Damage types.** The Weaver's Daughter's *Force* damage is Mental damage in v1.2.

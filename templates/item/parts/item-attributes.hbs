@@ -13,6 +13,7 @@
         <label>{{localize 'SACADIA.Ability.ApCost'}}</label>
         <input type="number" name="system.costs.ap" value="{{system.costs.ap}}" min="0"/>
       </div>
+      {{#unless onNpc}}
       <div class="form-row">
         <label>{{localize 'SACADIA.Ability.CspCost'}}</label>
         <input type="number" name="system.costs.csp" value="{{system.costs.csp}}" min="0"/>
@@ -26,6 +27,7 @@
         <select name="system.costs.pool.key">{{selectOptions config.pools selected=system.costs.pool.key localize=true blank=""}}</select>
         <input type="number" name="system.costs.pool.amount" value="{{system.costs.pool.amount}}" min="0" title="{{localize 'SACADIA.Ability.PoolAmount'}}"/>
       </div>
+      {{/unless}}
       <div class="form-row">
         <label>{{localize 'SACADIA.Ability.Limbs'}}</label>
         <multi-checkbox name="system.costs.limbs">
@@ -39,6 +41,146 @@
       </div>
     </fieldset>
 
+    {{!-- How often it can be used, and only when. Going past a limit asks first; it never blocks. --}}
+    <fieldset class="limits">
+      <legend>{{localize 'SACADIA.Usage.Legend'}}</legend>
+      <div class="form-row">
+        <label>{{localize 'SACADIA.Usage.HowOften'}}</label>
+        {{#if system.usage.per}}
+        <input class="uses" type="number" name="system.usage.max" value="{{system.usage.max}}" min="1" aria-label="{{localize 'SACADIA.Usage.Times'}}"/>
+        {{/if}}
+        <select name="system.usage.per">{{selectOptions usage.per selected=system.usage.per}}</select>
+      </div>
+      {{#if system.usage.per}}
+      <label class="check-row"><input type="checkbox" name="system.usage.perTarget" {{checked system.usage.perTarget}}/> <span>{{localize 'SACADIA.Usage.PerTarget'}}</span></label>
+      {{/if}}
+      <div class="form-row">
+        <label>{{localize 'SACADIA.Usage.When'}}</label>
+        <select name="usageWhen">{{selectOptions usage.whenChoices selected=usage.when}}</select>
+      </div>
+    </fieldset>
+
+    <fieldset class="activities">
+      <legend>{{localize 'SACADIA.Ability.Activities'}}</legend>
+      <div class="add-row">
+        <button type="button" data-action="addActivity" data-type="attack"><i class="fa-solid fa-plus"></i> {{localize 'SACADIA.Ability.AddAttack'}}</button>
+        <button type="button" data-action="addActivity" data-type="save"><i class="fa-solid fa-plus"></i> {{localize 'SACADIA.Ability.AddCheck'}}</button>
+        <button type="button" data-action="addActivity" data-type="damage"><i class="fa-solid fa-plus"></i> {{localize 'SACADIA.Ability.AddPlainDamage'}}</button>
+      </div>
+
+      {{#if hasAttack}}{{#if weaponChoices}}
+      <div class="form-row weapon-binding">
+        <label>{{localize 'SACADIA.Ability.Weapon'}}</label>
+        <select name="flags.sacadia.weapon" title="{{localize 'SACADIA.Ability.WeaponHint'}}">{{selectOptions weaponChoices selected=boundWeapon}}</select>
+      </div>
+      {{/if}}{{/if}}
+
+      <datalist id="sacadia-damage-types">{{#each damageTypes as |t|}}<option value="{{t}}"></option>{{/each}}</datalist>
+      {{#each activities as |act|}}
+      <div class="activity">
+        <div class="activity-head">
+          <select name="system.activities.{{act.idx}}.type" aria-label="{{localize 'SACADIA.Ability.Tag'}}">{{selectOptions @root.config.activityTypes selected=act.type localize=true}}</select>
+          <input type="text" name="system.activities.{{act.idx}}.label" value="{{act.label}}" placeholder="{{localize 'SACADIA.Activity.Label'}}"/>
+          <a data-action="deleteActivity" data-activity="{{act.idx}}" data-tooltip="{{localize 'SACADIA.Ability.DeleteActivity'}}"><i class="fa-solid fa-trash"></i></a>
+        </div>
+
+        {{#if act.isAttack}}
+        <div class="form-row">
+          <label>{{localize 'SACADIA.Ability.Category'}}</label>
+          <select name="system.activities.{{act.idx}}.attack.category">{{selectOptions @root.config.attackCategories selected=act.attack.category labelAttr="label" localize=true blank=""}}</select>
+        </div>
+        <div class="form-row">
+          <label>{{localize 'SACADIA.Ability.Defense'}}</label>
+          <select name="system.activities.{{act.idx}}.attack.defense">{{selectOptions @root.config.defenseLabels selected=act.attack.defense localize=true blank=""}}</select>
+        </div>
+        <div class="form-row" data-tooltip="{{localize 'SACADIA.Activity.ToHitHint'}}">
+          <label>{{localize 'SACADIA.Card.ToHit'}}</label>
+          <input class="to-hit" type="number" name="system.activities.{{act.idx}}.attack.toHit" value="{{act.attack.toHit}}" placeholder="{{localize 'SACADIA.Activity.ToHitAuto'}}"/>
+          <select name="system.activities.{{act.idx}}.attack.trait" aria-label="{{localize 'SACADIA.Ability.Trait'}}">{{selectOptions @root.config.stats selected=act.attack.trait localize=true blank=(localize 'SACADIA.Activity.UsualTrait')}}</select>
+        </div>
+        <label class="check-row"><input type="checkbox" name="system.activities.{{act.idx}}.autoHit" {{checked act.autoHit}}/> <span>{{localize 'SACADIA.Activity.AutoHit'}}</span></label>
+        <label class="check-row"><input type="checkbox" name="system.activities.{{act.idx}}.noDamage" {{checked act.noDamage}}/> <span>{{localize 'SACADIA.Activity.NoDamage'}}</span></label>
+        {{/if}}
+
+        {{#if act.isSave}}
+        <div class="form-row">
+          <label>{{localize 'SACADIA.Activity.SaveTrait'}}</label>
+          <select name="system.activities.{{act.idx}}.save.trait">{{selectOptions @root.config.stats selected=act.save.trait localize=true blank=""}}</select>
+        </div>
+        <div class="form-row">
+          <label>{{localize 'SACADIA.Activity.SaveDc'}}</label>
+          <input type="number" name="system.activities.{{act.idx}}.save.dc" value="{{act.save.dc}}" placeholder="{{localize 'SACADIA.Activity.SaveDcAuto'}}" min="0"/>
+        </div>
+        {{#if act.damage.length}}
+        <div class="form-row">
+          <label>{{localize 'SACADIA.Activity.OnSuccess'}}</label>
+          <select name="system.activities.{{act.idx}}.save.onSuccess">{{selectOptions act.onSuccessChoices selected=act.save.onSuccess}}</select>
+        </div>
+        {{/if}}
+        {{/if}}
+
+        {{#if act.showDamage}}
+        <div class="damage-parts">
+          <div class="damage-head">
+            <span>{{localize 'SACADIA.Card.Damage'}}</span>
+            <a data-action="addDamagePart" data-activity="{{act.idx}}" data-tooltip="{{localize 'SACADIA.Ability.AddDamage'}}"><i class="fa-solid fa-plus"></i></a>
+          </div>
+          {{#each act.damage as |part|}}
+          <div class="damage-part">
+            {{#if part.structured}}
+            <input class="count" type="text" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.count" value="{{part.count}}" data-tooltip="{{localize 'SACADIA.Damage.Count'}}"/>
+            <select class="denom" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.denomination" data-tooltip="{{localize 'SACADIA.Damage.Denomination'}}">{{selectOptions @root.config.dieDenominations selected=part.denomination blank=""}}</select>
+            <select class="trait" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.trait" data-tooltip="{{localize 'SACADIA.Damage.AddTrait'}}">{{selectOptions @root.config.stats selected=part.trait localize=true blank="—"}}</select>
+            {{else}}
+            <input class="formula" type="text" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.formula" value="{{part.formula}}" placeholder="{{localize 'SACADIA.Damage.FormulaHint'}}" aria-label="{{localize 'SACADIA.Card.Damage'}}"/>
+            {{/if}}
+            <input class="type" type="text" list="sacadia-damage-types" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.type" value="{{part.type}}" placeholder="{{localize 'SACADIA.Damage.Type'}}"/>
+            <a data-action="deleteDamagePart" data-activity="{{act.idx}}" data-part="{{part.pIdx}}" data-tooltip="{{localize 'SACADIA.Ability.RemoveDamage'}}"><i class="fa-solid fa-xmark"></i></a>
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+
+        {{#if act.showInflict}}
+        <div class="inflict-parts">
+          <div class="damage-head">
+            <span>{{#if act.isSave}}{{localize 'SACADIA.Ability.InflictFail'}}{{else}}{{localize 'SACADIA.Ability.InflictHit'}}{{/if}}</span>
+            <a data-action="addInflict" data-activity="{{act.idx}}" data-tooltip="{{localize 'SACADIA.Ability.AddInflict'}}"><i class="fa-solid fa-plus"></i></a>
+          </div>
+          {{#each act.inflict as |inf|}}
+          <div class="inflict-part">
+            <select class="condition" name="system.activities.{{act.idx}}.inflict.{{inf.iIdx}}.condition" aria-label="{{localize 'SACADIA.Ability.Inflict'}}">
+              <option value="">—</option>
+              {{#each inf.groups as |g|}}<optgroup label="{{g.label}}">{{#each g.options as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{o.label}}</option>{{/each}}</optgroup>{{/each}}
+            </select>
+            {{#if inf.leveled}}
+            <input class="amount" type="text" name="system.activities.{{act.idx}}.inflict.{{inf.iIdx}}.amount" value="{{inf.amount}}" data-tooltip="{{localize 'SACADIA.Ability.InflictAmount'}}"/>
+            {{/if}}
+            {{#if act.isAttack}}
+            <select class="resist" name="system.activities.{{act.idx}}.inflict.{{inf.iIdx}}.saveNegate" data-tooltip="{{localize 'SACADIA.Ability.ResistedHint'}}">{{selectOptions @root.config.stats selected=inf.saveNegate localize=true blank=(localize 'SACADIA.Ability.NotResisted')}}</select>
+            {{/if}}
+            <a data-action="deleteInflict" data-activity="{{act.idx}}" data-inflict="{{inf.iIdx}}" data-tooltip="{{localize 'SACADIA.Ability.RemoveInflict'}}"><i class="fa-solid fa-xmark"></i></a>
+          </div>
+          {{#if inf.leveled}}
+          <label class="check-row"><input type="checkbox" name="system.activities.{{act.idx}}.inflict.{{inf.iIdx}}.stacks" {{checked inf.stacks}}/> <span>{{localize 'SACADIA.Ability.Stacks'}}</span></label>
+          {{/if}}
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+      {{else}}
+      <p class="placeholder">{{localize 'SACADIA.Ability.NoActivities'}}</p>
+      {{/each}}
+
+      {{#if hasChoice}}
+      <div class="form-row">
+        <label>{{localize 'SACADIA.Ability.ChooseFrom'}}</label>
+        <multi-select name="choiceConditions">{{#each choiceConditions as |c|}}<option value="{{c.value}}" {{#if c.selected}}selected{{/if}}>{{c.label}}</option>{{/each}}</multi-select>
+      </div>
+      {{/if}}
+    </fieldset>
+
+    {{#unless onNpc}}
     <fieldset class="meta">
       <legend>{{localize 'SACADIA.Ability.Meta'}}</legend>
       <div class="form-row">
@@ -54,108 +196,24 @@
         <input type="text" name="system.meta.prerequisite" value="{{system.meta.prerequisite}}"/>
       </div>
     </fieldset>
-
-    <fieldset class="activities">
-      <legend>
-        {{localize 'SACADIA.Ability.Activities'}}
-        <a class="add" data-action="addActivity" title="{{localize 'SACADIA.Ability.AddActivity'}}"><i class="fa-solid fa-plus"></i></a>
-      </legend>
-
-      {{#if hasAttack}}{{#if weaponChoices}}
-      <div class="form-row weapon-binding">
-        <label>{{localize 'SACADIA.Ability.Weapon'}}</label>
-        <select name="flags.sacadia.weapon" title="{{localize 'SACADIA.Ability.WeaponHint'}}">{{selectOptions weaponChoices selected=boundWeapon}}</select>
-      </div>
-      {{/if}}{{/if}}
-
-      {{#each activities as |act|}}
-      <div class="activity">
-        <div class="activity-head">
-          <select name="system.activities.{{act.idx}}.type">{{selectOptions @root.config.activityTypes selected=act.type localize=true}}</select>
-          <input type="text" name="system.activities.{{act.idx}}.label" value="{{act.label}}" placeholder="{{localize 'SACADIA.Activity.Label'}}"/>
-          <a data-action="deleteActivity" data-activity="{{act.idx}}" title="{{localize 'SACADIA.Ability.DeleteActivity'}}"><i class="fa-solid fa-trash"></i></a>
-        </div>
-
-        {{#if act.isAttack}}
-        <div class="form-row">
-          <label>{{localize 'SACADIA.Ability.Category'}}</label>
-          <select name="system.activities.{{act.idx}}.attack.category">{{selectOptions @root.config.attackCategories selected=act.attack.category labelAttr="label" localize=true blank=""}}</select>
-        </div>
-        <div class="form-row">
-          <label>{{localize 'SACADIA.Ability.Trait'}}</label>
-          <select name="system.activities.{{act.idx}}.attack.trait">{{selectOptions @root.config.stats selected=act.attack.trait localize=true blank=""}}</select>
-        </div>
-        <div class="form-row">
-          <label>{{localize 'SACADIA.Ability.Defense'}}</label>
-          <select name="system.activities.{{act.idx}}.attack.defense">{{selectOptions @root.config.defenseLabels selected=act.attack.defense localize=true blank=""}}</select>
-        </div>
-        {{/if}}
-
-        {{#if act.isSave}}
-        <div class="form-row">
-          <label>{{localize 'SACADIA.Activity.SaveTrait'}}</label>
-          <select name="system.activities.{{act.idx}}.save.trait">{{selectOptions @root.config.stats selected=act.save.trait localize=true blank=""}}</select>
-        </div>
-        <div class="form-row">
-          <label>{{localize 'SACADIA.Activity.SaveDc'}}</label>
-          <input type="number" name="system.activities.{{act.idx}}.save.dc" value="{{act.save.dc}}" placeholder="{{localize 'SACADIA.Activity.SaveDcAuto'}}" min="0"/>
-        </div>
-        {{/if}}
-
-        {{#if act.showDamage}}
-        <div class="damage-parts">
-          <div class="damage-head">
-            <span>{{localize 'SACADIA.Card.Damage'}}</span>
-            <a data-action="addDamagePart" data-activity="{{act.idx}}" title="{{localize 'SACADIA.Ability.AddDamage'}}"><i class="fa-solid fa-plus"></i></a>
-          </div>
-          {{#each act.damage as |part|}}
-          <div class="damage-part">
-            <input class="count" type="text" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.count" value="{{part.count}}" title="{{localize 'SACADIA.Damage.Count'}}"/>
-            <select class="denom" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.denomination" title="{{localize 'SACADIA.Damage.Denomination'}}">{{selectOptions @root.config.dieDenominations selected=part.denomination blank=""}}</select>
-            <select class="trait" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.trait" title="{{localize 'SACADIA.Ability.Trait'}}">{{selectOptions @root.config.stats selected=part.trait localize=true blank=""}}</select>
-            <input class="type" type="text" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.type" value="{{part.type}}" placeholder="{{localize 'SACADIA.Damage.Type'}}"/>
-            <input class="formula" type="text" name="system.activities.{{act.idx}}.damage.{{part.pIdx}}.formula" value="{{part.formula}}" placeholder="{{localize 'SACADIA.Damage.FormulaOverride'}}"/>
-            <a data-action="deleteDamagePart" data-activity="{{act.idx}}" data-part="{{part.pIdx}}"><i class="fa-solid fa-xmark"></i></a>
-          </div>
-          {{/each}}
-        </div>
-
-        <div class="inflict-parts">
-          <div class="damage-head">
-            <span>{{localize 'SACADIA.Ability.Inflict'}}</span>
-            <a data-action="addInflict" data-activity="{{act.idx}}" title="{{localize 'SACADIA.Ability.AddInflict'}}"><i class="fa-solid fa-plus"></i></a>
-          </div>
-          {{#each act.inflict as |inf|}}
-          <div class="inflict-part">
-            <select class="condition" name="system.activities.{{act.idx}}.inflict.{{inf.iIdx}}.condition">{{selectOptions @root.config.conditions selected=inf.condition labelAttr="label" localize=true blank=""}}</select>
-            <input class="amount" type="text" name="system.activities.{{act.idx}}.inflict.{{inf.iIdx}}.amount" value="{{inf.amount}}" placeholder="{{localize 'SACADIA.Ability.InflictAmount'}}"/>
-            <a data-action="deleteInflict" data-activity="{{act.idx}}" data-inflict="{{inf.iIdx}}"><i class="fa-solid fa-xmark"></i></a>
-          </div>
-          {{/each}}
-        </div>
-        {{/if}}
-      </div>
-      {{else}}
-      <p class="placeholder">{{localize 'SACADIA.Ability.NoActivities'}}</p>
-      {{/each}}
-    </fieldset>
+    {{/unless}}
 
     {{!-- Conditional modifiers: a buff (effect) gated by a predicate over roll options.
           See docs/conditional-modifiers.md. --}}
     <fieldset class="modifiers">
       <legend>
         {{localize 'SACADIA.Modifier.Legend'}}
-        <a data-action="addModifier" title="{{localize 'SACADIA.Modifier.Add'}}"><i class="fa-solid fa-plus"></i></a>
+        <a data-action="addModifier" data-tooltip="{{localize 'SACADIA.Modifier.Add'}}"><i class="fa-solid fa-plus"></i></a>
       </legend>
       {{#each modifiers as |mod|}}
       <div class="modifier">
         <div class="modifier-head">
           <input class="label" type="text" name="system.modifiers.{{mod.idx}}.label" value="{{mod.label}}" placeholder="{{localize 'SACADIA.Modifier.Label'}}"/>
-          <a data-action="deleteModifier" data-modifier="{{mod.idx}}" title="{{localize 'SACADIA.Modifier.Delete'}}"><i class="fa-solid fa-xmark"></i></a>
+          <a data-action="deleteModifier" data-modifier="{{mod.idx}}" data-tooltip="{{localize 'SACADIA.Modifier.Delete'}}"><i class="fa-solid fa-xmark"></i></a>
         </div>
         <div class="modifier-effect">
           <label>{{localize 'SACADIA.Modifier.Target'}}
-            <select name="system.modifiers.{{mod.idx}}.target">{{selectOptions @root.modifierTargets selected=mod.target}}</select>
+            <select name="system.modifiers.{{mod.idx}}.target">{{selectOptions mod.targets selected=mod.target}}</select>
           </label>
           <label>{{localize 'SACADIA.Modifier.Mode'}}
             <select name="system.modifiers.{{mod.idx}}.mode">{{selectOptions @root.modifierModes selected=mod.mode}}</select>
@@ -164,12 +222,12 @@
             <input type="text" name="system.modifiers.{{mod.idx}}.value" value="{{mod.value}}" placeholder="2 / @power"/>
           </label>
           <label>{{localize 'SACADIA.Modifier.Scope'}}
-            <input type="text" name="system.modifiers.{{mod.idx}}.scope" value="{{mod.scope}}" placeholder="all / melee / catalogId"/>
+            <input type="text" name="system.modifiers.{{mod.idx}}.scope" value="{{mod.scope}}" placeholder="all / melee / ranged / magic"/>
           </label>
         </div>
         <div class="modifier-predicate">
           <span>{{localize 'SACADIA.Modifier.Predicate'}}
-            <a data-action="addPredicate" data-modifier="{{mod.idx}}" title="{{localize 'SACADIA.Modifier.AddAtom'}}"><i class="fa-solid fa-plus"></i></a>
+            <a data-action="addPredicate" data-modifier="{{mod.idx}}" data-tooltip="{{localize 'SACADIA.Modifier.AddAtom'}}"><i class="fa-solid fa-plus"></i></a>
           </span>
           {{#each mod.predicate as |p|}}
           <div class="atom">
@@ -179,6 +237,8 @@
           {{/each}}
         </div>
       </div>
+      {{else}}
+      <p class="placeholder">{{localize 'SACADIA.Modifier.None'}}</p>
       {{/each}}
     </fieldset>
   </div>

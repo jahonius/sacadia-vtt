@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+Building your own enemies, combats and maps, without code.
+
+- **Fix: the ability editor no longer breaks abilities.** Changing anything in it (an icon, an AP cost) saved only the
+  fields it showed and reset the rest, and its lists swapped values they didn't have for others. 11 of The Breach's
+  abilities and 136 in the compendiums were affected: Wanabbul's Stomp stopped knocking anyone Prone, Rending Bite lost the
+  check that resists it, Trait Expertise stopped giving advantage. **If you edited an ability before this version,** open it
+  and check it, or Refresh it from the compendium. Re-import The Breach for its demons.
+- **The ability editor** has everything a demon uses, in plain words: **+ Attack**, **+ Check** and **+ Damage**; a stat
+  block's printed to-hit; conditions and states (Prone), the check that resists one, or a choice made when it's used; half
+  damage on a success; and **Limits** (once per turn, combat or rest, for each target, only below half Health). On a
+  creature it leaves out what only characters use.
+- **Paste Stat Block** builds abilities that work: to-hit, checks, conditions, areas, limits, limbs, size, creature type,
+  Traits with their advantage, resistances, immunities and armor that can be rended. It reads a short form and most printed
+  sentences. Afterwards it lists what the system runs and what's left for the GM. Before, pasted enemies attacked at +0, and
+  only attacks were read.
+- **Custom effects.** An ability can have effects **for its targets** (its Effects tab). When it's used, the GM gets a button
+  to give each one to each target. Foundry's effect editor suggests what an effect can change, by name.
+- **Traps and zones.** The **Sacadia Trap or Zone** Region behavior has a proper editor (it was four unlabeled boxes): who it
+  affects, when, damage, a check and its DC, a condition, a status while inside, and **Only once**. It no longer needs an
+  actor behind it.
+- **NPC sheet:** the advantage each Trait's checks roll with, and **Immune to**. A speed of 0 stays 0 (editing a ballista
+  gave it 30ft). The roll preview shows a creature's real Check DC (it always said 10).
+- **The Sacadia GM Manual,** a new compendium for the GM: running the game, building an enemy, its abilities, custom effects,
+  combats, maps with traps and zones, and reusing what you build. Open it from Game Settings or a sheet's ⋮ menu. Beside it,
+  the **GM Prep Tracker** is a journal to copy and fill in: enemies, combats, maps, a session checklist.
+- **The Breach:** a **What Runs Itself** page says, for each demon, what the system does and what the GM does. The demons use
+  the new fields, so they're good ones to copy. Csenorras's Swallow is once for each target, as written.
+
 ## 0.3.13
 
 - **The Breach sets up Augur: Nexus for you.** With the module active, importing the adventure files it there (before,

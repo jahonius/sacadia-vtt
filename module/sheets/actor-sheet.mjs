@@ -2,7 +2,9 @@ import { prepareActiveEffectCategories } from '../helpers/effects.mjs';
 import { blackcloudDisadvantage, witchCheckAura } from '../helpers/auras.mjs';
 import { openManual } from '../helpers/manual.mjs';
 import { resolveModifierValue, checkPrerequisites } from '../helpers/derivation.mjs';
-import { planPool, scorePool, checkContext, foldCheckModifiers } from '../helpers/check-pool.mjs';
+import { planPool, scorePool, checkContext, foldCheckModifiers, statBlockCheckItems } from '../helpers/check-pool.mjs';
+import { parseStatBlock } from '../helpers/stat-block.mjs';
+import { actorCheckDc } from '../rules/damage.mjs';
 import { staleItems, refreshItems } from '../helpers/refresh.mjs';
 import { rebuildWeaponAttacks, isVersatile } from '../helpers/weapon-attacks.mjs';
 import { deleteKey } from '../helpers/update-ops.mjs';
@@ -66,12 +68,14 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     position: { width: 720, height: 760 },
     window: {
       resizable: true,
-      // The in-system User Manual, one click from any sheet.
-      controls: [{ icon: 'fa-solid fa-book', label: 'SACADIA.Manual.Open', action: 'openManual' }],
+      // The in-system manuals, one click from any sheet.
+      controls: [{ icon: 'fa-solid fa-book', label: 'SACADIA.Manual.Open', action: 'openManual' },
+        { icon: 'fa-solid fa-book-skull', label: 'SACADIA.GmManual.Open', action: 'openGmManual', visible: () => game.user.isGM }],
     },
     form: { submitOnChange: true },
     actions: {
       openManual: () => openManual(),
+      openGmManual: () => openManual('', { gm: true }),
       refreshItems: SacadiaActorSheet.#onRefreshItems,
       changeTab: SacadiaActorSheet.#onChangeTab,
       roll: SacadiaActorSheet.#onRoll,
@@ -165,6 +169,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       flags: actor.flags,
       config: CONFIG.SACADIA,
       isCharacter: actor.type === 'character',
+      // An NPC's "Immune to": every condition and state, with the ones it has.
+      immunityChoices: actor.type === 'npc' ? [...Object.entries(CONFIG.SACADIA.conditions), ...Object.entries(CONFIG.SACADIA.simpleConditions).filter(([, c]) => c.tone === 'debuff')]
+        .map(([value, c]) => ({ value, label: game.i18n.localize(c.label), selected: actor.system.immunities.has(value) })) : [],
       isNpc: actor.type === 'npc',
       editable: this.isEditable,
       // Tab metadata, limited to tabs whose part is actually rendered (the NPC renders a subset).
@@ -1506,8 +1513,10 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
 
       if (act.type === 'attack') {
         const traitKey = act.attack.effectiveTrait;
-        let f = AbilityUse.proficientIn(this.actor, act.attack.category) ? 'd20 + @proficiency' : 'd20';
-        if (traitKey) f += ` + @${traitKey}`;
+        const printed = act.attack.toHit ?? null; // a stat block's whole to-hit
+        let f = printed !== null ? `d20 ${printed < 0 ? '-' : '+'} ${Math.abs(printed)}`
+          : AbilityUse.proficientIn(this.actor, act.attack.category) ? 'd20 + @proficiency' : 'd20';
+        if (traitKey && printed === null) f += ` + @${traitKey}`;
         if (flatToHit) f += ` + ${flatToHit}`;
         const vs = act.attack.defense
           ? ` <small>${esc(game.i18n.localize('SACADIA.Card.Vs'))} ${esc(game.i18n.localize(`SACADIA.Defense.${act.attack.defense.toUpperCase()}`))}</small>` : '';
@@ -1515,7 +1524,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       }
 
       if (act.type === 'save') {
-        const dc = act.save.dc ?? this.actor.system.checkDc?.primary ?? 10;
+        const dc = act.save.dc ?? actorCheckDc(this.actor);
         const trait = act.save.trait ? ` <small>${esc(game.i18n.localize(CONFIG.SACADIA.stats[act.save.trait]))}</small>` : '';
         rows.push(`<div class="tip-row"><span class="tip-k">${esc(game.i18n.localize('SACADIA.Activity.Save'))}${trait}</span><span class="tip-v">${esc(game.i18n.localize('SACADIA.Defense.CheckDC'))} ${esc(dc)}</span></div>`);
       }
@@ -1849,7 +1858,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     const srcUuid = srcToken?.document?.uuid;
     if (srcUuid && (this.actor.system.marks?.['targeted-foe'] ?? []).includes(srcUuid)) ctxOpts['self:resisting:from:targeted-foe'] = true;
     const items = this.actor.items.filter((i) => i.type === 'ability').map((i) => ({ name: i.name, modifiers: i.system.modifiers, id: i.flags?.sacadia?.catalogId, pickValue: i.system.pick?.kind ? (i.flags?.sacadia?.pickValue ?? '') : undefined }))
-      .concat(jewelryCheckItems([...this.actor.items]));
+      .concat(jewelryCheckItems([...this.actor.items]), statBlockCheckItems(this.actor));
     const own = foldCheckModifiers(items, ctxOpts, this.actor.system._modifierNumbers?.() ?? {});
     const spend = await promptCheckSpends(this.actor, ctxOpts);
     const proneDis = selfOpts['self:prone'] && /physical/i.test(grp) ? 1 : 0;
@@ -1906,7 +1915,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   /**
    * Paste-a-stat-block importer (NPC only): a GM pastes a monster's stats + ability list, and this
    * fills the NPC's defenses / HP / AP / Check DC / CR and creates a simple `ability` Item per listed
-   * entry — instead of hand-building each on a blank sheet. Freeform-tolerant (see #parseStatBlock).
+   * entry — instead of hand-building each on a blank sheet. Freeform-tolerant (see helpers/stat-block.mjs).
    * @this {SacadiaActorSheet}
    */
   static async #onPasteStatBlock(event, target) {
@@ -1940,125 +1949,40 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     });
     if (!text || !text.trim()) return;
 
-    const { name, update, abilities } = SacadiaActorSheet.#parseStatBlock(text);
+    const { name, update, armor, abilities } = parseStatBlock(text);
     if (name) update.name = name;
     // Nothing recognized (e.g. the wrong text was pasted) — guide, don't silently "import 0".
     if (!Object.keys(update).length && !abilities.length) {
       return ui.notifications.warn(game.i18n.localize('SACADIA.StatBlock.Nothing'));
     }
+    // The token on the map takes the size's footprint, as it would on a creature placed from the book.
+    const tiles = { minuscule: 0.5, tiny: 0.5, small: 1, medium: 1, large: 2, huge: 3, gigantic: 5, colossal: 8 }[update['system.size']];
+    if (tiles) Object.assign(update, { 'prototypeToken.width': tiles, 'prototypeToken.height': tiles });
+    if (name) update['prototypeToken.name'] = name;
     if (Object.keys(update).length) await this.actor.update(update);
-    let attacks = 0;
-    if (abilities.length) {
-      await this.actor.createEmbeddedDocuments('Item', abilities.map((a) => {
-        // An ability whose effect names an attack (`attack vs <DEF>` + `NdM`) gets a real, rollable
-        // attack activity; everything else stays prose (saves are adjudicated by the GM asking for a
-        // Resist roll). The full text is kept as the description either way.
-        const activity = SacadiaActorSheet.#parseAttack(a.desc);
-        if (activity) attacks++;
-        return {
-          name: a.name, type: 'ability',
-          system: {
-            description: a.desc, tag: 'action', costs: { ap: a.ap },
-            ...(activity ? { activities: [activity] } : {}),
-          },
-        };
-      }));
-    }
-    ui.notifications.info(game.i18n.format('SACADIA.StatBlock.Done', {
-      fields: Object.keys(update).length, abilities: abilities.length, attacks,
+    const items = abilities.map((a) => ({
+      name: a.name, type: 'ability',
+      system: {
+        description: `<p>${foundry.utils.escapeHTML(a.description)}</p>`, tag: a.tag, costs: { ap: a.ap, limbs: a.limbs }, range: a.range, activities: a.activities,
+        ...(a.usage ? { usage: a.usage } : {}),
+        ...(a.choice ? { choice: { prompt: loc('SACADIA.Ability.ChoicePrompt'), options: a.choice.map((c) => ({ value: c, label: loc(CONFIG.SACADIA.conditions[c].label) })) } } : {}),
+      },
     }));
-  }
+    // "PD 19 (3)": armor worn (a hide), so those points can be rended. The stat block's numbers already count it.
+    if (armor) items.push({ name: loc('SACADIA.StatBlock.Hide'), type: 'armor', img: 'icons/commodities/leather/scales-brown.webp', system: { equipped: true, defenses: armor } });
+    if (items.length) await this.actor.createEmbeddedDocuments('Item', items);
 
-  /**
-   * Parse a pasted stat block into an actor update + a list of abilities. Deliberately forgiving:
-   *   - Header stats are matched anywhere by keyword (`HP 34`, `AD 13 PD 12 …`, `Check DC 13`, `CR 2`),
-   *     in any order/casing, with optional `:`/`=`. An optional `Name: …` line renames the actor.
-   *   - After an `Abilities:` / `Actions:` line, each entry is `Name (NAP): effect text` (bullet and
-   *     AP optional; AP defaults to 1). Wrapped lines without their own name/AP append to the prior
-   *     entry's description.
-   * @param {string} text
-   * @returns {{name: string|null, update: object, abilities: Array<{name:string, ap:number, desc:string}>}}
-   */
-  static #parseStatBlock(text) {
-    const headerLines = [], abilityLines = [];
-    let inAbilities = false;
-    for (const raw of text.split(/\r?\n/)) {
-      if (/^\s*(abilities|actions|traits|features)\s*:?\s*$/i.test(raw)) { inAbilities = true; continue; }
-      (inAbilities ? abilityLines : headerLines).push(raw);
-    }
-    const header = headerLines.join('\n');
-    const num = (re) => { const m = header.match(re); return m ? Number(m[1]) : null; };
-
-    const update = {};
-    const hp = num(/\b(?:hp|health)\b\s*[:=]?\s*(\d+)/i);
-    const ap = num(/\bap\b\s*[:=]?\s*(\d+)/i);
-    const dc = num(/\b(?:check\s*dc|dc)\b\s*[:=]?\s*(\d+)/i);
-    const cr = num(/\bcr\b\s*[:=]?\s*(\d+)/i);
-    const speed = num(/\b(?:speed|move)\b\s*[:=]?\s*(\d+)/i);
-    if (hp != null) { update['system.health.max'] = hp; update['system.health.value'] = hp; }
-    if (speed != null) update['system.speed'] = speed;
-    if (ap != null) { update['system.ap.max'] = ap; update['system.ap.value'] = ap; }
-    for (const def of ['ad', 'pd', 'td', 'md', 'dr']) {
-      const v = num(new RegExp(`\\b${def}\\b\\s*[:=]?\\s*(\\d+)`, 'i'));
-      if (v != null) update[`system.defenses.${def}`] = v;
-    }
-    if (dc != null) update['system.checkDc'] = dc;
-    if (cr != null) update['system.cr'] = cr;
-    const nameM = header.match(/^\s*name\s*[:\-]\s*(.+)$/im);
-
-    // Abilities: bulleted / named / AP-tagged lines start a new entry; bare lines continue the prior.
-    const abilities = [];
-    let current = null;
-    for (const raw of abilityLines) {
-      const line = raw.trim();
-      if (!line) continue;
-      const bulleted = /^[-*•]/.test(line);
-      const hasAp = /\(\s*\d+\s*ap\s*\)/i.test(line);
-      const named = /^[^:]{1,40}:\s/.test(line);
-      if (!current || bulleted || hasAp || named) {
-        let body = line.replace(/^[-*•]\s*/, '');
-        let apCost = 1;
-        const apM = body.match(/\(\s*(\d+)\s*ap\s*\)/i);
-        if (apM) { apCost = Number(apM[1]); body = body.replace(apM[0], ' '); }
-        const colon = body.indexOf(':');
-        const abName = (colon >= 0 ? body.slice(0, colon) : body).replace(/\s+/g, ' ').trim();
-        const desc = colon >= 0 ? body.slice(colon + 1).trim() : '';
-        current = { name: abName || game.i18n.localize('TYPES.Item.ability'), ap: apCost, desc };
-        abilities.push(current);
-      } else {
-        current.desc = current.desc ? `${current.desc} ${line}` : line;
-      }
-    }
-
-    return { name: nameM ? nameM[1].trim() : null, update, abilities };
-  }
-
-  /**
-   * Detect a structured attack in an ability's effect text and build an attack activity, or return
-   * null (leave it as prose). Recognized shape — order-tolerant within the text:
-   *   [melee|ranged|magic] attack vs <AD|PD|TD|MD>, <count>d<size>[+<flat>] [<damage type>]
-   * e.g. "melee attack vs PD, 1d10 slashing" or "ranged attack vs PD, 2d6+2 piercing". The to-hit
-   * trait comes from the category (melee→power, ranged→finesse, magic→wiles); category defaults to
-   * melee. Requires both a target defense and a `NdM` to fire.
-   * @param {string} text
-   * @returns {object|null} an `activities[]` entry, or null.
-   */
-  static #parseAttack(text) {
-    if (!/\b(?:atk|attack)\b/i.test(text)) return null;
-    const defM = text.match(/\bvs\.?\s*(ad|pd|td|md)\b/i);
-    const diceM = text.match(/(\d+)\s*d\s*(\d+)/i);
-    if (!defM || !diceM) return null;
-    const category = (text.match(/\b(melee|ranged|magic)\b/i)?.[1] ?? 'melee').toLowerCase();
-    const defense = defM[1].toLowerCase();
-    const trait = CONFIG.SACADIA.attackCategories[category]?.trait ?? 'power';
-    const flatM = text.match(/\d+\s*d\s*\d+\s*\+\s*(\d+)/i);
-    // Damage type = the word right after the dice (or after +flat), unless it's filler.
-    const typeM = text.match(/\d+\s*d\s*\d+(?:\s*\+\s*\d+)?[\s,]+([a-z][a-z-]*)/i);
-    const stop = new Set(['damage', 'on', 'to', 'and', 'the', 'a', 'hit', 'vs', 'against']);
-    const type = typeM && !stop.has(typeM[1].toLowerCase()) ? typeM[1].toLowerCase() : '';
-    const damage = [{ count: diceM[1], denomination: Number(diceM[2]), formula: '', trait: '', type }];
-    if (flatM) damage.push({ count: '', denomination: null, formula: flatM[1], trait: '', type });
-    return { type: 'attack', label: '', attack: { category, trait, defense }, damage };
+    // What came of it, ability by ability: what the system will run, and what's left for the GM.
+    const esc = (x) => foundry.utils.escapeHTML(x);
+    const list = (rows) => `<ul>${rows.map((a) => `<li><b>${esc(a.name)}</b>${a.summary ? `: ${esc(a.summary)}` : ''}</li>`).join('')}</ul>`;
+    const [runs, byHand] = [abilities.filter((a) => a.automated), abilities.filter((a) => !a.automated)];
+    await sacDialog.wait({
+      window: { title: loc('SACADIA.StatBlock.ReportTitle') },
+      content: `<div class="statblock-report"><p>${game.i18n.format('SACADIA.StatBlock.Done', { name: esc(this.actor.name), fields: Object.keys(update).filter((k) => k.startsWith('system.')).length })}</p>`
+        + (runs.length ? `<h4>${loc('SACADIA.StatBlock.Runs')}</h4>${list(runs)}` : '')
+        + (byHand.length ? `<h4>${loc('SACADIA.StatBlock.ByHand')}</h4>${list(byHand)}<p class="hint">${loc('SACADIA.StatBlock.ByHandHint')}</p>` : '') + '</div>',
+      buttons: [{ action: 'ok', label: loc('SACADIA.StatBlock.Ok'), default: true }], rejectClose: false,
+    });
   }
 
   /* -------------------------------------------- */

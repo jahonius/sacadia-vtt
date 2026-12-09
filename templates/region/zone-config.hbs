@@ -1,0 +1,35 @@
+<section class="standard-form scrollable">
+  <p class="hint">{{localize 'SACADIA.Trap.Hint'}}</p>
+  <fieldset>
+    <legend>{{localize 'SACADIA.Trap.What'}}</legend>
+    <div class="form-group"><label>{{localize 'Name'}}</label><div class="form-fields"><input type="text" name="name" value="{{name}}"/></div></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Affects'}}</label><div class="form-fields"><select name="z.affects">{{selectOptions sides selected=z.affects}}</select></div></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.When'}}</label><div class="form-fields">
+      <label class="checkbox"><input type="checkbox" name="z.onEnter" {{checked z.onEnter}}/> {{localize 'SACADIA.Trap.OnEnter'}}</label>
+      <label class="checkbox"><input type="checkbox" name="z.onTurnStart" {{checked z.onTurnStart}}/> {{localize 'SACADIA.Trap.OnTurnStart'}}</label>
+    </div></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Once'}}</label><div class="form-fields"><input type="checkbox" name="z.once" {{checked z.once}}/></div><p class="hint">{{localize 'SACADIA.Trap.OnceHint'}}</p></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Off'}}</label><div class="form-fields"><input type="checkbox" name="disabled" {{checked disabled}}/></div></div>
+  </fieldset>
+  <fieldset>
+    <legend>{{localize 'SACADIA.Trap.Does'}}</legend>
+    <div class="form-group"><label>{{localize 'SACADIA.Card.Damage'}}</label><div class="form-fields">
+      <input type="text" name="z.damage" value="{{z.damage}}" placeholder="3d10"/>
+      <select name="z.damageType" aria-label="{{localize 'SACADIA.Damage.Type'}}">{{selectOptions damageTypes selected=z.damageType blank=(localize 'SACADIA.Trap.Untyped')}}</select>
+    </div></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Check'}}</label><div class="form-fields">
+      <select name="z.trait">{{selectOptions traits selected=z.trait blank=(localize 'SACADIA.Trap.NoCheck')}}</select>
+      <input type="number" name="z.dc" value="{{z.dc}}" min="0" placeholder="DC" aria-label="DC"/>
+    </div></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Avoid'}}</label><div class="form-fields"><select name="z.avoid">{{selectOptions avoid selected=z.avoid}}</select></div></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Gives'}}</label><div class="form-fields">
+      <select name="z.condition"><option value="">—</option>{{#each conditionGroups as |g|}}<optgroup label="{{g.label}}">{{#each g.options as |o|}}<option value="{{o.value}}" {{#if o.selected}}selected{{/if}}>{{o.text}}</option>{{/each}}</optgroup>{{/each}}</select>
+      <input type="number" name="z.level" value="{{z.level}}" min="1" aria-label="{{localize 'SACADIA.Trap.Levels'}}" data-tooltip="{{localize 'SACADIA.Trap.Levels'}}"/>
+    </div><p class="hint">{{localize 'SACADIA.Trap.GivesHint'}}</p></div>
+  </fieldset>
+  <fieldset>
+    <legend>{{localize 'SACADIA.Trap.Inside'}}</legend>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.Status'}}</label><div class="form-fields"><select name="z.insideStatus">{{selectOptions statuses selected=z.insideStatus blank="—"}}</select></div><p class="hint">{{localize 'SACADIA.Trap.StatusHint'}}</p></div>
+    <div class="form-group"><label>{{localize 'SACADIA.Trap.AttackDis'}}</label><div class="form-fields"><input type="checkbox" name="z.attackDisadvantage" {{checked z.attackDisadvantage}}/></div></div>
+  </fieldset>
+</section>

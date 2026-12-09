@@ -45,6 +45,8 @@ export function conditionImmune(actor, condition, { self = false } = {}) {
   // Legendary): immune to Fatigue from enemy effects (every save-applied Fatigue is an enemy's).
   if ((condition === 'fatigue' || condition === 'slowed') && owns('legendary_energy')) return true;
   if (condition === 'fatigue' && !self && owns('legendary_endurance')) return true;
+  // A creature's stat block (the NPC sheet's "Immune to").
+  if (actor.type === 'npc' && [...(actor.system?.immunities ?? [])].includes(condition)) return true;
   // Granted immunity (Heroism → Panic) via the `bonuses.immune.<condition>` sink.
   if ((actor.system?.bonuses?.immune?.[condition] ?? 0) > 0) return true;
   // Blood Tome (Magus): "You are immune to Hemorrhage if you are attuned to this tome."

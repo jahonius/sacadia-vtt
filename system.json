@@ -64,6 +64,17 @@
       }
     },
     {
+      "name": "gm-manual",
+      "label": "Sacadia GM Manual",
+      "path": "packs/gm-manual",
+      "type": "JournalEntry",
+      "system": "sacadia",
+      "ownership": {
+        "PLAYER": "NONE",
+        "ASSISTANT": "OWNER"
+      }
+    },
+    {
       "name": "adventures",
       "label": "Adventures",
       "path": "packs/adventures",
