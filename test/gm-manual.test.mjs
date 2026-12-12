@@ -39,6 +39,12 @@ test("gm manual: pages it sends you to exist", () => {
   for (const t of ["Running the Game", "Building an Enemy", "Enemy Abilities", "Custom Effects", "Combats", "Maps, Traps and Zones", "Reusing and Sharing"]) assert.ok(titles.has(t), t);
 });
 
+test("gm manual: the Prep Check is documented, with the macro that opens it", () => {
+  const combats = read("src/gm-manual/06-combats.md");
+  assert.match(combats, /## The Prep Check/);
+  assert.match(combats, /game\.sacadia\.prepCheck\(\)/);
+});
+
 test("the breach: What Runs Itself puts every demon's abilities on the right side", () => {
   const breach = JSON.parse(read("src/packs/adventures/651aa148f4a87cf6-the-breach.json"));
   const text = read("src/adventures/the-breach/journal/gm/08-what-runs-itself.md");

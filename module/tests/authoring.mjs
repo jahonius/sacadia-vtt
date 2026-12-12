@@ -324,6 +324,32 @@ export function registerAuthoring(quench) {
         await sheet.close({ animate: false });
       });
 
+      it('the Prep Check reads a scene and lists what isn\'t ready, changing nothing', async () => {
+        const hero = await fx.actor('Stray', 'character', { level: 5 }); // placed Neutral below: a hero on no side
+        const foe = await fx.actor('Ragged Imp', 'npc');
+        await foe.createEmbeddedDocuments('Item', [
+          { name: 'Wild Swing', type: 'ability', system: { activities: [{ type: 'attack', attack: { category: 'melee', defense: 'pd', toHit: null } }] } },
+          { name: 'Menacing', type: 'ability', system: { tag: 'passive', activities: [] } },
+        ]);
+        const { scene } = await arena(fx, [['hero', hero, 200, 200, 0], ['foe', foe, 400, 200, 0]]); // both Neutral: no side set
+        // A trap that rolls a check but names no DC, with no caster to lend one.
+        await scene.createEmbeddedDocuments('Region', [{ name: 'Snare', shapes: [{ type: 'rectangle', x: 900, y: 0, width: 100, height: 1400 }],
+          behaviors: [{ type: 'zone', name: 'Snare', system: { label: 'Snare', effect: { affects: 'all', check: { trait: 'finesse' } } } }] }]);
+
+        const snapshot = () => JSON.stringify([hero.toObject(), foe.toObject(), ...scene.regions.map((r) => r.toObject())]);
+        const before = snapshot();
+        const app = await game.sacadia.prepCheck(scene);
+        await until(() => app.rendered && app.element?.querySelector('.pc-findings'), { what: 'the Prep Check' });
+        const text = app.element.textContent.replace(/\s+/g, ' ');
+        assert.match(text, /Attacks with no to-hit[^]*Ragged Imp — Wild Swing/, 'the attack that would roll at +0');
+        assert.match(text, /Enemies with no side set[^]*Ragged Imp/, 'the foe left Neutral');
+        assert.match(text, /Heroes not on the players' side[^]*Stray \(Neutral\)/, 'the hero on no side');
+        assert.match(text, /Traps with a check but no DC[^]*Snare/, 'the trap with nothing to roll against');
+        assert.match(text, /Ragged Imp — Menacing/, 'the text-only ability it will run by hand');
+        await app.close({ animate: false });
+        assert.equal(snapshot(), before, 'the Prep Check changed nothing');
+      });
+
       it('nothing logged an error', () => {
         assert.equal(errors.errors.filter((e) => !/AssertionError|timed out waiting/.test(e)).map((e) => e.slice(0, 300)).join('\n---\n'), '');
       });

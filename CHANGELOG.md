@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.16
+
+A Prep Check for the GM.
+
+- **The Prep Check** reads a scene and lists what isn't ready to run, before the session or between fights. Open it on a
+  scene from a macro with `game.sacadia.prepCheck()`. It only reads — it changes nothing — and flags: players with no
+  character and tokens with no actor; heroes not on the players' side and enemies left Neutral (a Neutral creature is on
+  neither side, so targeting and side-based traps skip it); attacks with no to-hit (they would roll at +0); and traps that
+  roll a check but name no DC, or do nothing yet. Below the warnings it lists, as a heads-up, the abilities the GM runs by
+  hand (the "Yours to run" side). **Scan again** after a fix, and **Copy for the Prep Tracker** puts the list on the
+  clipboard. The GM Manual's *Combats* page documents it.
+
 ## 0.3.15
 
 More from Augur: Nexus and Augur: Fantasy.

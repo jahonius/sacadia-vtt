@@ -32,6 +32,24 @@ Ten minutes on a scratch scene finds nearly everything. With one hero and the ne
 - Press **Next Turn** twice. Do the limits reset when they should?
 - Then set the creature's Health back to full and delete the test combat.
 
+## The Prep Check
+
+With the scene open, run the **Prep Check** from a macro with `game.sacadia.prepCheck()` (it reads the scene you're
+viewing). It only reads — it changes nothing — and lists what isn't ready to run:
+
+- **Players with no character,** and **tokens with no actor** behind them.
+- **Sides.** The combat automation reads friend from foe off each token's disposition, so it flags a **hero not set to
+  the players' side (Friendly)** and an **enemy left Neutral** (a Neutral creature is on neither side, and targeting and
+  side-based traps skip it). A creature set to the players' side is listed too, in case a foe is on the wrong side.
+- **Attacks with no to-hit** — they would roll at +0. Give the attack a to-hit, or rebuild the creature with Paste Stat
+  Block.
+- **Traps with a check but no DC** (and no caster to lend one): there's nothing to roll against. And **traps that do
+  nothing yet.**
+
+Below the warnings it lists, as a heads-up rather than a fault, the **abilities you run by hand** — the ones with no
+activities, the "Yours to run" side of each creature. Fix something, press **Scan again**, and **Copy for the Prep
+Tracker** puts the whole list on your clipboard to paste into your prep notes.
+
 ## A fight that moves
 
 What makes an encounter interesting is mostly outside the stat block. *The Breach* is one creature with five abilities, and

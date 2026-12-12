@@ -1028,6 +1028,109 @@
   color: var(--sac-gold);
 }
 
+.application.sacadia-prep .window-content {
+  padding: 0.7rem 0.85rem 0.85rem;
+}
+.application.sacadia-prep .prep-check {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.application.sacadia-prep .pc-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.application.sacadia-prep .pc-summary i {
+  color: var(--sac-gold);
+}
+.application.sacadia-prep .pc-summary.warn {
+  color: var(--sac-blood);
+}
+.application.sacadia-prep .pc-summary.warn i {
+  color: var(--sac-blood);
+}
+.application.sacadia-prep .pc-findings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.application.sacadia-prep .pc-finding {
+  padding: 0.45rem 0.6rem 0.5rem;
+  border: 1px solid var(--sac-line);
+  border-left-width: 3px;
+  border-radius: 5px;
+  background: var(--sac-panel);
+}
+.application.sacadia-prep .pc-finding.warn {
+  border-left-color: var(--sac-blood);
+}
+.application.sacadia-prep .pc-finding.note {
+  border-left-color: var(--sac-gold-lo);
+}
+.application.sacadia-prep .pc-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.application.sacadia-prep .pc-head b {
+  font-family: var(--sac-font-display);
+}
+.application.sacadia-prep .pc-head i {
+  color: var(--sac-gold);
+}
+.application.sacadia-prep .pc-head .pc-count {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--sac-dim);
+  font-variant-numeric: lining-nums tabular-nums;
+  border: 1px solid var(--sac-line);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+}
+.application.sacadia-prep .pc-finding.warn .pc-head i {
+  color: var(--sac-blood);
+}
+.application.sacadia-prep .pc-items {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-prep .pc-items li {
+  margin: 0.1rem 0;
+}
+.application.sacadia-prep .pc-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.76rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-prep .pc-footer {
+  display: flex;
+  gap: 0.5rem;
+}
+.application.sacadia-prep .pc-footer button {
+  flex: 1 1 auto;
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  background: var(--sac-panel);
+  border: 1px solid var(--sac-line-strong);
+  border-radius: 4px;
+  color: var(--sac-text);
+  font-size: 0.85rem;
+}
+.application.sacadia-prep .pc-footer button i {
+  color: var(--sac-dim);
+}
+.application.sacadia-prep .pc-footer button:hover {
+  border-color: var(--sac-gold-lo);
+  background: rgba(212, 165, 60, 0.1);
+}
+
 /* Styles limited to sacadia sheets */
 .sacadia {
   /* ============================================================
