@@ -4,9 +4,10 @@
  * the scene's flags and draws them.
  *
  * A building lives in the hex map's `buildings` (`flags.sacadia.hexMap.buildings`), keyed on a minted id of its own:
- *   buildings: { buildingId: { hex: hexId, type, name, hidden } }
+ *   buildings: { buildingId: { hex: hexId, type, name, hidden, city? } }
  * It sits in a hex by the hex's id, never its offset, so a re-gridded map carries it along; a hex left without a cell
- * keeps its buildings, undrawn. Roads (phase 4) and cities' Pop and food (phase 5) will key on the building's id.
+ * keeps its buildings, undrawn. Roads (phase 4) key on the building's id. A building of a city type (phase 5) keeps its
+ * stats and its Augur: Nexus Location in `city` (helpers/hex-cities.mjs).
  *
  * Types are registered, like hex properties: the designer's rules can add them without migrations.
  */
@@ -19,11 +20,13 @@ const TYPES = new Map();
  * @param {object} [def]
  * @param {string} [def.label]  An i18n key or text.
  * @param {string} [def.icon]   The symbol on the map: an image path (Foundry's `icons/svg/…` are white on clear).
+ * @param {boolean} [def.city]  Whether a building of this type is a city: it has the city stats (Pop, food…) and may
+ *   stand for a Location in Augur: Nexus (helpers/hex-cities.mjs).
  * @param {number} [def.order]  Its place in the lists (registration order by default).
  */
 export function registerBuildingType(key, def = {}) {
   if (!/^[A-Za-z]\w*$/.test(key)) throw new Error(`building type "${key}" must be a plain word`);
-  const type = { key, label: def.label ?? key, icon: def.icon ?? 'icons/svg/house.svg',
+  const type = { key, label: def.label ?? key, icon: def.icon ?? 'icons/svg/house.svg', city: def.city === true,
     order: def.order ?? (TYPES.get(key)?.order ?? TYPES.size) };
   TYPES.set(key, type);
   return type;

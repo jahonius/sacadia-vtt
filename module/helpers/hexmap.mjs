@@ -16,42 +16,94 @@
  * so the designer's rules can add and change them without migrations.
  */
 
-const PROPERTIES = new Map();
 const TYPES = new Set(['number', 'string', 'boolean']);
 
 /**
- * Register a hex property (or replace one with the same key).
- * @param {string} key  A plain word (it's a key in the scene's flags: no dots).
- * @param {object} [def]
- * @param {string} [def.label]  An i18n key or text.
- * @param {string} [def.hint]   An i18n key or text.
- * @param {'number'|'string'|'boolean'} [def.type]
- * @param {*} [def.base]        The base value of a hex nobody has set.
- * @param {number} [def.min] @param {number} [def.max] @param {number} [def.step]  For numbers.
- * @param {(ctx: {hex: object, base: *, hexes: object[], buildings: object[], roads: object[], cities: object[]}) => *} [def.derive]
- *   The rule: the derived value from the hex, its base and the rest of the map. Returning undefined keeps the base.
- * @param {() => Array<{value: string, label: string, color?: string}>} [def.choices]  For strings: what the value may
- *   be (the inspector offers a list). Asked each time, so the list can follow the world (Augur: Nexus's organizations).
- * @param {number} [def.order]  Its place in the inspector (registration order by default).
+ * A registry of properties, each with a base, a rule and a pin: the hexes' here, the cities' stats in hex-cities.mjs.
+ * @param {string} kind  What they're called in errors ("hex property").
  */
-export function registerHexProperty(key, def = {}) {
-  if (!/^[A-Za-z]\w*$/.test(key)) throw new Error(`hex property key "${key}" must be a plain word`);
-  const type = def.type ?? 'number';
-  if (!TYPES.has(type)) throw new Error(`hex property "${key}": unknown type "${type}"`);
-  const base = def.base ?? (type === 'number' ? 0 : type === 'boolean' ? false : '');
-  const prop = { key, label: def.label ?? key, hint: def.hint ?? '', type, base, min: def.min, max: def.max, step: def.step,
-    derive: typeof def.derive === 'function' ? def.derive : null,
-    choices: type === 'string' && typeof def.choices === 'function' ? def.choices : null,
-    order: def.order ?? (PROPERTIES.get(key)?.order ?? PROPERTIES.size) };
-  PROPERTIES.set(key, prop);
-  return prop;
+export function propertyRegistry(kind) {
+  const defs = new Map();
+  return {
+    /**
+     * Register a property (or replace one with the same key).
+     * @param {string} key  A plain word (it's a key in the scene's flags: no dots).
+     * @param {object} [def]
+     * @param {string} [def.label]  An i18n key or text.
+     * @param {string} [def.hint]   An i18n key or text.
+     * @param {'number'|'string'|'boolean'} [def.type]
+     * @param {*} [def.base]        The base value of a record nobody has set.
+     * @param {number} [def.min] @param {number} [def.max] @param {number} [def.step]  For numbers.
+     * @param {(ctx: object) => *} [def.derive]  The rule: the derived value from the record, its base and the rest of
+     *   the map (what it's given is the registry's to say). Returning undefined keeps the base.
+     * @param {() => Array<{value: string, label: string, color?: string}>} [def.choices]  For strings: what the value
+     *   may be (the inspector offers a list). Asked each time, so the list can follow the world.
+     * @param {number} [def.order]  Its place in the inspector (registration order by default).
+     */
+    register(key, def = {}) {
+      if (!/^[A-Za-z]\w*$/.test(key)) throw new Error(`${kind} key "${key}" must be a plain word`);
+      const type = def.type ?? 'number';
+      if (!TYPES.has(type)) throw new Error(`${kind} "${key}": unknown type "${type}"`);
+      const base = def.base ?? (type === 'number' ? 0 : type === 'boolean' ? false : '');
+      const prop = { key, label: def.label ?? key, hint: def.hint ?? '', type, base, min: def.min, max: def.max, step: def.step,
+        derive: typeof def.derive === 'function' ? def.derive : null,
+        choices: type === 'string' && typeof def.choices === 'function' ? def.choices : null,
+        order: def.order ?? (defs.get(key)?.order ?? defs.size) };
+      defs.set(key, prop);
+      return prop;
+    },
+    /** Remove a registered property (its stored values stay on the maps, unread). */
+    unregister: (key) => defs.delete(key),
+    /** The registered properties, in inspector order. */
+    list: () => [...defs.values()].sort((a, b) => a.order - b.order),
+    has: (key) => defs.has(key),
+  };
 }
 
+/**
+ * A record's properties, resolved: for each, the base (stored, or the property's own), the derived value (its rule's, or
+ * the base), the pin (the GM's override, if any) and the value that counts (the pin, else the derived value). A rule that
+ * throws leaves the base and reports the error, so one bad rule can't break the map.
+ * @param {object[]} props  The registry's properties (its `list()`).
+ * @param {{base?: object, pins?: object}} record
+ * @param {object} args  What each rule is given, besides its `base`.
+ */
+export function resolveProps(props, record, args) {
+  const out = {};
+  for (const p of props) {
+    const stored = !!record.base && Object.hasOwn(record.base, p.key);
+    const base = stored ? record.base[p.key] : p.base;
+    let derived = base;
+    let error = null;
+    if (p.derive) {
+      try {
+        const v = p.derive({ ...args, base });
+        if (v !== undefined) derived = coerce(p, v);
+      } catch (err) { error = err?.message ?? String(err); }
+    }
+    const pinned = !!record.pins && Object.hasOwn(record.pins, p.key);
+    out[p.key] = { base, stored, derived, pinned, pin: pinned ? record.pins[p.key] : null, value: pinned ? record.pins[p.key] : derived, error };
+  }
+  return out;
+}
+
+/** Just the values that count, from resolved properties: `{ <property>: value }`. */
+export const valuesOf = (resolved) => Object.fromEntries(Object.entries(resolved ?? {}).map(([k, r]) => [k, r.value]));
+
+const HEX = propertyRegistry('hex property');
+
+/**
+ * Register a hex property (or replace one with the same key); see propertyRegistry for `def`. A hex property's rule is
+ * given `{ hex, base, hexes, buildings, roads, cities, grid }` (mapContext): the hex, its base, every hex record on the
+ * map, and the rest of the map.
+ */
+export const registerHexProperty = (key, def) => HEX.register(key, def);
+
 /** Remove a registered property (its stored values stay on the maps, unread). */
-export const unregisterHexProperty = (key) => PROPERTIES.delete(key);
+export const unregisterHexProperty = (key) => HEX.unregister(key);
 
 /** The registered properties, in inspector order. */
-export const hexProperties = () => [...PROPERTIES.values()].sort((a, b) => a.order - b.order);
+export const hexProperties = () => HEX.list();
 
 /** A raw value (a form field, a rule's result) as the property's type, numbers kept within min and max. */
 export function coerce(prop, raw) {
@@ -75,47 +127,33 @@ export function parseOffsetKey(key) {
 export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {}, roads: {} });
 
 /**
- * What the rules see of the map besides its hexes: its buildings (each with its id and its hex's id); its roads, which
- * need the grid to know the cells they cross, so the caller gives them (rules/city/store.mjs mapContextOf: each road's
- * course, helpers/hex-roads.mjs); and the cities to come (phase 5). `extra` overrides any of them.
+ * What the rules see of the map besides its hexes, all given by the caller but the buildings (rules/city/store.mjs
+ * mapContextOf gives the rest): the buildings (each with its id and its hex's id); the roads, which need the grid to know
+ * the cells they cross (each road's course, helpers/hex-roads.mjs); the cities (helpers/hex-cities.mjs cityList: their
+ * stored data, base and pins, never their derived stats, which are worked out from the hexes); and `grid`, the map's
+ * grid for rules that look around a hex (`neighbors(offset)`, `distance(a, b)` in hexes; null when not given).
+ * `extra` overrides any of them.
  */
 export const mapContext = (map, extra = {}) => ({
-  buildings: Object.entries(map?.buildings ?? {}).map(([id, b]) => ({ id, ...b })), roads: [], cities: [], ...extra,
+  buildings: Object.entries(map?.buildings ?? {}).map(([id, b]) => ({ id, ...b })), roads: [], cities: [], grid: null, ...extra,
 });
 
 /**
- * One hex's properties, resolved: for each, the base (stored, or the property's own), the derived value (its rule's, or the
- * base), the pin (the GM's override, if any) and the value that counts (the pin, else the derived value). A rule that throws
- * leaves the base and reports the error, so one bad rule can't break the map.
+ * One hex's properties, resolved (resolveProps).
  * @param {object} hex  A record (`{ id, i, j, base, pins }`), or a blank one for a cell with no data yet.
  * @param {object[]} hexes  Every hex on the map (records with their ids), for rules that look around.
- * @param {object} [context]  The rest of the map (mapContext): buildings, roads, cities.
+ * @param {object} [context]  The rest of the map (mapContext): buildings, roads, cities, grid.
  */
-export function resolveHex(hex, hexes = [], { buildings = [], roads = [], cities = [] } = {}) {
-  const out = {};
-  for (const p of hexProperties()) {
-    const stored = !!hex.base && Object.hasOwn(hex.base, p.key);
-    const base = stored ? hex.base[p.key] : p.base;
-    let derived = base;
-    let error = null;
-    if (p.derive) {
-      try {
-        const v = p.derive({ hex, base, hexes, buildings, roads, cities });
-        if (v !== undefined) derived = coerce(p, v);
-      } catch (err) { error = err?.message ?? String(err); }
-    }
-    const pinned = !!hex.pins && Object.hasOwn(hex.pins, p.key);
-    out[p.key] = { base, stored, derived, pinned, pin: pinned ? hex.pins[p.key] : null, value: pinned ? hex.pins[p.key] : derived, error };
-  }
-  return out;
+export function resolveHex(hex, hexes = [], { buildings = [], roads = [], cities = [], grid = null } = {}) {
+  return resolveProps(hexProperties(), hex, { hex, hexes, buildings, roads, cities, grid });
 }
 
 /** The map's hex records as a list, each with its id. */
 export const hexList = (map) => Object.entries(map?.hexes ?? {}).map(([id, h]) => ({ id, ...h }));
 
 /**
- * Every hex on the map, resolved (resolveHex): a Map of hex id → its properties. The rules see the map's buildings; roads
- * and cities arrive with phases 4 and 5 (empty lists until then), but the pipeline is the one they'll use.
+ * Every hex on the map, resolved (resolveHex): a Map of hex id → its properties. The rules see the map's buildings, and
+ * whatever else of the map the caller gives (mapContext: roads, cities, grid).
  */
 export function resolveHexes(map, context = {}) {
   const hexes = hexList(map);
@@ -132,7 +170,7 @@ export function resolveHexes(map, context = {}) {
  */
 export function territories(map, key, context = {}) {
   const out = new Map();
-  if (!PROPERTIES.has(key)) return out;
+  if (!HEX.has(key)) return out;
   const hexes = hexList(map);
   const ctx = mapContext(map, context);
   for (const h of hexes) {

@@ -45,6 +45,16 @@
     button { flex: 0 0 auto; }
     &.hidden-building .hx-building-icon { opacity: 0.5; } }
 
+  // A city's stats and its Augur: Nexus Location (phase 5), set in under its building's row.
+  .hx-city { display: flex; flex-direction: column; gap: 0.3rem; margin: 0 0 0.2rem 2rem; padding-left: 0.5rem;
+    border-left: 2px solid var(--sac-line-strong);
+    .hx-props tbody th { font-weight: 600; } }
+  .hx-city-location { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;
+    > i { flex: 0 0 1.2rem; text-align: center; color: var(--sac-gold); }
+    select { flex: 1 1 auto; min-width: 0; }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    button { flex: 0 0 auto; } }
+
   // The roads that cross the hex (phase 4): which buildings each joins, and its remove button.
   .hx-roads { display: flex; flex-direction: column; gap: 0.3rem;
     h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);

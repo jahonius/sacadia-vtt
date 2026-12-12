@@ -6,20 +6,28 @@
  * Augur: Nexus's (factions.mjs), so owners need Nexus; the rest works without it. Phase 3: buildings in hexes (a mine, a
  * logging site, a city), each a symbol with a name on the map, for everyone unless hidden. Phase 4: roads between
  * buildings, laid with the GM's road tool through the hexes clicked, drawn dashed; a property's rule sees each road with
- * the cells it crosses. It's all off until the world setting turns it on (the GM's scene control appears then).
+ * the cells it crosses. Phase 5: cities (buildings of a city type) with stats, Pop and food first, set and pinned in the
+ * inspector like a hex's properties; with Augur: Nexus, each may stand for one of its Locations (locations.mjs), whose
+ * dossier then shows the city on its map. It's all off until the world setting turns it on (the GM's scene control
+ * appears then).
  *
- * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })` and
- * building types with `game.sacadia.city.registerBuildingType(key, { label, icon })`. A rule's `derive` gets
- * `{ hex, base, hexes, buildings, roads, cities }`.
+ * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })`, city
+ * stats with `registerCityStat` (the same shape), and building types with `registerBuildingType(key, { label, icon,
+ * city })`. A hex rule's `derive` gets `{ hex, base, hexes, buildings, roads, cities, grid }`, a city stat's `{ city,
+ * base, hex, hexes, buildings, roads, cities, grid }` (helpers/hexmap.mjs and helpers/hex-cities.mjs say what each is).
  */
 import { hexProperties, registerHexProperty, resolveHexes, territories, unregisterHexProperty } from '../../helpers/hexmap.mjs';
 import { buildingList, buildingTypes, registerBuildingType, unregisterBuildingType } from '../../helpers/hex-buildings.mjs';
 import { roadList } from '../../helpers/hex-roads.mjs';
-import { addBuilding, addRoad, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, mapContextOf, moveBuilding, pinHex, placeHex,
-  removeBuilding, removeRoad, roadCoursesOf, setHexBase, unpinHex, updateBuilding } from './store.mjs';
+import { citiesAt, cityList, cityStats, registerCityStat, unregisterCityStat } from '../../helpers/hex-cities.mjs';
+import { addBuilding, addRoad, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf, moveBuilding, pinCity, pinHex,
+  placeHex, removeBuilding, removeRoad, resolveMapOf, roadCoursesOf, setCityBase, setHexBase, unpinCity, unpinHex, updateBuilding } from './store.mjs';
 import { HexLayer, OWNER, buildingView, roadView, territoryView } from './hex-layer.mjs';
 import { faction, factions, loadFactions, nexusActive } from './factions.mjs';
+import { loadLocations, location, locations, registerCityAction } from './locations.mjs';
 import { HexInspector } from './hex-inspector.mjs';
+
+const loc = (k) => game.i18n.localize(k);
 
 /** The properties the designer named first. Their rules are stubs until the designer's rules arrive; the pipeline is the real one. */
 function registerFirstProperties() {
@@ -44,7 +52,40 @@ function registerFirstProperties() {
 function registerFirstBuildingTypes() {
   registerBuildingType('mine', { label: 'SACADIA.City.Building.Mine', icon: 'icons/svg/cave.svg' });
   registerBuildingType('loggingSite', { label: 'SACADIA.City.Building.LoggingSite', icon: 'icons/svg/oak.svg' });
-  registerBuildingType('city', { label: 'SACADIA.City.Building.City', icon: 'icons/svg/city.svg' });
+  registerBuildingType('city', { label: 'SACADIA.City.Building.City', icon: 'icons/svg/city.svg', city: true });
+}
+
+/** The city stats the designer named first. No rules yet: each is the GM's base until the designer's rules arrive. */
+function registerFirstCityStats() {
+  registerCityStat('pop', { label: 'SACADIA.City.Stat.Pop', hint: 'SACADIA.City.Stat.PopHint', min: 0, step: 1 });
+  registerCityStat('food', { label: 'SACADIA.City.Stat.Food', hint: 'SACADIA.City.Stat.FoodHint' });
+}
+
+/** Every city, on every scene, that stands for a Nexus Location (none while City Building is off). */
+function citiesFor(locationId) {
+  if (!game.settings.get('sacadia', 'cityBuilding')) return [];
+  return game.scenes.contents.filter((s) => s.flags?.sacadia?.hexMap?.buildings)
+    .flatMap((scene) => citiesAt(hexMapOf(scene), locationId).map((city) => ({ scene, city })));
+}
+
+/** A city's stats in a line ("Pop 1,200 · Food 40"). */
+function statsLine(scene, id) {
+  const stats = resolveMapOf(scene).cities.get(id) ?? {};
+  const shown = (v) => (typeof v === 'number' ? v.toLocaleString(game.i18n.lang) : typeof v === 'boolean' ? (v ? '✓' : '—') : String(v ?? ''));
+  return cityStats().map((s) => `${loc(s.label)} ${shown(stats[s.key]?.value)}`).join(' · ');
+}
+
+/** Show a city on its map, for the GM: its scene viewed, the hex control on, the inspector on its hex. */
+async function showCity(id, scene = canvas.scene) {
+  if (!game.user.isGM || !game.settings.get('sacadia', 'cityBuilding')) return null;
+  const city = cityList(hexMapOf(scene)).find((c) => c.id === id);
+  const h = city && hexMapOf(scene).hexes[city.hex];
+  if (h?.i == null || h?.j == null) return ui.notifications.warn(loc('SACADIA.City.NotOnMap'));
+  if (canvas.scene?.id !== scene.id) await scene.view();
+  await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+  const c = hexGridOf(scene).getCenterPoint(h);
+  canvas.animatePan({ x: c.x, y: c.y });
+  return canvas.sacadiaHexes?.select({ i: h.i, j: h.j });
 }
 
 /** Draw the hex layer and the inspector again (the map, the setting or an organization changed). */
@@ -74,6 +115,7 @@ export function registerCityBuilding() {
   CONFIG.Canvas.layers.sacadiaHexes = { layerClass: HexLayer, group: 'interface' };
   registerFirstProperties();
   registerFirstBuildingTypes();
+  registerFirstCityStats();
 
   game.sacadia.city = {
     registerHexProperty,
@@ -120,6 +162,22 @@ export function registerCityBuilding() {
     removeRoad: (id, scene = canvas.scene) => removeRoad(scene, id),
     /** What a user sees of the roads (one to a hidden building for the GM only), the points each is drawn through. */
     roadView: (scene = canvas.scene, user = game.user) => roadView(scene, user),
+    registerCityStat,
+    unregisterCityStat,
+    cityStats,
+    /** The map's cities as stored ({ id, hex, type, name, hidden, location, base, pins }; the id is the building's). */
+    cities: (scene = canvas.scene) => cityList(hexMapOf(scene)),
+    /** Every city's stats resolved (base, derived, pin, value): a Map of its id → its stats. */
+    resolveCities: (scene = canvas.scene) => resolveMapOf(scene).cities,
+    setCityBase: (id, values, scene = canvas.scene) => setCityBase(scene, id, values),
+    pinCity: (id, key, value, scene = canvas.scene) => pinCity(scene, id, key, value),
+    unpinCity: (id, key, scene = canvas.scene) => unpinCity(scene, id, key),
+    /** Say which Augur: Nexus Location (its id; '' for none) a city stands for. */
+    linkCity: (id, locationId, scene = canvas.scene) => linkCity(scene, id, locationId, { name: location(locationId)?.name }),
+    /** Augur: Nexus's Locations ({ id, name, kind }), for cities to stand for. */
+    locations: () => locations(),
+    /** Show a city on its map (the GM's): the inspector on its hex. */
+    showCity: (id, scene = canvas.scene) => showCity(id, scene),
   };
 
   // The map changed: draw the overlay and the inspector again.
@@ -128,7 +186,13 @@ export function registerCityBuilding() {
   });
   // Nexus's organizations load with the world; when one changes (its color, its name, who may see it, or it's gone),
   // its hexes change with it, on every client.
-  Hooks.once('ready', async () => { if (await loadFactions()) redraw(); });
+  Hooks.once('ready', async () => {
+    const [orgs, places] = await Promise.all([loadFactions(), loadLocations()]);
+    // A Location a city stands for: its dossier shows the GM the city, and its stats.
+    if (places) registerCityAction(citiesFor, ({ scene, city }) => game.i18n.format('SACADIA.City.NexusAction',
+      { name: city.name || scene.name, stats: statsLine(scene, city.id) }), ({ scene, city }) => showCity(city.id, scene));
+    if (orgs || places) redraw();
+  });
   for (const hook of ['augurNexusCampaignEntitiesChanged', 'augurNexusCampaignEntityVisibilityChanged']) {
     Hooks.on(hook, () => redraw());
   }

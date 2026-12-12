@@ -6,8 +6,10 @@
  * color, for everyone who may see it, and follow it when it changes or goes. Phase 3: buildings in hexes, added, renamed,
  * hidden and removed in the inspector, drawn with their names, carried along when the grid changes. Phase 4: roads laid
  * between buildings with the road tool and the real mouse, drawn dashed, seen by the rules, listed and removed in the
- * inspector, carried along when the grid changes. Everything it makes is deleted afterwards, its organizations too, and
- * the setting is put back as it was.
+ * inspector, carried along when the grid changes. Phase 5: cities' stats set and pinned in the inspector, rules that see
+ * the hexes around a city (and hexes' rules that see the cities), and with Nexus each city standing for a Location, made
+ * or picked in the inspector, whose dossier shows the city. Everything it makes is deleted afterwards, its organizations
+ * and Locations too, and the setting is put back as it was.
  */
 import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
 
@@ -54,7 +56,8 @@ export function registerCity(quench) {
           grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
         await scrollingTextDone();
         await scene.view();
-        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 20000, what: 'the canvas' });
+        // A fresh world's first scene can take a while to draw (its shaders compile first).
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 45000, what: 'the canvas' });
       });
       after(async () => {
         await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
@@ -543,6 +546,8 @@ export function registerCity(quench) {
       // A click on the canvas with the real mouse, where the board shows (Quench run by hand: as the road tool takes it).
       const click = async (p, button = 'left') => {
         if (!window.__quenchMouse) return button === 'left' ? layer().roadClick(p) : layer().cancelRoad();
+        // Foundry's welcome tour starts a while after a fresh world's first load, its overlay over the board.
+        if (foundry.nue?.Tour?.tourInProgress) await foundry.nue.Tour.activeTour?.exit();
         const c = canvas.clientCoordinatesFromCanvas(p);
         assert.equal(document.elementFromPoint(c.x, c.y), canvas.app.view, `the board shows at (${Math.round(c.x)}, ${Math.round(c.y)})`);
         await window.__quenchMouse([['move', c.x, c.y, { steps: 4 }], ['down', { button }], ['up', { button }]]);
@@ -736,6 +741,279 @@ export function registerCity(quench) {
         await until(() => layer().drawnRoads.length === 0, { what: 'the roads to go' });
         await game.settings.set('sacadia', 'cityBuilding', true);
         await until(() => layer().drawnRoads.length === 1, { what: 'them to come back' });
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
+
+    describe('City Building: cities', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, wasOn, scene, city, mine;
+      const api = () => game.sacadia.city;
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const field = (name) => inspector()?.querySelector(`[name="${name}"]`);
+      const change = (name, value) => {
+        const input = field(name);
+        if (input.type === 'checkbox') input.checked = value;
+        else input.value = String(value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const hexId = (offset) => api().hexAt(offset, scene).id;
+      const stored = () => api().hexMap(scene).buildings[city].city ?? {};
+      const kish = () => api().cities(scene).find((c) => c.id === city);
+      const A = { i: 4, j: 4 };
+      const B = { i: 4, j: 5 }; // A's neighbour in the same row
+      const F = { i: 8, j: 9 }; // far off
+
+      before(async () => {
+        fx.start();
+        errors = recordErrors();
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Cities`, width: 1200, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && canvas.sacadiaHexes, { timeout: 20000, what: 'the canvas' });
+        city = await api().addBuilding(A, { type: 'city', name: 'Kish' }, scene);
+        mine = await api().addBuilding(A, { type: 'mine', name: 'Deepdelve' }, scene);
+      });
+      after(async () => {
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        api().unregisterHexProperty('quenchFarmland');
+        api().unregisterHexProperty('quenchCrowded');
+        api().unregisterCityStat('quenchHarvest');
+        canvas.tokens?.activate();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('a city shows its Pop and food under it in the inspector; a mine has none', async () => {
+        await api().inspect(A, scene);
+        await until(() => field(`cities.${city}.base.pop`), { what: 'the city\'s stats' });
+        assert.exists(field(`cities.${city}.base.food`));
+        assert.notExists(inspector().querySelector(`.hx-city[data-building-id="${mine}"]`), 'the mine has no stats');
+        assert.deepEqual(api().cities(scene).map((c) => c.id), [city]);
+        // The Location row is there only when Augur: Nexus has Locations.
+        assert.equal(!!field(`cities.${city}.location`), !!game.modules.get('augur-nexus')?.active);
+      });
+
+      it('setting Pop and pinning food in the inspector records them on the city, not the hex', async () => {
+        change(`cities.${city}.base.pop`, 1200);
+        await until(() => stored().base?.pop === 1200, { what: 'Pop' });
+        await until(() => field(`cities.${city}.pinned.food`), { what: 'the inspector to catch up' });
+        change(`cities.${city}.pinned.food`, true);
+        await until(() => stored().pins?.food === 0, { what: 'food pinned at its derived value' });
+        await until(() => field(`cities.${city}.pin.food`) && !field(`cities.${city}.pin.food`).disabled, { what: 'the pin field' });
+        change(`cities.${city}.pin.food`, 40);
+        await until(() => stored().pins?.food === 40, { what: 'the pin\'s value' });
+        const stats = api().resolveCities(scene).get(city);
+        assert.deepEqual([stats.pop.value, stats.food.value, stats.food.pinned], [1200, 40, true]);
+        assert.deepEqual(api().hexAt(A, scene).base, {}, 'the hex has no values of its own');
+        await until(() => field(`cities.${city}.pinned.food`)?.checked, { what: 'the inspector to catch up' });
+        change(`cities.${city}.pinned.food`, false);
+        await until(() => !Object.hasOwn(stored().pins ?? {}, 'food'), { what: 'the pin to come off' });
+        assert.deepEqual(kish().base, { pop: 1200 });
+      });
+
+      it('a city stat\'s rule sees the hexes\' values, and the grid to look around with', async () => {
+        api().registerHexProperty('quenchFarmland', { label: 'Farmland', min: 0 });
+        await api().setHexBase(A, { quenchFarmland: 1 }, scene);
+        await api().setHexBase(B, { quenchFarmland: 2 }, scene);
+        await api().setHexBase(F, { quenchFarmland: 9 }, scene);
+        // The harvest: the farmland of the city's hex and those beside it.
+        api().registerCityStat('quenchHarvest', { label: 'Harvest',
+          derive: ({ hex, hexes, grid }) => hexes.filter((h) => grid.distance(hex, h) <= 1).reduce((n, h) => n + h.values.quenchFarmland, 0) });
+        assert.equal(api().resolveCities(scene).get(city).quenchHarvest.value, 3, '1 at home, 2 next door, none from far off');
+        await api().inspect(A, scene);
+        await until(() => inspector()?.querySelector(`.hx-city tr[data-property="quenchHarvest"] .hx-value`)?.textContent.trim() === '3',
+          { what: 'the rule in the inspector' });
+      });
+
+      it('a hex\'s rule sees the cities as stored', async () => {
+        api().registerHexProperty('quenchCrowded', { type: 'boolean',
+          derive: ({ hex, cities }) => cities.some((c) => c.hex === hex.id && (c.base.pop ?? 0) >= 1000) });
+        const resolved = api().resolve(scene);
+        assert.equal(resolved.get(hexId(A)).quenchCrowded.value, true);
+        assert.equal(resolved.get(hexId(B)).quenchCrowded.value, false);
+        api().unregisterHexProperty('quenchCrowded');
+      });
+
+      it('a city turned into a mine keeps its stats, unread, and has them again as a city', async () => {
+        await api().inspect(A, scene);
+        await until(() => field(`buildings.${city}.type`), { what: 'the city\'s row' });
+        change(`buildings.${city}.type`, 'mine');
+        await until(() => api().cities(scene).length === 0, { what: 'it to be a mine' });
+        assert.equal(stored().base.pop, 1200, 'its stats kept');
+        await until(() => !inspector().querySelector(`.hx-city[data-building-id="${city}"]`), { what: 'its stats to leave the inspector' });
+        await until(() => field(`buildings.${city}.type`)?.value === 'mine', { what: 'the inspector to catch up' });
+        change(`buildings.${city}.type`, 'city');
+        await until(() => kish()?.base.pop === 1200, { what: 'a city again, with its Pop' });
+      });
+
+      it('a building that isn\'t a city has no stats to set', async () => {
+        let refused = null;
+        try { await api().setCityBase(mine, { pop: 5 }, scene); } catch (err) { refused = err.message; }
+        assert.match(refused ?? '', /isn't a city/);
+        assert.notProperty(api().hexMap(scene).buildings[mine], 'city');
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
+
+    describe('City Building: cities in Augur: Nexus', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, stub, wasOn, scene, nexus, folders, kish, nameless, harbor, said;
+      const made = [];
+      const api = () => game.sacadia.city;
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const field = (name) => inspector()?.querySelector(`[name="${name}"]`);
+      const change = (name, value) => {
+        const input = field(name);
+        input.value = String(value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const cityOf = (id) => api().cities(scene).find((c) => c.id === id);
+      const A = { i: 4, j: 4 };
+      const C = { i: 6, j: 8 };
+
+      before(async function () {
+        if (!game.modules.get('augur-nexus')?.active) return this.skip();
+        fx.start();
+        errors = recordErrors();
+        stub = stubDialogs((kind, o) => {
+          said = o?.content ?? '';
+          // Nexus asks before deleting a Location, Cancel its default: here the deleting is meant.
+          const remove = kind === 'wait' && o?.buttons?.find((b) => b.action === 'confirm' && /nexus-delete/.test(b.class ?? ''));
+          return remove ? remove.callback() : autoAnswer(kind, o);
+        });
+        try {
+          nexus = await import(foundry.utils.getRoute('modules/augur-nexus/scripts/api/locations.js'));
+        } catch {
+          return this.skip(); // a Nexus without Locations (1.1)
+        }
+        folders = new Set(game.folders.map((f) => f.id));
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        // Nexus 1.5.9 and later make Locations only with one of Augur's premium modules.
+        try {
+          harbor = await nexus.createLocation({ display: { name: `${PREFIX} Old Harbor` }, profile: { kindId: 'location', kindLabel: 'Port' } });
+          made.push(harbor.id);
+        } catch (err) {
+          console.warn('Sacadia | Quench: Augur: Nexus would not make Locations here, so cities\' Locations are not tested.', err);
+          return this.skip();
+        }
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Nexus Cities`, width: 1200, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && canvas.sacadiaHexes, { timeout: 20000, what: 'the canvas' });
+        kish = await api().addBuilding(A, { type: 'city', name: `${PREFIX} Kish` }, scene);
+        nameless = await api().addBuilding(C, { type: 'city' }, scene);
+        await api().setCityBase(kish, { pop: 1200, food: 40 }, scene);
+      });
+      after(async () => {
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        for (const id of [...made, ...(scene ? api().cities(scene).map((c) => c.location) : [])]) {
+          if (id && nexus?.getLocation(id)) await nexus.deleteLocation(id).catch(() => null);
+        }
+        for (const f of game.folders.filter((x) => !folders?.has(x.id) && x.type === 'JournalEntry' && !x.contents.length && !x.children.length)) await f.delete();
+        stub?.restore();
+        if (scene) canvas.tokens?.activate();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('the inspector lists Nexus\'s Locations; choosing one links the city, and names a city that had no name', async () => {
+        await api().inspect(C, scene);
+        const select = await until(() => field(`cities.${nameless}.location`), { what: 'the city\'s Location list' });
+        const option = [...select.options].find((o) => o.value === harbor.id);
+        assert.exists(option, 'the Location is offered');
+        assert.include(option.textContent, 'Old Harbor (Port)');
+        change(`cities.${nameless}.location`, harbor.id);
+        await until(() => cityOf(nameless)?.location === harbor.id, { what: 'the link' });
+        assert.equal(cityOf(nameless).name, `${PREFIX} Old Harbor`, 'named after its Location');
+        await until(() => inspector().querySelector(`.hx-city[data-building-id="${nameless}"] [data-action="openLocation"]:not([disabled])`),
+          { what: 'the open button' });
+      });
+
+      it('Open in Nexus opens the Location', async () => {
+        const before = new Set(foundry.applications.instances.keys());
+        inspector().querySelector(`.hx-city[data-building-id="${nameless}"] [data-action="openLocation"]`).click();
+        const opened = await until(() => {
+          const fresh = [...foundry.applications.instances.values()].filter((a) => !before.has(a.id) && a.rendered);
+          return fresh.length ? fresh : null;
+        }, { what: 'a Nexus window' });
+        for (const app of opened) await app.close({ animate: false });
+      });
+
+      it('New Location makes a Location in Nexus named after the city, of its kind, and links the two', async () => {
+        await api().inspect(A, scene);
+        const button = await until(() => inspector()?.querySelector(`.hx-city[data-building-id="${kish}"] [data-action="newLocation"]`), { what: 'the button' });
+        button.click();
+        const id = await until(() => cityOf(kish)?.location, { what: 'the new Location' });
+        made.push(id);
+        const entity = nexus.getLocation(id);
+        assert.equal(entity.display.name, `${PREFIX} Kish`);
+        assert.equal(entity.profile.kindLabel, 'City');
+        assert.equal(cityOf(kish).name, `${PREFIX} Kish`, 'the city keeps its own name');
+        if (window.__quenchScreenshot) {
+          await until(() => inspector()?.querySelector(`.hx-city[data-building-id="${kish}"] [data-action="openLocation"]:not([disabled])`), { what: 'the link shown' });
+          await shot('city-cities');
+        }
+      });
+
+      it('the Location\'s dossier offers the GM an action that shows the city on its map, with its stats', async function () {
+        let registry;
+        try {
+          ({ LocationActionRegistry: registry } = await import(foundry.utils.getRoute(
+            'modules/augur-nexus/scripts/features/campaign-entities/services/LocationActionRegistry.js')));
+        } catch { return this.skip(); } // Nexus keeps it elsewhere: the action is Nexus's to list
+        const action = registry.listFor(nexus.getLocation(cityOf(kish).location)).find((a) => a.id === 'sacadia-city');
+        assert.exists(action, 'offered on the city\'s Location');
+        assert.include(action.label, `${PREFIX} Kish`);
+        assert.include(action.label, 'Pop 1,200');
+        assert.include(action.label, 'Food 40');
+        const other = await nexus.createLocation({ display: { name: `${PREFIX} Nowhere` } });
+        made.push(other.id);
+        assert.notExists(registry.listFor(nexus.getLocation(other.id)).find((a) => a.id === 'sacadia-city'), 'not on a Location no city stands for');
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        canvas.tokens.activate();
+        await action.onSelect();
+        await until(() => inspector()?.querySelector('.hx-where')?.textContent.includes(`Hex ${A.i}, ${A.j}`), { what: 'the inspector on the city\'s hex' });
+        assert.equal(ui.controls.control?.name, 'sacadiaHexes');
+        assert.deepEqual(canvas.sacadiaHexes.selected, A);
+      });
+
+      it('a Location deleted in Nexus stays on the city, shown as unknown, until the GM picks another', async () => {
+        assert.isTrue(await nexus.deleteLocation(harbor.id), 'Nexus deleted it');
+        assert.notExists(nexus.getLocation(harbor.id));
+        await api().inspect(C, scene);
+        const select = await until(() => field(`cities.${nameless}.location`), { what: 'the list' });
+        assert.equal(select.value, harbor.id);
+        assert.include(select.selectedOptions[0].textContent, 'Unknown');
+        assert.isTrue(inspector().querySelector(`.hx-city[data-building-id="${nameless}"] [data-action="openLocation"]`).disabled);
+        change(`buildings.${nameless}.name`, `${PREFIX} New Harbor`);
+        await until(() => cityOf(nameless).name === `${PREFIX} New Harbor`, { what: 'the new name' });
+        assert.equal(cityOf(nameless).location, harbor.id, 'still linked');
+      });
+
+      it('removing a linked city asks first, saying its Location stays; and it does', async () => {
+        const id = cityOf(kish).location;
+        await api().inspect(A, scene);
+        const button = await until(() => inspector()?.querySelector(`[data-building-id="${kish}"] [data-action="removeBuilding"]`), { what: 'the remove button' });
+        button.click();
+        await until(() => !cityOf(kish), { what: 'the city to go' });
+        assert.include(said, 'stays');
+        assert.exists(nexus.getLocation(id), 'the Location is still in Nexus');
       });
 
       it('nothing errored', () => {

@@ -1299,6 +1299,39 @@
 .application.sacadia-hexes .hx-building.hidden-building .hx-building-icon {
   opacity: 0.5;
 }
+.application.sacadia-hexes .hx-city {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.2rem 2rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--sac-line-strong);
+}
+.application.sacadia-hexes .hx-city .hx-props tbody th {
+  font-weight: 600;
+}
+.application.sacadia-hexes .hx-city-location {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-city-location > i {
+  flex: 0 0 1.2rem;
+  text-align: center;
+  color: var(--sac-gold);
+}
+.application.sacadia-hexes .hx-city-location select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-city-location .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-city-location button {
+  flex: 0 0 auto;
+}
 .application.sacadia-hexes .hx-roads {
   display: flex;
   flex-direction: column;

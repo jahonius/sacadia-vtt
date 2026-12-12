@@ -14,6 +14,23 @@
 <input type="text" name="{{name}}" value="{{value}}" {{#if disabled}}disabled{{/if}}/>
 {{/if}}
 {{/inline}}
+{{!-- One property's row (a hex's, or a city's stat): its fields are named under `prefix` ("" for the hex). --}}
+{{#*inline "propRow"}}
+<tr data-property="{{r.key}}" class="{{#if r.pinned}}pinned{{/if}}">
+  <th scope="row" {{#if r.hint}}data-tooltip="{{r.hint}}"{{/if}}>{{r.label}}</th>
+  <td class="hx-base">{{> valueField row=r name=(concat prefix "base." r.key) value=r.base}}</td>
+  <td class="hx-derived {{#unless r.pinned}}counts{{/unless}}">
+    <span class="hx-value">{{#if r.swatch}}<span class="hx-swatch" style="background: {{r.swatch}}"></span>{{/if}}{{#if r.isBoolean}}{{#if r.derived}}✓{{else}}—{{/if}}{{else}}{{r.derivedLabel}}{{/if}}</span>
+    {{#if r.error}}<i class="fa-solid fa-triangle-exclamation warn" data-tooltip="{{r.error}}"></i>
+    {{else if r.ruled}}<i class="fa-solid fa-gears" data-tooltip="{{localize 'SACADIA.City.Ruled'}}"></i>{{/if}}
+  </td>
+  <td class="hx-pin {{#if r.pinned}}counts{{/if}}">
+    <input type="checkbox" class="hx-pin-toggle" name="{{prefix}}pinned.{{r.key}}" {{checked r.pinned}}
+           data-tooltip="{{localize 'SACADIA.City.PinHint'}}"/>
+    {{> valueField row=r name=(concat prefix "pin." r.key) value=r.pinShown disabled=(not r.pinned)}}
+  </td>
+</tr>
+{{/inline}}
 <div class="hex-inspector">
   <p class="hx-where">
     <b>{{cell}}</b>
@@ -35,20 +52,7 @@
     </thead>
     <tbody>
       {{#each rows as |r|}}
-      <tr data-property="{{r.key}}" class="{{#if r.pinned}}pinned{{/if}}">
-        <th scope="row" {{#if r.hint}}data-tooltip="{{r.hint}}"{{/if}}>{{r.label}}</th>
-        <td class="hx-base">{{> valueField row=r name=(concat "base." r.key) value=r.base}}</td>
-        <td class="hx-derived {{#unless r.pinned}}counts{{/unless}}">
-          <span class="hx-value">{{#if r.swatch}}<span class="hx-swatch" style="background: {{r.swatch}}"></span>{{/if}}{{#if r.isBoolean}}{{#if r.derived}}✓{{else}}—{{/if}}{{else}}{{r.derivedLabel}}{{/if}}</span>
-          {{#if r.error}}<i class="fa-solid fa-triangle-exclamation warn" data-tooltip="{{r.error}}"></i>
-          {{else if r.ruled}}<i class="fa-solid fa-gears" data-tooltip="{{localize 'SACADIA.City.Ruled'}}"></i>{{/if}}
-        </td>
-        <td class="hx-pin {{#if r.pinned}}counts{{/if}}">
-          <input type="checkbox" class="hx-pin-toggle" name="pinned.{{r.key}}" {{checked r.pinned}}
-                 data-tooltip="{{localize 'SACADIA.City.PinHint'}}"/>
-          {{> valueField row=r name=(concat "pin." r.key) value=r.pinShown disabled=(not r.pinned)}}
-        </td>
-      </tr>
+      {{> propRow r=r prefix=""}}
       {{/each}}
     </tbody>
   </table>
@@ -70,6 +74,31 @@
       <button type="button" class="hx-icon-button" data-action="removeBuilding" data-tooltip="{{localize 'SACADIA.City.RemoveBuilding'}}"
               aria-label="{{localize 'SACADIA.City.RemoveBuilding'}}"><i class="fa-solid fa-trash"></i></button>
     </div>
+    {{#if b.city}}
+    {{!-- A city (phase 5): its stats, and the Augur: Nexus Location it stands for. --}}
+    <div class="hx-city" data-building-id="{{b.id}}">
+      {{#if b.city.hasRows}}
+      <table class="hx-props hx-city-stats">
+        <tbody>
+          {{#each b.city.rows as |r|}}
+          {{> propRow r=r prefix=(concat "cities." b.id ".")}}
+          {{/each}}
+        </tbody>
+      </table>
+      {{/if}}
+      {{#if b.city.nexus}}
+      <div class="hx-city-location">
+        <i class="fa-solid fa-landmark" data-tooltip="{{localize 'SACADIA.City.LocationHint'}}"></i>
+        <select name="cities.{{b.id}}.location" aria-label="{{localize 'SACADIA.City.Location'}}">
+          {{selectOptions b.city.locations selected=b.city.location valueAttr="value" labelAttr="label" blank="—"}}
+        </select>
+        <button type="button" class="hx-icon-button" data-action="openLocation" {{#unless b.city.linked}}disabled{{/unless}}
+                data-tooltip="{{localize 'SACADIA.City.OpenLocation'}}" aria-label="{{localize 'SACADIA.City.OpenLocation'}}"><i class="fa-solid fa-book-open"></i></button>
+        <button type="button" data-action="newLocation" data-tooltip="{{localize 'SACADIA.City.NewLocationHint'}}">{{localize 'SACADIA.City.NewLocation'}}</button>
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
     {{else}}
     <p class="hx-empty">{{localize 'SACADIA.City.NoBuildings'}}</p>
     {{/each}}

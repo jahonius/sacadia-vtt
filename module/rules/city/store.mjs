@@ -3,9 +3,10 @@
  * anyone's; writing is the GM's (a scene update). Writes go by dotted path, so each touches only what it changes, and a
  * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
  */
-import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes } from '../../helpers/hexmap.mjs';
+import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes, resolveHexes } from '../../helpers/hexmap.mjs';
 import { cleanBuilding } from '../../helpers/hex-buildings.mjs';
 import { cleanRoad, roadCourses, roadsOf } from '../../helpers/hex-roads.mjs';
+import { cityList, cityStats, isCity, resolveCities } from '../../helpers/hex-cities.mjs';
 import { deleteKey, replaceWith } from '../../helpers/update-ops.mjs';
 
 const ROOT = 'flags.sacadia.hexMap';
@@ -26,8 +27,33 @@ export function hexGridOf(scene) {
 /** The roads' courses on a scene's current hex grid (helpers/hex-roads.mjs), each with the cells it crosses. */
 export const roadCoursesOf = (scene) => roadCourses(hexMapOf(scene), (stops) => hexGridOf(scene).getDirectPath(stops));
 
-/** What the rules see of a scene's map besides its hexes (helpers/hexmap.mjs mapContext): its buildings and roads. */
-export const mapContextOf = (scene) => mapContext(hexMapOf(scene), { roads: roadCoursesOf(scene) });
+/** The map's grid as the rules use it to look around a hex: the cells beside one, and how many hexes apart two are. */
+function gridTools(grid) {
+  return {
+    neighbors: (o) => grid.getAdjacentOffsets(o).map(({ i, j }) => ({ i, j })),
+    distance: (a, b) => foundry.grid.HexagonalGrid.cubeDistance(grid.getCube(a), grid.getCube(b)),
+  };
+}
+
+/**
+ * What the rules see of a scene's map besides its hexes (helpers/hexmap.mjs mapContext): its buildings, its roads, its
+ * cities as stored, and its grid.
+ */
+export function mapContextOf(scene) {
+  const map = hexMapOf(scene);
+  return mapContext(map, { roads: roadCoursesOf(scene), cities: cityList(map), grid: gridTools(hexGridOf(scene)) });
+}
+
+/**
+ * A scene's map with every rule run: the hexes first, then the cities (helpers/hex-cities.mjs says why in that order).
+ * @returns {{map: object, context: object, hexes: Map<string, object>, cities: Map<string, object>}}
+ */
+export function resolveMapOf(scene) {
+  const map = hexMapOf(scene);
+  const context = mapContextOf(scene);
+  const hexes = resolveHexes(map, context);
+  return { map, context, hexes, cities: resolveCities(map, context, hexes) };
+}
 
 /** The id of the hex in a cell, or null when the cell has no data. */
 export const hexIdAt = (scene, offset) => hexMapOf(scene).ids[offsetKey(offset)] ?? null;
@@ -180,4 +206,50 @@ export async function removeRoad(scene, id) {
   assertGM();
   if (!hexMapOf(scene).roads?.[id]) return;
   await scene.update({ [`${ROOT}.roads.${id}`]: deleteKey() });
+}
+
+/* ---- cities (phase 5: helpers/hex-cities.mjs) --------------------------------------------------------------------- */
+
+/** The building a city's change is for, checked: it's on the map, and it's a city. */
+function cityBuilding(scene, id) {
+  assertGM();
+  const b = hexMapOf(scene).buildings[id];
+  if (!b) throw new Error(`no building "${id}" on this map`);
+  if (!isCity(b)) throw new Error(`"${b.name || id}" isn't a city`);
+  return b;
+}
+
+/** Set base values of a city's stats (`{ <stat>: value }`); unknown stats are left out. */
+export async function setCityBase(scene, id, values) {
+  cityBuilding(scene, id);
+  const stats = new Map(cityStats().map((s) => [s.key, s]));
+  const update = {};
+  for (const [k, v] of Object.entries(values)) if (stats.has(k)) update[`${ROOT}.buildings.${id}.city.base.${k}`] = coerce(stats.get(k), v);
+  if (Object.keys(update).length) await scene.update(update);
+}
+
+/** Pin one of a city's stats to a value (the GM's override of its derived value). */
+export async function pinCity(scene, id, key, value) {
+  cityBuilding(scene, id);
+  const stat = cityStats().find((s) => s.key === key);
+  if (!stat) throw new Error(`no city stat "${key}"`);
+  await scene.update({ [`${ROOT}.buildings.${id}.city.pins.${key}`]: coerce(stat, value) });
+}
+
+/** Take a pin off: the stat goes back to its derived value. */
+export async function unpinCity(scene, id, key) {
+  const b = cityBuilding(scene, id);
+  if (!Object.hasOwn(b.city?.pins ?? {}, key)) return;
+  await scene.update({ [`${ROOT}.buildings.${id}.city.pins.${key}`]: deleteKey() });
+}
+
+/**
+ * Say which Augur: Nexus Location a city stands for (its id; '' for none). `name`, if given, becomes the building's name
+ * when it has none yet (the Location's), in the same update.
+ */
+export async function linkCity(scene, id, locationId, { name } = {}) {
+  const b = cityBuilding(scene, id);
+  const update = { [`${ROOT}.buildings.${id}.city.location`]: String(locationId ?? '') };
+  if (name && !b.name) update[`${ROOT}.buildings.${id}.name`] = String(name).trim();
+  await scene.update(update);
 }
