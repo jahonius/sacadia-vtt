@@ -2,7 +2,7 @@
 
 ## 0.3.16
 
-A Prep Check for the GM.
+A Prep Check for the GM, and a first look at City Building.
 
 - **The Prep Check** reads a scene and lists what isn't ready to run, before the session or between fights. Open it on a
   scene from a macro with `game.sacadia.prepCheck()`. It only reads — it changes nothing — and flags: players with no
@@ -11,6 +11,18 @@ A Prep Check for the GM.
   roll a check but name no DC, or do nothing yet. Below the warnings it lists, as a heads-up, the abilities the GM runs by
   hand (the "Yours to run" side). **Scan again** after a fix, and **Copy for the Prep Tracker** puts the list on the
   clipboard. The GM Manual's *Combats* page documents it.
+- **City Building (preview).** Hex maps for building settlements, off until you turn on **City Building** in the system's
+  settings. The GM gets a City Building control that puts a hex overlay on a scene, even one with a square grid.
+  The designer's rules aren't in yet: every value is the GM's to set, and any of them can be pinned.
+  - **Hexes:** click one for its arable cap, natural defense and trade access.
+  - **Buildings:** put a mine, a logging site or a city in a hex, with a name on the map, hidden from players if you like.
+    Cities have Pop and food.
+  - **Roads:** the road tool lays a dashed road from one building to another, through the hexes you click.
+  - **Townships:** make one from a hex, paint its hexes on the map, and set its Prosperity and complexity. Only the GM sees
+    their outlines.
+  - **With Augur: Nexus,** an organization can own hexes, which fill with its color; a township can start from every hex it
+    holds, and opens from its dossier; and a city can stand for one of Nexus's Locations. A Nexus older than 1.5.7 may
+    lack the dossier actions and the Locations.
 
 ## 0.3.15
 
