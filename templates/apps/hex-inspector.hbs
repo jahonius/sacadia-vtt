@@ -55,5 +55,34 @@
   {{else}}
   <p class="hx-empty">{{localize 'SACADIA.City.NoProperties'}}</p>
   {{/if}}
+  <section class="hx-buildings">
+    <h4>{{localize 'SACADIA.City.Buildings'}}</h4>
+    {{#each buildings as |b|}}
+    <div class="hx-building {{#if b.hidden}}hidden-building{{/if}}" data-building-id="{{b.id}}">
+      <img class="hx-building-icon" src="{{b.icon}}" alt=""/>
+      <select name="buildings.{{b.id}}.type" aria-label="{{localize 'SACADIA.City.BuildingType'}}">
+        {{selectOptions b.types selected=b.type valueAttr="key" labelAttr="label"}}
+      </select>
+      <input type="text" name="buildings.{{b.id}}.name" value="{{b.name}}" placeholder="{{localize 'SACADIA.City.BuildingName'}}"/>
+      <label class="hx-hidden-toggle" data-tooltip="{{localize 'SACADIA.City.BuildingHidden'}}">
+        <input type="checkbox" name="buildings.{{b.id}}.hidden" {{checked b.hidden}}/><i class="fa-solid fa-eye-slash"></i>
+      </label>
+      <button type="button" class="hx-icon-button" data-action="removeBuilding" data-tooltip="{{localize 'SACADIA.City.RemoveBuilding'}}"
+              aria-label="{{localize 'SACADIA.City.RemoveBuilding'}}"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    {{else}}
+    <p class="hx-empty">{{localize 'SACADIA.City.NoBuildings'}}</p>
+    {{/each}}
+    {{#if types.length}}
+    <div class="hx-building hx-add">
+      <i class="fa-solid fa-plus hx-building-icon"></i>
+      <select name="newBuilding.type" aria-label="{{localize 'SACADIA.City.BuildingType'}}">
+        {{selectOptions types valueAttr="key" labelAttr="label"}}
+      </select>
+      <input type="text" name="newBuilding.name" placeholder="{{localize 'SACADIA.City.BuildingName'}}"/>
+      <button type="button" data-action="addBuilding">{{localize 'SACADIA.City.AddBuilding'}}</button>
+    </div>
+    {{/if}}
+  </section>
   <p class="hx-hint">{{localize 'SACADIA.City.Hint'}}</p>
 </div>

@@ -6,6 +6,7 @@
  *   ids:   { "<i>_<j>": hexId }  which hex sits in which cell now (grid offset → stable id)
  *   hexes: { hexId: { i, j, base: { <property>: value }, pins: { <property>: value } } }
  *   grid:  { size, columns, even }  only when the scene's own grid isn't hexagonal (the overlay is then a grid of its own)
+ *   buildings: { buildingId: { hex: hexId, type, name, hidden } }  (phase 3: helpers/hex-buildings.mjs)
  * A hex's data keys on its minted id, never on its offset, so a re-sized or re-gridded map re-places the hexes
  * (remapHexes) without orphaning their data. A hex left without a cell keeps its data, with `i` and `j` null.
  *
@@ -26,7 +27,7 @@ const TYPES = new Set(['number', 'string', 'boolean']);
  * @param {'number'|'string'|'boolean'} [def.type]
  * @param {*} [def.base]        The base value of a hex nobody has set.
  * @param {number} [def.min] @param {number} [def.max] @param {number} [def.step]  For numbers.
- * @param {(ctx: {hex: object, base: *, hexes: object[], roads: object[], cities: object[]}) => *} [def.derive]
+ * @param {(ctx: {hex: object, base: *, hexes: object[], buildings: object[], roads: object[], cities: object[]}) => *} [def.derive]
  *   The rule: the derived value from the hex, its base and the rest of the map. Returning undefined keeps the base.
  * @param {() => Array<{value: string, label: string, color?: string}>} [def.choices]  For strings: what the value may
  *   be (the inspector offers a list). Asked each time, so the list can follow the world (Augur: Nexus's organizations).
@@ -70,7 +71,15 @@ export function parseOffsetKey(key) {
 }
 
 /** An empty hex map. */
-export const emptyHexMap = () => ({ ids: {}, hexes: {} });
+export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {} });
+
+/**
+ * What the rules see of the map besides its hexes: its buildings (each with its id and its hex's id), and the roads and
+ * cities to come (phases 4 and 5; empty lists until then). `extra` overrides any of them.
+ */
+export const mapContext = (map, extra = {}) => ({
+  buildings: Object.entries(map?.buildings ?? {}).map(([id, b]) => ({ id, ...b })), roads: [], cities: [], ...extra,
+});
 
 /**
  * One hex's properties, resolved: for each, the base (stored, or the property's own), the derived value (its rule's, or the
@@ -78,8 +87,9 @@ export const emptyHexMap = () => ({ ids: {}, hexes: {} });
  * leaves the base and reports the error, so one bad rule can't break the map.
  * @param {object} hex  A record (`{ id, i, j, base, pins }`), or a blank one for a cell with no data yet.
  * @param {object[]} hexes  Every hex on the map (records with their ids), for rules that look around.
+ * @param {object} [context]  The rest of the map (mapContext): buildings, roads, cities.
  */
-export function resolveHex(hex, hexes = [], { roads = [], cities = [] } = {}) {
+export function resolveHex(hex, hexes = [], { buildings = [], roads = [], cities = [] } = {}) {
   const out = {};
   for (const p of hexProperties()) {
     const stored = !!hex.base && Object.hasOwn(hex.base, p.key);
@@ -88,7 +98,7 @@ export function resolveHex(hex, hexes = [], { roads = [], cities = [] } = {}) {
     let error = null;
     if (p.derive) {
       try {
-        const v = p.derive({ hex, base, hexes, roads, cities });
+        const v = p.derive({ hex, base, hexes, buildings, roads, cities });
         if (v !== undefined) derived = coerce(p, v);
       } catch (err) { error = err?.message ?? String(err); }
     }
@@ -102,12 +112,13 @@ export function resolveHex(hex, hexes = [], { roads = [], cities = [] } = {}) {
 export const hexList = (map) => Object.entries(map?.hexes ?? {}).map(([id, h]) => ({ id, ...h }));
 
 /**
- * Every hex on the map, resolved (resolveHex): a Map of hex id → its properties. Roads and cities arrive with phases 4
- * and 5; until then the rules get empty lists, but the pipeline is the one they'll use.
+ * Every hex on the map, resolved (resolveHex): a Map of hex id → its properties. The rules see the map's buildings; roads
+ * and cities arrive with phases 4 and 5 (empty lists until then), but the pipeline is the one they'll use.
  */
 export function resolveHexes(map, context = {}) {
   const hexes = hexList(map);
-  return new Map(hexes.map((h) => [h.id, resolveHex(h, hexes, context)]));
+  const ctx = mapContext(map, context);
+  return new Map(hexes.map((h) => [h.id, resolveHex(h, hexes, ctx)]));
 }
 
 /**
@@ -121,9 +132,10 @@ export function territories(map, key, context = {}) {
   const out = new Map();
   if (!PROPERTIES.has(key)) return out;
   const hexes = hexList(map);
+  const ctx = mapContext(map, context);
   for (const h of hexes) {
     if (h.i == null || h.j == null) continue;
-    const v = resolveHex(h, hexes, context)[key].value;
+    const v = resolveHex(h, hexes, ctx)[key].value;
     if (v === '' || v == null || v === false) continue;
     if (!out.has(v)) out.set(v, []);
     out.get(v).push(h);

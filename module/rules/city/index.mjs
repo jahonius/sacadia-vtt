@@ -1,16 +1,20 @@
 /**
- * City Building (an extension in progress; the designer's rules aren't final): hex maps with per-hex properties and
- * faction colors, and later buildings, roads, cities and townships, composed from Augur: Nexus where it can. Phase 1: the
+ * City Building (an extension in progress; the designer's rules aren't final): hex maps with per-hex properties, faction
+ * colors and buildings, and later roads, cities and townships, composed from Augur: Nexus where it can. Phase 1: the
  * hex layer, the per-hex store with stable ids, the property registry with its derivation pipeline, and the inspector.
  * Phase 2: the hexes an organization holds are filled with its color, for everyone who may see it. The organizations are
- * Augur: Nexus's (factions.mjs), so owners need Nexus; the rest works without it. It's all off until the world setting
- * turns it on (the GM's scene control appears then).
+ * Augur: Nexus's (factions.mjs), so owners need Nexus; the rest works without it. Phase 3: buildings in hexes (a mine, a
+ * logging site, a city), each a symbol with a name on the map, for everyone unless hidden. It's all off until the world
+ * setting turns it on (the GM's scene control appears then).
  *
- * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })`.
+ * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })` and
+ * building types with `game.sacadia.city.registerBuildingType(key, { label, icon })`.
  */
 import { hexProperties, registerHexProperty, resolveHexes, territories, unregisterHexProperty } from '../../helpers/hexmap.mjs';
-import { configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, pinHex, placeHex, setHexBase, unpinHex } from './store.mjs';
-import { HexLayer, OWNER, territoryView } from './hex-layer.mjs';
+import { buildingList, buildingTypes, registerBuildingType, unregisterBuildingType } from '../../helpers/hex-buildings.mjs';
+import { addBuilding, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, moveBuilding, pinHex, placeHex, removeBuilding, setHexBase,
+  unpinHex, updateBuilding } from './store.mjs';
+import { HexLayer, OWNER, buildingView, territoryView } from './hex-layer.mjs';
 import { faction, factions, loadFactions, nexusActive } from './factions.mjs';
 import { HexInspector } from './hex-inspector.mjs';
 
@@ -30,6 +34,13 @@ function registerFirstProperties() {
       choices: () => factions().map((f) => ({ value: f.id, label: f.name, color: f.color })),
     });
   }
+}
+
+/** The building types the designer named first. */
+function registerFirstBuildingTypes() {
+  registerBuildingType('mine', { label: 'SACADIA.City.Building.Mine', icon: 'icons/svg/cave.svg' });
+  registerBuildingType('loggingSite', { label: 'SACADIA.City.Building.LoggingSite', icon: 'icons/svg/oak.svg' });
+  registerBuildingType('city', { label: 'SACADIA.City.Building.City', icon: 'icons/svg/city.svg' });
 }
 
 /** Draw the hex layer and the inspector again (the map, the setting or an organization changed). */
@@ -58,6 +69,7 @@ export function registerCityBuilding() {
   });
   CONFIG.Canvas.layers.sacadiaHexes = { layerClass: HexLayer, group: 'interface' };
   registerFirstProperties();
+  registerFirstBuildingTypes();
 
   game.sacadia.city = {
     registerHexProperty,
@@ -83,6 +95,18 @@ export function registerCityBuilding() {
     territories: (scene = canvas.scene) => territories(hexMapOf(scene), OWNER),
     /** What a user sees of the territories (organizations they may see, their colors, hexes and borders). */
     territoryView: (scene = canvas.scene, user = game.user) => territoryView(scene, user),
+    registerBuildingType,
+    unregisterBuildingType,
+    buildingTypes,
+    /** The map's buildings ({ id, hex, type, name, hidden }), in the order they were added. */
+    buildings: (scene = canvas.scene) => buildingList(hexMapOf(scene)),
+    /** Put a building ({ type, name, hidden }) in the hex in a cell. Returns its id. */
+    addBuilding: (offset, data, scene = canvas.scene) => addBuilding(scene, offset, data),
+    updateBuilding: (id, patch, scene = canvas.scene) => updateBuilding(scene, id, patch),
+    moveBuilding: (id, offset, scene = canvas.scene) => moveBuilding(scene, id, offset),
+    removeBuilding: (id, scene = canvas.scene) => removeBuilding(scene, id),
+    /** What a user sees of the buildings (hidden ones for the GM only), where each is drawn. */
+    buildingView: (scene = canvas.scene, user = game.user) => buildingView(scene, user),
   };
 
   // The map changed: draw the overlay and the inspector again.

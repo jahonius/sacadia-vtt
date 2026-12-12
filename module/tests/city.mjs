@@ -3,10 +3,11 @@
  * grid and opens the inspector on the hex clicked, the inspector sets base values and pins on a hex under its stable id, a
  * registered rule derives from the whole map, and a square-grid scene's overlay grid changes without losing hex data.
  * With Augur: Nexus on (`QUENCH_MODULES=augur-nexus`), phase 2: hexes take an organization as owner and are filled with its
- * color, for everyone who may see it, and follow it when it changes or goes. Everything it makes is deleted afterwards,
- * its organizations too, and the setting is put back as it was.
+ * color, for everyone who may see it, and follow it when it changes or goes. Phase 3: buildings in hexes, added, renamed,
+ * hidden and removed in the inspector, drawn with their names, carried along when the grid changes. Everything it makes
+ * is deleted afterwards, its organizations too, and the setting is put back as it was.
  */
-import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone } from './support.mjs';
+import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
 
 /** Save a screenshot when the runner was started with QUENCH_SCREENSHOTS (the Quench window tucked away meanwhile). */
 async function shot(name) {
@@ -348,6 +349,169 @@ export function registerCity(quench) {
         await until(() => layer().drawnTerritories.length === 0, { what: 'the colors to go' });
         await game.settings.set('sacadia', 'cityBuilding', true);
         await until(() => drawn(red.id), { what: 'the colors to come back' });
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
+    describe('City Building: buildings', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, stub, wasOn, scene, player;
+      const api = () => game.sacadia.city;
+      const layer = () => canvas.sacadiaHexes;
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const field = (name) => inspector()?.querySelector(`[name="${name}"]`);
+      const change = (name, value) => {
+        const input = field(name);
+        if (input.type === 'checkbox') input.checked = value;
+        else input.value = String(value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const listed = (scene_ = scene) => api().buildings(scene_);
+      const drawn = (id) => layer().drawnBuildings.find((b) => b.id === id);
+      const hexId = (offset, s_ = scene) => api().hexAt(offset, s_).id;
+      const A = { i: 4, j: 4 };
+      const B = { i: 6, j: 7 };
+      const C = { i: 2, j: 8 };
+      let mine, city, camp;
+
+      before(async () => {
+        fx.start();
+        errors = recordErrors();
+        stub = stubDialogs(autoAnswer);
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Buildings`, width: 1200, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 20000, what: 'the canvas' });
+        player = fx.track(await User.create({ name: `${PREFIX} Builder's Player`, role: CONST.USER_ROLES.PLAYER }));
+      });
+      after(async () => {
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        for (const k of ['quenchIndustry']) api().unregisterHexProperty(k);
+        api().unregisterBuildingType('quenchTower');
+        stub?.restore();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('the inspector adds a building of the type chosen, with the name typed, to the hex', async () => {
+        layer().activate();
+        await api().inspect(A, scene);
+        await until(() => field('newBuilding.type'), { what: 'the add row' });
+        assert.exists(inspector().querySelector('.hx-buildings .hx-empty'), 'no buildings yet');
+        assert.deepEqual([...field('newBuilding.type').options].map((o) => o.value), ['mine', 'loggingSite', 'city']);
+        field('newBuilding.type').value = 'mine';
+        field('newBuilding.name').value = 'Deepdelve';
+        inspector().querySelector('[data-action="addBuilding"]').click();
+        await until(() => listed().length === 1, { what: 'the building' });
+        mine = listed()[0];
+        assert.include(mine, { hex: hexId(A), type: 'mine', name: 'Deepdelve', hidden: false });
+        assert.isString(hexId(A), 'the hex got its id');
+        await until(() => inspector().querySelector(`[data-building-id="${mine.id}"]`), { what: 'the building\'s row' });
+        assert.equal(field('newBuilding.name').value, '', 'the add row is ready for another');
+      });
+
+      it('buildings are drawn in their hex with their names, side by side when they share one, for everyone', async () => {
+        city = await api().addBuilding(A, { type: 'city', name: 'Kish' }, scene);
+        camp = await api().addBuilding(B, { type: 'loggingSite' }, scene);
+        canvas.tokens.activate(); // what everyone sees
+        await until(() => drawn(mine.id) && drawn(city) && drawn(camp), { what: 'the buildings on the map' });
+        const c = canvas.grid.getCenterPoint(A);
+        const [m, k] = [drawn(mine.id), drawn(city)];
+        assert.deepEqual([m.y, k.y], [c.y, c.y]);
+        assert.isTrue(m.x < c.x && k.x > c.x, 'the first on the left, the second on the right');
+        assert.deepEqual([m.above, k.above], [true, false], 'one named above, the other beneath');
+        assert.deepEqual([m.name, k.name, drawn(camp).name], ['Deepdelve', 'Kish', '']);
+        assert.include(drawn(camp), { x: canvas.grid.getCenterPoint(B).x, y: canvas.grid.getCenterPoint(B).y, icon: 'icons/svg/oak.svg' });
+        assert.deepEqual(api().buildingView(scene, player).map((b) => b.id).sort(), [mine.id, city, camp].sort(), 'a player sees them too');
+        if (window.__quenchScreenshot) {
+          await canvas.pan({ x: c.x + 100, y: c.y, scale: 1.5 });
+          await until(() => foundry.canvas.getTexture('icons/svg/cave.svg') && foundry.canvas.getTexture('icons/svg/oak.svg'), { what: 'the symbols' });
+          await shot('city-buildings');
+        }
+      });
+
+      it('the inspector renames a building and hides it from players, who then don\'t see it', async () => {
+        await api().inspect(A, scene);
+        await until(() => field(`buildings.${mine.id}.name`), { what: 'the building\'s row' });
+        change(`buildings.${mine.id}.name`, '  Deepdelve Mine ');
+        await until(() => listed().find((b) => b.id === mine.id).name === 'Deepdelve Mine', { what: 'the new name' });
+        await until(() => field(`buildings.${mine.id}.hidden`), { what: 'the row again' });
+        change(`buildings.${mine.id}.hidden`, true);
+        await until(() => listed().find((b) => b.id === mine.id).hidden === true, { what: 'it to be hidden' });
+        assert.notInclude(api().buildingView(scene, player).map((b) => b.id), mine.id, 'hidden from the player');
+        await until(() => drawn(mine.id)?.hidden === true && drawn(mine.id).name === 'Deepdelve Mine', { what: 'the GM to still see it' });
+        assert.equal(listed().find((b) => b.id === city).name, 'Kish', 'the other building is untouched');
+      });
+
+      it('a property\'s rule counts the buildings in its hex', async () => {
+        api().registerHexProperty('quenchIndustry', { label: 'Industry',
+          derive: ({ hex, buildings }) => buildings.filter((b) => b.hex === hex.id && b.type === 'mine').length });
+        assert.equal(api().resolve(scene).get(hexId(A)).quenchIndustry.value, 1);
+        assert.equal(api().resolve(scene).get(hexId(B)).quenchIndustry.value, 0);
+        await api().inspect(A, scene);
+        await until(() => inspector().querySelector('tr[data-property="quenchIndustry"] .hx-value')?.textContent.trim() === '1',
+          { what: 'the rule in the inspector' });
+        api().unregisterHexProperty('quenchIndustry');
+      });
+
+      it('removing a building asks first, then takes it off the map', async () => {
+        await api().inspect(A, scene);
+        const button = await until(() => inspector().querySelector(`[data-building-id="${city}"] [data-action="removeBuilding"]`), { what: 'the remove button' });
+        const asked = stub.calls.length;
+        button.click();
+        await until(() => !listed().some((b) => b.id === city), { what: 'the building to go' });
+        assert.equal(stub.calls.slice(asked).filter((c) => c.kind === 'confirm').length, 1, 'asked once');
+        assert.notProperty(api().hexMap(scene).buildings, city, 'removed, not set to null');
+        await until(() => !drawn(city), { what: 'it to leave the map' });
+      });
+
+      it('moving a building puts it in another hex', async () => {
+        await api().moveBuilding(camp, C, scene);
+        assert.equal(listed().find((b) => b.id === camp).hex, hexId(C));
+        await until(() => drawn(camp)?.x === canvas.grid.getCenterPoint(C).x, { what: 'it to move on the map' });
+      });
+
+      it('a building of a type no longer registered keeps its type, shown as unknown, when renamed', async () => {
+        api().registerBuildingType('quenchTower', { label: 'Tower', icon: 'icons/svg/tower.svg' });
+        const tower = await api().addBuilding(C, { type: 'quenchTower', name: 'Old Watch' }, scene);
+        api().unregisterBuildingType('quenchTower');
+        await api().inspect(C, scene);
+        const select = await until(() => field(`buildings.${tower}.type`), { what: 'the tower\'s row' });
+        assert.equal(select.value, 'quenchTower');
+        assert.include(select.selectedOptions[0].textContent, 'Unknown');
+        change(`buildings.${tower}.name`, 'New Watch');
+        await until(() => listed().find((b) => b.id === tower).name === 'New Watch', { what: 'the new name' });
+        assert.equal(listed().find((b) => b.id === tower).type, 'quenchTower', 'its type kept');
+        await until(() => drawn(tower), { what: 'the tower on the map' });
+        assert.include(drawn(tower), { known: false, icon: 'icons/svg/hazard.svg' });
+      });
+
+      it('a square map\'s buildings go with their hexes when its overlay grid changes', async () => {
+        const sq = fx.track(await Scene.create({ name: `${PREFIX} Square Buildings`, width: 1200, height: 1000, grid: { size: 100, distance: 5 } }));
+        const a = { i: 2, j: 3 };
+        const id = await api().addBuilding(a, { type: 'city', name: 'Ardus' }, sq);
+        const hex = hexId(a, sq);
+        const g0 = api().hexGrid(sq);
+        const to = new foundry.grid.HexagonalGrid({ size: 150, columns: true, even: false }).getOffset(g0.getCenterPoint(a));
+        await api().configureHexGrid({ size: 150, columns: true }, sq);
+        assert.equal(listed(sq).find((b) => b.id === id).hex, hex, 'still in the same hex');
+        const view = api().buildingView(sq).find((b) => b.id === id);
+        const c = api().hexGrid(sq).getCenterPoint(to);
+        assert.deepEqual([view.x, view.y], [c.x, c.y], 'drawn in the hex\'s new cell');
+      });
+
+      it('with City Building off, no building is drawn', async () => {
+        await game.settings.set('sacadia', 'cityBuilding', false);
+        await until(() => layer().drawnBuildings.length === 0, { what: 'the buildings to go' });
+        await game.settings.set('sacadia', 'cityBuilding', true);
+        await until(() => layer().drawnBuildings.length > 0, { what: 'them to come back' });
       });
 
       it('nothing errored', () => {

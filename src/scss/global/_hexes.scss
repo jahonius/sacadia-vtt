@@ -30,4 +30,18 @@
     .warn { color: var(--sac-blood); }
   }
   .hx-empty, .hx-hint { margin: 0; font-size: 0.75rem; color: var(--sac-dim); }
+
+  // The hex's buildings (phase 3): one row each (symbol, type, name, hidden, remove), then the row that adds one.
+  .hx-buildings { display: flex; flex-direction: column; gap: 0.3rem;
+    h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+  .hx-building { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;
+    .hx-building-icon { flex: 0 0 1.6rem; width: 1.6rem; height: 1.6rem; padding: 0.2rem; border: 1px solid var(--sac-gold);
+      border-radius: 50%; background: #1a1208; text-align: center; line-height: 1.15rem; color: var(--sac-dim); }
+    select { flex: 0 0 8.5rem; }
+    input[type="text"] { flex: 1 1 auto; min-width: 0; }
+    .hx-hidden-toggle { display: flex; align-items: center; gap: 0.2rem; color: var(--sac-dim); white-space: nowrap; }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    button { flex: 0 0 auto; }
+    &.hidden-building .hx-building-icon { opacity: 0.5; } }
 }

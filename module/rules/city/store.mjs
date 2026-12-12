@@ -4,6 +4,7 @@
  * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
  */
 import { coerce, emptyHexMap, hexProperties, offsetKey, placeHexUpdate, remapHexes } from '../../helpers/hexmap.mjs';
+import { cleanBuilding } from '../../helpers/hex-buildings.mjs';
 import { deleteKey, replaceWith } from '../../helpers/update-ops.mjs';
 
 const ROOT = 'flags.sacadia.hexMap';
@@ -94,4 +95,41 @@ export async function configureHexGrid(scene, config) {
   for (const id of unplaced) Object.assign(update, { [`${ROOT}.hexes.${id}.i`]: null, [`${ROOT}.hexes.${id}.j`]: null });
   await scene.update(update);
   return unplaced;
+}
+
+/* ---- buildings (phase 3: helpers/hex-buildings.mjs) ---------------------------------------------------------------- */
+
+/** Put a building in the hex in a cell (`{ type, name, hidden }`), placing the hex first if need be. Returns its id. */
+export async function addBuilding(scene, offset, data) {
+  assertGM();
+  const building = cleanBuilding({ name: '', hidden: false, ...data });
+  if (!building.type) throw new Error('a building needs a type');
+  const hex = await placeHex(scene, offset);
+  const id = foundry.utils.randomID();
+  await scene.update({ [`${ROOT}.buildings.${id}`]: { hex, ...building } });
+  return id;
+}
+
+/** Change a building's type, name or whether players see it. */
+export async function updateBuilding(scene, id, patch) {
+  assertGM();
+  if (!hexMapOf(scene).buildings[id]) throw new Error(`no building "${id}" on this map`);
+  const changes = cleanBuilding(patch);
+  if (!Object.keys(changes).length) return;
+  await scene.update(Object.fromEntries(Object.entries(changes).map(([k, v]) => [`${ROOT}.buildings.${id}.${k}`, v])));
+}
+
+/** Move a building to the hex in another cell (placing it if need be). */
+export async function moveBuilding(scene, id, offset) {
+  assertGM();
+  if (!hexMapOf(scene).buildings[id]) throw new Error(`no building "${id}" on this map`);
+  const hex = await placeHex(scene, offset);
+  await scene.update({ [`${ROOT}.buildings.${id}.hex`]: hex });
+}
+
+/** Take a building off the map. */
+export async function removeBuilding(scene, id) {
+  assertGM();
+  if (!hexMapOf(scene).buildings[id]) return;
+  await scene.update({ [`${ROOT}.buildings.${id}`]: deleteKey() });
 }
