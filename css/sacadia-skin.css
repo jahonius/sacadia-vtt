@@ -1299,6 +1299,47 @@
 .application.sacadia-hexes .hx-building.hidden-building .hx-building-icon {
   opacity: 0.5;
 }
+.application.sacadia-hexes .hx-roads {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.application.sacadia-hexes .hx-roads h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .hx-road {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-road > i {
+  flex: 0 0 1.6rem;
+  text-align: center;
+  color: var(--sac-gold);
+}
+.application.sacadia-hexes .hx-road .hx-road-ends {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-road .hx-road-ends i {
+  margin: 0 0.25rem;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-road .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-road.hidden-road .hx-road-ends {
+  opacity: 0.55;
+}
 
 /* Styles limited to sacadia sheets */
 .sacadia {

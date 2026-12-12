@@ -84,5 +84,18 @@
     </div>
     {{/if}}
   </section>
+  <section class="hx-roads">
+    <h4>{{localize 'SACADIA.City.Roads'}}</h4>
+    {{#each roads as |r|}}
+    <div class="hx-road {{#if r.hidden}}hidden-road{{/if}}" data-road-id="{{r.id}}">
+      <i class="fa-solid fa-route"></i>
+      <span class="hx-road-ends">{{r.from}} <i class="fa-solid fa-arrow-right-long"></i> {{r.to}}</span>
+      <button type="button" class="hx-icon-button" data-action="removeRoad" data-tooltip="{{localize 'SACADIA.City.RemoveRoad'}}"
+              aria-label="{{localize 'SACADIA.City.RemoveRoad'}}"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    {{else}}
+    <p class="hx-empty">{{localize 'SACADIA.City.NoRoads'}}</p>
+    {{/each}}
+  </section>
   <p class="hx-hint">{{localize 'SACADIA.City.Hint'}}</p>
 </div>

@@ -4,8 +4,10 @@
  * registered rule derives from the whole map, and a square-grid scene's overlay grid changes without losing hex data.
  * With Augur: Nexus on (`QUENCH_MODULES=augur-nexus`), phase 2: hexes take an organization as owner and are filled with its
  * color, for everyone who may see it, and follow it when it changes or goes. Phase 3: buildings in hexes, added, renamed,
- * hidden and removed in the inspector, drawn with their names, carried along when the grid changes. Everything it makes
- * is deleted afterwards, its organizations too, and the setting is put back as it was.
+ * hidden and removed in the inspector, drawn with their names, carried along when the grid changes. Phase 4: roads laid
+ * between buildings with the road tool and the real mouse, drawn dashed, seen by the rules, listed and removed in the
+ * inspector, carried along when the grid changes. Everything it makes is deleted afterwards, its organizations too, and
+ * the setting is put back as it was.
  */
 import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
 
@@ -512,6 +514,228 @@ export function registerCity(quench) {
         await until(() => layer().drawnBuildings.length === 0, { what: 'the buildings to go' });
         await game.settings.set('sacadia', 'cityBuilding', true);
         await until(() => layer().drawnBuildings.length > 0, { what: 'them to come back' });
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
+
+    describe('City Building: roads', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, stub, wasOn, scene, player, quenchAt;
+      const api = () => game.sacadia.city;
+      const layer = () => canvas.sacadiaHexes;
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const hexId = (offset, s_ = scene) => api().hexAt(offset, s_).id;
+      const roads = (s_ = scene) => api().roads(s_);
+      const drawnRoad = (id) => layer().drawnRoads.find((r) => r.id === id);
+      const drawnBuilding = (id) => layer().drawnBuildings.find((b) => b.id === id);
+      const same = (a, b) => a.i === b.i && a.j === b.j;
+      const centre = (o) => { const c = canvas.grid.getCenterPoint(o); return { x: c.x, y: c.y }; };
+      // The city and the mine at the road's ends, the hex it bends through, and a logging camp off to the side.
+      const A = { i: 3, j: 3 };
+      const W = { i: 6, j: 5 };
+      const B = { i: 3, j: 8 };
+      const C = { i: 7, j: 2 };
+      let city, mine, camp, road, spur;
+      // A click on the canvas with the real mouse, where the board shows (Quench run by hand: as the road tool takes it).
+      const click = async (p, button = 'left') => {
+        if (!window.__quenchMouse) return button === 'left' ? layer().roadClick(p) : layer().cancelRoad();
+        const c = canvas.clientCoordinatesFromCanvas(p);
+        assert.equal(document.elementFromPoint(c.x, c.y), canvas.app.view, `the board shows at (${Math.round(c.x)}, ${Math.round(c.y)})`);
+        await window.__quenchMouse([['move', c.x, c.y, { steps: 4 }], ['down', { button }], ['up', { button }]]);
+        await sleep(400); // no double click
+      };
+      const move = async (p) => {
+        if (!window.__quenchMouse) return;
+        const c = canvas.clientCoordinatesFromCanvas(p);
+        await window.__quenchMouse([['move', c.x, c.y, { steps: 4 }]]);
+        await sleep(100);
+      };
+
+      before(async () => {
+        fx.start();
+        errors = recordErrors();
+        stub = stubDialogs(autoAnswer);
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Roads`, width: 1200, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 20000, what: 'the canvas' });
+        player = fx.track(await User.create({ name: `${PREFIX} Roads' Player`, role: CONST.USER_ROLES.PLAYER }));
+        city = await api().addBuilding(A, { type: 'city', name: 'Kish' }, scene);
+        mine = await api().addBuilding(B, { type: 'mine', name: 'Deepdelve' }, scene);
+        camp = await api().addBuilding(C, { type: 'loggingSite', name: 'Tall Pines' }, scene);
+        // The Quench window tucked into a corner, out of the clicks' way.
+        const app = globalThis.quench?.app;
+        quenchAt = app?.position ? { ...app.position } : null;
+        app?.setPosition?.({ left: window.innerWidth - 260, top: window.innerHeight - 120, width: 250, height: 110 });
+      });
+      after(async () => {
+        layer()?.cancelRoad();
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        api().unregisterHexProperty('quenchTraffic');
+        if (quenchAt) globalThis.quench?.app?.setPosition(quenchAt);
+        canvas.tokens?.activate();
+        stub?.restore();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('the road tool lays a road with clicks: on a building, on a hex to pass through, on another building', async () => {
+        const control = await until(() => ui.controls.element?.querySelector('button[data-control="sacadiaHexes"]'), { what: 'the hex control' });
+        control.click();
+        await until(() => layer().active, { what: 'the hex layer' });
+        const tool = await until(() => ui.controls.element?.querySelector('button[data-tool="road"]'), { what: 'the road tool' });
+        tool.click();
+        await until(() => ui.controls.tool?.name === 'road', { what: 'the road tool to be chosen' });
+        await until(() => drawnBuilding(city) && drawnBuilding(mine), { what: 'the buildings' });
+        const [a, w, b] = [A, W, B].map(centre);
+        await canvas.pan({ x: (a.x + b.x) / 2, y: (a.y + w.y) / 2, scale: 1 });
+        await sleep(300);
+
+        await click({ x: drawnBuilding(city).x, y: drawnBuilding(city).y });
+        assert.include(layer().roadDraft, { from: city }, 'a road is started at the city');
+        await click(w);
+        assert.deepEqual(layer().roadDraft.via, [W], 'it passes through the hex clicked');
+        if (window.__quenchMouse) {
+          await move({ x: w.x + 120, y: w.y - 60 });
+          const p = layer().roadDraft.pointer;
+          assert.approximately(p.x, w.x + 120, 2, 'the road being laid follows the pointer');
+          assert.approximately(p.y, w.y - 60, 2);
+        }
+        assert.equal(roads().length, 0, 'nothing is recorded until it reaches a building');
+        await click({ x: drawnBuilding(mine).x, y: drawnBuilding(mine).y });
+        await until(() => roads().length === 1, { what: 'the road' });
+        road = roads()[0];
+        assert.deepEqual(road, { id: road.id, from: city, to: mine, via: [hexId(W)] });
+        assert.isString(hexId(W), 'the hex passed through got its id');
+        assert.isNull(layer().roadDraft, 'the tool is ready for another road');
+      });
+
+      it('the road is drawn dashed from building to building through its hex, for everyone', async () => {
+        await until(() => drawnRoad(road.id), { what: 'the road on the map' });
+        const r = drawnRoad(road.id);
+        const [c, m] = [drawnBuilding(city), drawnBuilding(mine)];
+        assert.deepEqual(r.points, [{ x: c.x, y: c.y }, centre(W), { x: m.x, y: m.y }]);
+        assert.isFalse(r.hidden);
+        assert.deepEqual(api().roadView(scene, player).map((x) => x.id), [road.id], 'a player sees it too');
+        // Its course: every cell from the city's hex to the mine's, through the bend, once each.
+        const course = api().roadCourses(scene)[0];
+        assert.isTrue(same(course.cells[0], A) && same(course.cells.at(-1), B) && course.cells.some((x) => same(x, W)));
+        assert.equal(new Set(course.cells.map((x) => `${x.i}_${x.j}`)).size, course.cells.length);
+        for (let k = 1; k < course.cells.length; k++) {
+          const [p, q] = [course.cells[k - 1], course.cells[k]];
+          assert.include(canvas.grid.getAdjacentOffsets(p).map((o) => `${o.i}_${o.j}`), `${q.i}_${q.j}`, 'cell after cell, no gap');
+        }
+        assert.includeMembers(course.hexes, [hexId(A), hexId(W), hexId(B)]);
+        if (window.__quenchScreenshot) {
+          await canvas.pan({ x: (c.x + m.x) / 2, y: (c.y + centre(W).y) / 2, scale: 1.2 });
+          await shot('city-roads');
+        }
+      });
+
+      it('a rule sees the roads, with the cells each crosses', async () => {
+        api().registerHexProperty('quenchTraffic', { label: 'Traffic',
+          derive: ({ hex, roads: rs }) => rs.filter((x) => x.cells.some((cell) => same(cell, hex))).length });
+        const resolved = api().resolve(scene);
+        assert.equal(resolved.get(hexId(W)).quenchTraffic.value, 1);
+        assert.equal(resolved.get(hexId(C)).quenchTraffic.value, 0);
+        spur = await api().addRoad(city, camp, [], scene);
+        assert.equal(api().resolve(scene).get(hexId(A)).quenchTraffic.value, 2, 'both roads leave the city\'s hex');
+        await api().inspect(W, scene);
+        await until(() => inspector()?.querySelector('tr[data-property="quenchTraffic"] .hx-value')?.textContent.trim() === '1',
+          { what: 'the rule in the inspector' });
+        api().unregisterHexProperty('quenchTraffic');
+      });
+
+      it('a road to a hidden building is the GM\'s only, dimmed', async () => {
+        await api().updateBuilding(camp, { hidden: true }, scene);
+        await until(() => drawnRoad(spur)?.hidden === true, { what: 'the road to be dimmed' });
+        assert.isFalse(drawnRoad(road.id).hidden, 'the other road is not');
+        assert.deepEqual(api().roadView(scene, player).map((x) => x.id), [road.id], 'the player doesn\'t see it');
+        await api().updateBuilding(camp, { hidden: false }, scene);
+        await until(() => drawnRoad(spur)?.hidden === false, { what: 'it to show again' });
+      });
+
+      it('the inspector lists the roads through a hex, and removes one, asking first', async () => {
+        await api().inspect(A, scene);
+        const rows = () => [...(inspector()?.querySelectorAll('.hx-road') ?? [])];
+        await until(() => rows().length === 2, { what: 'both roads in the city\'s hex' });
+        assert.deepEqual(rows().map((x) => x.querySelector('.hx-road-ends').textContent.replace(/\s+/g, ' ').trim()).sort(),
+          ['Kish Deepdelve', 'Kish Tall Pines']);
+        await api().inspect(W, scene);
+        await until(() => rows().length === 1 && rows()[0].dataset.roadId === road.id, { what: 'the one road through the bend' });
+        await api().inspect(C, scene);
+        await until(() => rows().length === 1 && rows()[0].dataset.roadId === spur, { what: 'the spur in the camp\'s hex' });
+        const asked = stub.calls.length;
+        rows()[0].querySelector('[data-action="removeRoad"]').click();
+        await until(() => !roads().some((x) => x.id === spur), { what: 'the road to go' });
+        assert.equal(stub.calls.slice(asked).filter((x) => x.kind === 'confirm').length, 1, 'asked once');
+        assert.notProperty(api().hexMap(scene).roads, spur, 'removed, not set to null');
+        await until(() => !drawnRoad(spur) && inspector().querySelector('.hx-roads .hx-empty'), { what: 'it to leave the map and the list' });
+      });
+
+      it('a right-click or Escape drops a road being laid; a click off any building starts none', async () => {
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        layer().activate();
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'road' });
+        await until(() => ui.controls.tool?.name === 'road', { what: 'the road tool' });
+        const info = ui.notifications.info;
+        let said = null;
+        ui.notifications.info = (message, options) => { said = message; return info.call(ui.notifications, message, options); };
+        try { await layer().roadClick(centre(W)); } finally { ui.notifications.info = info; }
+        assert.isNull(layer().roadDraft, 'no building there');
+        assert.equal(said, game.i18n.localize('SACADIA.City.RoadStart'), 'it says to click a building');
+        await click({ x: drawnBuilding(city).x, y: drawnBuilding(city).y });
+        assert.exists(layer().roadDraft);
+        await click(centre(W), 'right');
+        assert.isNull(layer().roadDraft, 'a right-click drops it');
+        await layer().roadClick({ x: drawnBuilding(city).x, y: drawnBuilding(city).y });
+        assert.isTrue(layer()._onDismissKey(new KeyboardEvent('keydown', { key: 'Escape' })), 'Escape is taken by the road');
+        assert.isNull(layer().roadDraft, 'Escape drops it');
+        assert.isFalse(layer()._onDismissKey(new KeyboardEvent('keydown', { key: 'Escape' })), 'then Escape does what it always does');
+        await layer().roadClick({ x: drawnBuilding(city).x, y: drawnBuilding(city).y });
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+        await until(() => layer().roadDraft === null, { what: 'another tool to drop it' });
+        assert.equal(roads().length, 1, 'no road was laid');
+      });
+
+      it('removing a building takes the roads that end at it', async () => {
+        const other = await api().addRoad(camp, mine, [C, W], scene);
+        assert.equal(roads().length, 2);
+        await api().removeBuilding(camp, scene);
+        assert.deepEqual(roads().map((x) => x.id), [road.id], 'only the road between the others is left');
+        assert.notProperty(api().hexMap(scene).roads, other);
+      });
+
+      it('a square map\'s roads go with their hexes when its overlay grid changes', async () => {
+        const sq = fx.track(await Scene.create({ name: `${PREFIX} Square Roads`, width: 1200, height: 1000, grid: { size: 100, distance: 5 } }));
+        const [p, q, v] = [{ i: 2, j: 2 }, { i: 2, j: 7 }, { i: 5, j: 4 }];
+        const from = await api().addBuilding(p, { type: 'city', name: 'Ardus' }, sq);
+        const to = await api().addBuilding(q, { type: 'mine' }, sq);
+        const id = await api().addRoad(from, to, [v], sq);
+        const [hp, hq, hv] = [p, q, v].map((o) => hexId(o, sq));
+        const g0 = api().hexGrid(sq);
+        const g1 = new foundry.grid.HexagonalGrid({ size: 150, columns: true, even: false });
+        const after = [p, v, q].map((o) => g1.getOffset(g0.getCenterPoint(o)));
+        await api().configureHexGrid({ size: 150, columns: true }, sq);
+        assert.deepEqual(api().roads(sq), [{ id, from, to, via: [hv] }], 'the road keeps its ends and its hex');
+        const course = api().roadCourses(sq)[0];
+        assert.deepEqual(course.stops.map((x) => x.id), [hp, hv, hq]);
+        assert.deepEqual(course.stops.map(({ i, j }) => ({ i, j })), after.map(({ i, j }) => ({ i, j })), 'stopping in the hexes\' new cells');
+      });
+
+      it('with City Building off, no road is drawn', async () => {
+        await game.settings.set('sacadia', 'cityBuilding', false);
+        await until(() => layer().drawnRoads.length === 0, { what: 'the roads to go' });
+        await game.settings.set('sacadia', 'cityBuilding', true);
+        await until(() => layer().drawnRoads.length === 1, { what: 'them to come back' });
       });
 
       it('nothing errored', () => {

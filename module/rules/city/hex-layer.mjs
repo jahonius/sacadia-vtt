@@ -1,13 +1,16 @@
 /**
  * City Building: the hex layer. For everyone, while City Building is on, it colors each hex an organization holds (phase 2)
  * and draws the border of each one's territory, showing a player only the organizations Augur: Nexus lets them see; and it
- * draws each building's symbol and name in its hex (phase 3), a hidden one for the GM only. For the GM (scene control
- * "City Building"), while it's active, it also draws the scene's hex grid, marks the hexes that have data, and a click on
- * a hex selects it and opens the hex inspector.
+ * draws each building's symbol and name in its hex (phase 3), a hidden one for the GM only, and the roads between them,
+ * dashed (phase 4), a road to a hidden building for the GM only. For the GM (scene control "City Building"), while it's
+ * active, it also draws the scene's hex grid and marks the hexes that have data. With the control's inspect tool a click
+ * on a hex selects it and opens the hex inspector; with its road tool, clicks lay a road: on a building to start, on hexes
+ * for the road to pass through, on another building to finish (a right-click or Escape drops it).
  */
 import { territories } from '../../helpers/hexmap.mjs';
 import { buildingList, buildingSlots, buildingType } from '../../helpers/hex-buildings.mjs';
-import { hexGridOf, hexMapOf } from './store.mjs';
+import { dashes } from '../../helpers/hex-roads.mjs';
+import { addRoad, hexGridOf, hexIdAt, hexMapOf, mapContextOf, roadCoursesOf } from './store.mjs';
 import { faction } from './factions.mjs';
 import { HexInspector } from './hex-inspector.mjs';
 
@@ -16,6 +19,9 @@ const FILLED = { color: 0xd4a53c, alpha: 0.2 };
 const SELECTED = { width: 4, color: 0xd4a53c, alpha: 1 };
 const TERRITORY = { fill: 0.3, border: 4, borderAlpha: 0.9 };
 const BUILDING = { backdrop: 0x1a1208, backdropAlpha: 0.8, ring: 0xd4a53c, hiddenAlpha: 0.45, unknownIcon: 'icons/svg/hazard.svg' };
+/** Roads: dark dashes on a pale halo, in a hex of 100px (they scale with the grid). The road being laid is gold. */
+const ROAD = { width: 4, halo: 8, color: 0x3a2412, haloColor: 0xf2e6c9, haloAlpha: 0.6, dash: 14, gap: 10, hiddenAlpha: 0.45 };
+const DRAFT = { color: 0xd4a53c, alpha: 0.95, cell: { width: 3, color: 0xd4a53c, alpha: 0.8 } };
 /** The property whose value is a hex's owner (registered when Augur: Nexus is active). */
 export const OWNER = 'owner';
 /** Points as the flat list PIXI's polygons take. */
@@ -30,7 +36,7 @@ const enabled = () => game.settings.get('sacadia', 'cityBuilding');
 export function territoryView(scene, user = game.user) {
   const grid = hexGridOf(scene);
   const map = hexMapOf(scene);
-  const groups = territories(map, OWNER);
+  const groups = territories(map, OWNER, mapContextOf(scene));
   const ownerOf = new Map();
   for (const [id, hexes] of groups) for (const h of hexes) ownerOf.set(`${h.i}_${h.j}`, id);
   const out = [];
@@ -84,6 +90,35 @@ export function buildingView(scene, user = game.user) {
   return out;
 }
 
+/**
+ * What a user sees of the scene's roads: each between two buildings they see (so a road to a hidden building is the GM's
+ * only, and dimmed), as the points it's drawn through (its ends' symbols and its waypoints' centres) and the cells it
+ * crosses.
+ * @param {object[]} [buildings]  The buildings as buildingView gives them to this user, if already at hand.
+ * @returns {Array<{id: string, from: string, to: string, hidden: boolean, points: Array<{x, y}>, cells: Array<{i, j}>}>}
+ */
+export function roadView(scene, user = game.user, buildings = buildingView(scene, user)) {
+  const grid = hexGridOf(scene);
+  const at = new Map(buildings.map((b) => [b.id, b]));
+  const out = [];
+  for (const course of roadCoursesOf(scene)) {
+    const [a, b] = [at.get(course.from), at.get(course.to)];
+    if (!a || !b) continue;
+    const via = course.stops.slice(1, -1).map((s) => { const c = grid.getCenterPoint(s); return { x: c.x, y: c.y }; });
+    out.push({ id: course.id, from: course.from, to: course.to, hidden: a.hidden || b.hidden,
+      points: [{ x: a.x, y: a.y }, ...via, { x: b.x, y: b.y }], cells: course.cells });
+  }
+  return out;
+}
+
+/** Draw polylines as dashes (helpers/hex-roads.mjs dashes) on a Graphics, in the line style it has. */
+function drawDashes(g, points, dash, gap) {
+  for (const d of dashes(points, dash, gap)) {
+    g.moveTo(d[0].x, d[0].y);
+    for (const p of d.slice(1)) g.lineTo(p.x, p.y);
+  }
+}
+
 export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   static get layerOptions() {
     return foundry.utils.mergeObject(super.layerOptions, { name: 'sacadiaHexes', zIndex: 150 });
@@ -102,6 +137,8 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       activeTool: 'inspect',
       tools: {
         inspect: { name: 'inspect', order: 1, title: 'SACADIA.City.Inspect', icon: 'fa-solid fa-magnifying-glass-location' },
+        road: { name: 'road', order: 2, title: 'SACADIA.City.RoadTool', icon: 'fa-solid fa-route',
+          onChange: (event, active) => { if (!active) canvas.sacadiaHexes?.cancelRoad(); } },
       },
     };
   }
@@ -110,13 +147,22 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   selected = null;
 
   /**
-   * The graphics: the territories (everyone's), the grid and the hexes with data (the GM's), the buildings (everyone's),
-   * the selection on top.
+   * The road the GM is laying with the road tool: the building it starts at, the cells clicked for it to pass through,
+   * and where the pointer is. Null when none is.
+   * @type {{from: string, via: Array<{i, j}>, pointer: {x, y}}|null}
+   */
+  roadDraft = null;
+
+  /**
+   * The graphics: the territories (everyone's), the grid and the hexes with data (the GM's), the roads and buildings
+   * (everyone's), the road being laid and the selection on top.
    */
   #territory = null;
   #grid = null;
+  #roads = null;
   #buildings = null;
   #names = null;
+  #draft = null;
   #selection = null;
   /** Symbols asked for, each once: the layer is drawn again when one's in (one that fails is left out, not retried). */
   #requested = new Set();
@@ -124,21 +170,27 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   async _draw() {
     this.#territory = this.addChild(new PIXI.Graphics());
     this.#grid = this.addChild(new PIXI.Graphics());
+    this.#roads = this.addChild(new PIXI.Graphics());
     this.#buildings = this.addChild(new PIXI.Container());
     this.#names = this.addChild(new PIXI.Container()); // over every symbol, so none hides a name
+    this.#draft = this.addChild(new PIXI.Graphics());
     this.#selection = this.addChild(new PIXI.Graphics());
     this.selected = null;
     this.refresh();
   }
 
   async _tearDown(options) {
-    this.#territory = this.#grid = this.#buildings = this.#names = this.#selection = null;
+    this.cancelRoad();
+    this.#territory = this.#grid = this.#roads = this.#buildings = this.#names = this.#draft = this.#selection = null;
     return super._tearDown(options);
   }
 
   _activate() { this.refresh(); }
 
-  _deactivate() { this.refresh(); }
+  _deactivate() {
+    this.cancelRoad();
+    this.refresh();
+  }
 
   /** How many hex outlines the overlay last drew (for tests and the curious). */
   drawnCells = 0;
@@ -149,16 +201,20 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   /** The buildings last drawn, as buildingView gave them (for tests and the curious). */
   drawnBuildings = [];
 
+  /** The roads last drawn, as roadView gave them (for tests and the curious). */
+  drawnRoads = [];
+
   /** Draw everything again from the scene's hex map. */
   refresh() {
     const t = this.#territory;
     if (!t || t.destroyed) return;
-    for (const g of [t, this.#grid, this.#selection]) g.clear();
+    for (const g of [t, this.#grid, this.#roads, this.#draft, this.#selection]) g.clear();
     for (const c of [...this.#buildings.removeChildren(), ...this.#names.removeChildren()]) c.destroy({ children: true });
     this.drawnCells = 0;
     this.drawnTerritories = [];
     this.drawnBuildings = [];
-    if (!canvas.scene || !enabled()) return;
+    this.drawnRoads = [];
+    if (!canvas.scene || !enabled()) { this.cancelRoad(); return; }
     const grid = hexGridOf(canvas.scene);
 
     this.drawnTerritories = territoryView(canvas.scene);
@@ -171,7 +227,13 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       for (const [a, b] of edges) t.moveTo(a.x, a.y).lineTo(b.x, b.y);
     }
 
+    this.drawnBuildings = buildingView(canvas.scene);
+    this.drawnRoads = roadView(canvas.scene, game.user, this.drawnBuildings);
+    this.#drawRoads(grid);
     this.#drawBuildings(grid);
+    // A road being laid to a building that's gone (removed meanwhile) is dropped.
+    if (this.roadDraft && !this.drawnBuildings.some((b) => b.id === this.roadDraft.from)) this.cancelRoad();
+    this.#drawDraft();
 
     if (!this.active) return;
     const g = this.#grid;
@@ -189,9 +251,43 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     if (this.selected) this.#selection.lineStyle(SELECTED).drawPolygon(flat(grid.getVertices(this.selected)));
   }
 
+  /** How much bigger than in a 100px hex the roads are drawn on this grid. */
+  static #scale(grid) { return Math.min(grid.sizeX, grid.sizeY) / 100; }
+
+  /** Each road dashed, every halo first so no road's halo covers another's dashes. */
+  #drawRoads(grid) {
+    const g = this.#roads;
+    const k = HexLayer.#scale(grid);
+    const line = { cap: PIXI.LINE_CAP.ROUND, join: PIXI.LINE_JOIN.ROUND };
+    for (const halo of [true, false]) {
+      for (const r of this.drawnRoads) {
+        const alpha = r.hidden ? ROAD.hiddenAlpha : 1;
+        g.lineStyle(halo ? { ...line, width: ROAD.halo * k, color: ROAD.haloColor, alpha: ROAD.haloAlpha * alpha }
+          : { ...line, width: ROAD.width * k, color: ROAD.color, alpha });
+        drawDashes(g, r.points, ROAD.dash * k, ROAD.gap * k);
+      }
+    }
+  }
+
+  /** The road being laid: from its building through the cells clicked so far to the pointer, those cells outlined. */
+  #drawDraft() {
+    const g = this.#draft;
+    if (!g || g.destroyed) return;
+    g.clear();
+    const d = this.roadDraft;
+    const start = d && this.drawnBuildings.find((b) => b.id === d.from);
+    if (!start) return;
+    const grid = hexGridOf(canvas.scene);
+    const k = HexLayer.#scale(grid);
+    g.lineStyle(DRAFT.cell);
+    for (const o of d.via) g.drawPolygon(flat(grid.getVertices(o)));
+    const points = [{ x: start.x, y: start.y }, ...d.via.map((o) => grid.getCenterPoint(o)), d.pointer];
+    g.lineStyle({ width: ROAD.width * k, color: DRAFT.color, alpha: DRAFT.alpha, cap: PIXI.LINE_CAP.ROUND, join: PIXI.LINE_JOIN.ROUND });
+    drawDashes(g, points, ROAD.dash * k, ROAD.gap * k);
+  }
+
   /** Each building's symbol on a dark disc, its name beneath it or above (buildingSlots). */
   #drawBuildings(grid) {
-    this.drawnBuildings = buildingView(canvas.scene);
     const r = Math.min(grid.sizeX, grid.sizeY) / 2;
     for (const b of this.drawnBuildings) {
       const size = Math.round(r * (b.slots === 1 ? 0.8 : 0.5));
@@ -225,6 +321,72 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     return { i, j };
   }
 
+  /** The building drawn nearest a point in the hex under it, or null when that hex has none. */
+  buildingAt(point) {
+    const hex = hexIdAt(canvas.scene, this.offsetAt(point));
+    let best = null;
+    let near = Infinity;
+    for (const b of this.drawnBuildings) {
+      const d = Math.hypot(b.x - point.x, b.y - point.y);
+      if (b.hex === hex && d < near) [best, near] = [b, d];
+    }
+    return best;
+  }
+
+  /**
+   * A click with the road tool, at a point on the canvas. With no road being laid, a click on a building starts one there.
+   * Then a click on another building finishes the road there (and records it), and a click anywhere else adds that hex
+   * for the road to pass through (a click on its own building does nothing).
+   * @returns {Promise<string|null>}  The new road's id when the click finished one.
+   */
+  async roadClick(point) {
+    if (!game.user.isGM || !canvas.scene) return null;
+    const building = this.buildingAt(point);
+    const draft = this.roadDraft;
+    if (!draft) {
+      if (!building) {
+        ui.notifications.info(game.i18n.localize('SACADIA.City.RoadStart'));
+        return null;
+      }
+      this.roadDraft = { from: building.id, via: [], pointer: { x: point.x, y: point.y } };
+      canvas.stage.on('pointermove', this.#onPointerMove);
+      this.#drawDraft();
+      return null;
+    }
+    if (building?.id === draft.from) return null;
+    if (building) {
+      this.cancelRoad();
+      try {
+        return await addRoad(canvas.scene, { from: draft.from, to: building.id, via: draft.via });
+      } catch (err) {
+        ui.notifications.error(err.message);
+        return null;
+      }
+    }
+    const offset = this.offsetAt(point);
+    const last = draft.via.at(-1);
+    if (!last || last.i !== offset.i || last.j !== offset.j) draft.via.push(offset);
+    draft.pointer = { x: point.x, y: point.y };
+    this.#drawDraft();
+    return null;
+  }
+
+  /** Drop the road being laid, if any. Returns whether there was one. */
+  cancelRoad() {
+    if (!this.roadDraft) return false;
+    this.roadDraft = null;
+    canvas.stage?.off('pointermove', this.#onPointerMove);
+    if (this.#draft && !this.#draft.destroyed) this.#draft.clear();
+    return true;
+  }
+
+  /** The road being laid follows the pointer. */
+  #onPointerMove = (event) => {
+    if (!this.roadDraft) return;
+    this.roadDraft.pointer = event.getLocalPosition(canvas.stage);
+    this.#drawDraft();
+  };
+
   /** Select a hex and open the inspector on it. */
   select(offset) {
     this.selected = offset;
@@ -240,6 +402,14 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
 
   _onClickLeft(event) {
     if (!game.user.isGM) return;
-    this.select(this.offsetAt(event.getLocalPosition(canvas.stage)));
+    const point = event.getLocalPosition(canvas.stage);
+    if (ui.controls.tool?.name === 'road') this.roadClick(point);
+    else this.select(this.offsetAt(point));
   }
+
+  /** A right-click drops the road being laid. */
+  _onClickRight() { this.cancelRoad(); }
+
+  /** So does Escape (and then it does nothing else). */
+  _onDismissKey() { return this.cancelRoad(); }
 }

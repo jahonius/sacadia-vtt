@@ -7,6 +7,7 @@
  *   hexes: { hexId: { i, j, base: { <property>: value }, pins: { <property>: value } } }
  *   grid:  { size, columns, even }  only when the scene's own grid isn't hexagonal (the overlay is then a grid of its own)
  *   buildings: { buildingId: { hex: hexId, type, name, hidden } }  (phase 3: helpers/hex-buildings.mjs)
+ *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …] } }  (phase 4: helpers/hex-roads.mjs)
  * A hex's data keys on its minted id, never on its offset, so a re-sized or re-gridded map re-places the hexes
  * (remapHexes) without orphaning their data. A hex left without a cell keeps its data, with `i` and `j` null.
  *
@@ -71,11 +72,12 @@ export function parseOffsetKey(key) {
 }
 
 /** An empty hex map. */
-export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {} });
+export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {}, roads: {} });
 
 /**
- * What the rules see of the map besides its hexes: its buildings (each with its id and its hex's id), and the roads and
- * cities to come (phases 4 and 5; empty lists until then). `extra` overrides any of them.
+ * What the rules see of the map besides its hexes: its buildings (each with its id and its hex's id); its roads, which
+ * need the grid to know the cells they cross, so the caller gives them (rules/city/store.mjs mapContextOf: each road's
+ * course, helpers/hex-roads.mjs); and the cities to come (phase 5). `extra` overrides any of them.
  */
 export const mapContext = (map, extra = {}) => ({
   buildings: Object.entries(map?.buildings ?? {}).map(([id, b]) => ({ id, ...b })), roads: [], cities: [], ...extra,

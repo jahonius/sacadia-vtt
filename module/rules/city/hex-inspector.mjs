@@ -2,12 +2,15 @@
  * City Building: the hex inspector, the GM's window on one hex (opened by clicking a hex on the hex layer). For each
  * registered property it shows the base (the GM's to set), the value its rule derives, and a pin that overrides the derived
  * value. Below them, the hex's buildings (phase 3): each one's type, name and whether players see it, and a row to add
- * one. One inspector follows the selected hex. Looking writes nothing: a cell gets its hex record (and stable id) the
- * first time a value is set or pinned, or a building is put in it.
+ * one; then the roads that cross the hex (phase 4), each to be removed (the road tool lays them). One inspector follows
+ * the selected hex. Looking writes nothing: a cell gets its hex record (and stable id) the first time a value is set or
+ * pinned, or a building is put in it.
  */
 import { coerce, hexList, hexProperties, mapContext, resolveHex } from '../../helpers/hexmap.mjs';
 import { buildingsInHex, buildingType, buildingTypes } from '../../helpers/hex-buildings.mjs';
-import { addBuilding, hexMapOf, hexRecordAt, pinHex, removeBuilding, setHexBase, unpinHex, updateBuilding } from './store.mjs';
+import { crosses, roadsOf } from '../../helpers/hex-roads.mjs';
+import { addBuilding, hexMapOf, hexRecordAt, pinHex, removeBuilding, removeRoad, roadCoursesOf, setHexBase, unpinHex,
+  updateBuilding } from './store.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const loc = (k) => (k ? game.i18n.localize(k) : '');
@@ -57,20 +60,27 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
     window: { title: 'SACADIA.City.Inspector', icon: 'fa-solid fa-city', resizable: true },
     position: { width: 540, height: 'auto' },
     form: { handler: HexInspector.#onSubmit, submitOnChange: true, closeOnSubmit: false },
-    actions: { addBuilding: HexInspector.#onAddBuilding, removeBuilding: HexInspector.#onRemoveBuilding },
+    actions: { addBuilding: HexInspector.#onAddBuilding, removeBuilding: HexInspector.#onRemoveBuilding, removeRoad: HexInspector.#onRemoveRoad },
   };
 
   static PARTS = { body: { template: 'systems/sacadia/templates/apps/hex-inspector.hbs' } };
 
-  /** The hex shown: its record (or a blank one), resolved against the whole map; and its buildings. */
+  /** The hex shown: its record (or a blank one), resolved against the whole map; its buildings, and the roads crossing it. */
   #resolved() {
     const map = hexMapOf(this.scene);
     const hex = hexRecordAt(this.scene, this.offset);
-    return { hex, props: resolveHex(hex, hexList(map), mapContext(map)), buildings: hex.id ? buildingsInHex(map, hex.id) : [] };
+    const courses = roadCoursesOf(this.scene);
+    return { hex, map, props: resolveHex(hex, hexList(map), mapContext(map, { roads: courses })),
+      buildings: hex.id ? buildingsInHex(map, hex.id) : [], roads: courses.filter((r) => crosses(r, this.offset)) };
+  }
+
+  /** What a building is called: its name, or its type's. */
+  static #buildingName(b) {
+    return b?.name || loc(buildingType(b?.type)?.label) || b?.type || '?';
   }
 
   async _prepareContext() {
-    const { hex, props, buildings } = this.#resolved();
+    const { hex, map, props, buildings, roads } = this.#resolved();
     const types = buildingTypes().map((t) => ({ key: t.key, label: loc(t.label) }));
     const rows = hexProperties().map((p) => {
       const r = props[p.key];
@@ -89,6 +99,10 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
       buildings: buildings.map((b) => ({ ...b, icon: buildingType(b.type)?.icon ?? 'icons/svg/hazard.svg',
         types: buildingType(b.type) ? types : [...types, { key: b.type, label: fmt('SACADIA.City.UnknownChoice', { value: b.type }) }] })),
       types,
+      roads: roads.map((r) => {
+        const [a, b] = [map.buildings[r.from], map.buildings[r.to]];
+        return { id: r.id, from: HexInspector.#buildingName(a), to: HexInspector.#buildingName(b), hidden: !!(a?.hidden || b?.hidden) };
+      }),
       cell: fmt('SACADIA.City.Cell', { i: hex.i, j: hex.j }),
       unplaced: hex.id && hex.i == null,
     };
@@ -144,11 +158,27 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
     const id = target.closest('[data-building-id]')?.dataset.buildingId;
     const b = this.#resolved().buildings.find((x) => x.id === id);
     if (!b) return;
-    const name = b.name || loc(buildingType(b.type)?.label) || b.type;
+    const name = foundry.utils.escapeHTML(HexInspector.#buildingName(b));
+    const roads = roadsOf(hexMapOf(this.scene), id).length;
     const ok = await foundry.applications.api.DialogV2.confirm({
       window: { title: 'SACADIA.City.RemoveBuilding' },
-      content: `<p>${fmt('SACADIA.City.RemoveBuildingConfirm', { name: foundry.utils.escapeHTML(name) })}</p>`,
+      content: `<p>${fmt('SACADIA.City.RemoveBuildingConfirm', { name })}</p>`
+        + (roads ? `<p>${fmt('SACADIA.City.RemoveBuildingRoads', { n: roads })}</p>` : ''),
     });
     if (ok) await removeBuilding(this.scene, id);
+  }
+
+  /** Take a road off the map, once the GM confirms. */
+  static async #onRemoveRoad(event, target) {
+    const id = target.closest('[data-road-id]')?.dataset.roadId;
+    const map = hexMapOf(this.scene);
+    const road = map.roads?.[id];
+    if (!road) return;
+    const [from, to] = [road.from, road.to].map((b) => foundry.utils.escapeHTML(HexInspector.#buildingName(map.buildings[b])));
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      window: { title: 'SACADIA.City.RemoveRoad' },
+      content: `<p>${fmt('SACADIA.City.RemoveRoadConfirm', { from, to })}</p>`,
+    });
+    if (ok) await removeRoad(this.scene, id);
   }
 }

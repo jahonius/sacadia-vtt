@@ -1262,6 +1262,13 @@
       "AddBuilding": "Add",
       "RemoveBuilding": "Remove building",
       "RemoveBuildingConfirm": "Remove <b>{name}</b> from the map?",
+      "RemoveBuildingRoads": "The roads that end at it ({n}) go with it.",
+      "RoadTool": "Lay a road: click a building, then the hexes it passes through, then the building it goes to (right-click or Escape to stop)",
+      "RoadStart": "A road starts at a building: click one.",
+      "Roads": "Roads through this hex",
+      "NoRoads": "No roads cross this hex.",
+      "RemoveRoad": "Remove road",
+      "RemoveRoadConfirm": "Remove the road from <b>{from}</b> to <b>{to}</b>?",
       "Building": {
         "Mine": "Mine",
         "LoggingSite": "Logging site",
@@ -1283,7 +1290,7 @@
         "NaturalDefense": "Natural defense",
         "NaturalDefenseHint": "How defensible the ground is.",
         "TradeAccess": "Trade access",
-        "TradeAccessHint": "How well trade reaches the hex. Roads will add to it.",
+        "TradeAccessHint": "How well trade reaches the hex. Its rule (roads, perhaps) is still to come: for now it's the base.",
         "Owner": "Owner",
         "OwnerHint": "The organization that holds this hex, one of Augur: Nexus's. Its color fills the hex for everyone who may see the organization."
       }

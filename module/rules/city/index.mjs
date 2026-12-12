@@ -4,17 +4,20 @@
  * hex layer, the per-hex store with stable ids, the property registry with its derivation pipeline, and the inspector.
  * Phase 2: the hexes an organization holds are filled with its color, for everyone who may see it. The organizations are
  * Augur: Nexus's (factions.mjs), so owners need Nexus; the rest works without it. Phase 3: buildings in hexes (a mine, a
- * logging site, a city), each a symbol with a name on the map, for everyone unless hidden. It's all off until the world
- * setting turns it on (the GM's scene control appears then).
+ * logging site, a city), each a symbol with a name on the map, for everyone unless hidden. Phase 4: roads between
+ * buildings, laid with the GM's road tool through the hexes clicked, drawn dashed; a property's rule sees each road with
+ * the cells it crosses. It's all off until the world setting turns it on (the GM's scene control appears then).
  *
  * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })` and
- * building types with `game.sacadia.city.registerBuildingType(key, { label, icon })`.
+ * building types with `game.sacadia.city.registerBuildingType(key, { label, icon })`. A rule's `derive` gets
+ * `{ hex, base, hexes, buildings, roads, cities }`.
  */
 import { hexProperties, registerHexProperty, resolveHexes, territories, unregisterHexProperty } from '../../helpers/hexmap.mjs';
 import { buildingList, buildingTypes, registerBuildingType, unregisterBuildingType } from '../../helpers/hex-buildings.mjs';
-import { addBuilding, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, moveBuilding, pinHex, placeHex, removeBuilding, setHexBase,
-  unpinHex, updateBuilding } from './store.mjs';
-import { HexLayer, OWNER, buildingView, territoryView } from './hex-layer.mjs';
+import { roadList } from '../../helpers/hex-roads.mjs';
+import { addBuilding, addRoad, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, mapContextOf, moveBuilding, pinHex, placeHex,
+  removeBuilding, removeRoad, roadCoursesOf, setHexBase, unpinHex, updateBuilding } from './store.mjs';
+import { HexLayer, OWNER, buildingView, roadView, territoryView } from './hex-layer.mjs';
 import { faction, factions, loadFactions, nexusActive } from './factions.mjs';
 import { HexInspector } from './hex-inspector.mjs';
 
@@ -22,7 +25,8 @@ import { HexInspector } from './hex-inspector.mjs';
 function registerFirstProperties() {
   registerHexProperty('arableCap', { label: 'SACADIA.City.Prop.ArableCap', hint: 'SACADIA.City.Prop.ArableCapHint', min: 0 });
   registerHexProperty('naturalDefense', { label: 'SACADIA.City.Prop.NaturalDefense', hint: 'SACADIA.City.Prop.NaturalDefenseHint', min: 0 });
-  // Trade access will grow with the roads touching the hex (phase 4). Until then the rule passes the base through.
+  // Trade access may grow with the roads through the hex (each rule sees them, with the cells they cross), but the
+  // designer hasn't said how; until then the rule passes the base through.
   registerHexProperty('tradeAccess', {
     label: 'SACADIA.City.Prop.TradeAccess', hint: 'SACADIA.City.Prop.TradeAccessHint', min: 0,
     derive: ({ base }) => base,
@@ -77,7 +81,7 @@ export function registerCityBuilding() {
     hexProperties,
     /** The scene's hex map, and every hex resolved (base, derived, pin, value). */
     hexMap: (scene = canvas.scene) => hexMapOf(scene),
-    resolve: (scene = canvas.scene) => resolveHexes(hexMapOf(scene)),
+    resolve: (scene = canvas.scene) => resolveHexes(hexMapOf(scene), mapContextOf(scene)),
     hexAt: (offset, scene = canvas.scene) => hexRecordAt(scene, offset),
     hexGrid: (scene = canvas.scene) => hexGridOf(scene),
     placeHex: (offset, scene = canvas.scene) => placeHex(scene, offset),
@@ -92,7 +96,7 @@ export function registerCityBuilding() {
     /** Give a hex to an organization (its Nexus id), or '' to no one. */
     setHexOwner: (offset, factionId, scene = canvas.scene) => setHexBase(scene, offset, { [OWNER]: factionId ?? '' }),
     /** Each organization's hexes on the map (a Map of its id → hex records), by the owner that counts. */
-    territories: (scene = canvas.scene) => territories(hexMapOf(scene), OWNER),
+    territories: (scene = canvas.scene) => territories(hexMapOf(scene), OWNER, mapContextOf(scene)),
     /** What a user sees of the territories (organizations they may see, their colors, hexes and borders). */
     territoryView: (scene = canvas.scene, user = game.user) => territoryView(scene, user),
     registerBuildingType,
@@ -107,6 +111,15 @@ export function registerCityBuilding() {
     removeBuilding: (id, scene = canvas.scene) => removeBuilding(scene, id),
     /** What a user sees of the buildings (hidden ones for the GM only), where each is drawn. */
     buildingView: (scene = canvas.scene, user = game.user) => buildingView(scene, user),
+    /** The map's roads ({ id, from, to, via }: building ids at the ends, hex ids between), in the order they were laid. */
+    roads: (scene = canvas.scene) => roadList(hexMapOf(scene)),
+    /** Each road's course on the current grid: the hexes it stops at and every cell it crosses (as the rules see them). */
+    roadCourses: (scene = canvas.scene) => roadCoursesOf(scene),
+    /** Lay a road from one building to another (their ids) through the hexes in the cells given. Returns its id. */
+    addRoad: (from, to, via = [], scene = canvas.scene) => addRoad(scene, { from, to, via }),
+    removeRoad: (id, scene = canvas.scene) => removeRoad(scene, id),
+    /** What a user sees of the roads (one to a hidden building for the GM only), the points each is drawn through. */
+    roadView: (scene = canvas.scene, user = game.user) => roadView(scene, user),
   };
 
   // The map changed: draw the overlay and the inspector again.

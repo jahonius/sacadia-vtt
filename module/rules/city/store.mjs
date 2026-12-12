@@ -3,8 +3,9 @@
  * anyone's; writing is the GM's (a scene update). Writes go by dotted path, so each touches only what it changes, and a
  * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
  */
-import { coerce, emptyHexMap, hexProperties, offsetKey, placeHexUpdate, remapHexes } from '../../helpers/hexmap.mjs';
+import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes } from '../../helpers/hexmap.mjs';
 import { cleanBuilding } from '../../helpers/hex-buildings.mjs';
+import { cleanRoad, roadCourses, roadsOf } from '../../helpers/hex-roads.mjs';
 import { deleteKey, replaceWith } from '../../helpers/update-ops.mjs';
 
 const ROOT = 'flags.sacadia.hexMap';
@@ -21,6 +22,12 @@ export function hexGridOf(scene) {
   const g = scene.flags?.sacadia?.hexMap?.grid ?? {};
   return new foundry.grid.HexagonalGrid({ size: g.size ?? scene.grid.size, columns: !!g.columns, even: !!g.even });
 }
+
+/** The roads' courses on a scene's current hex grid (helpers/hex-roads.mjs), each with the cells it crosses. */
+export const roadCoursesOf = (scene) => roadCourses(hexMapOf(scene), (stops) => hexGridOf(scene).getDirectPath(stops));
+
+/** What the rules see of a scene's map besides its hexes (helpers/hexmap.mjs mapContext): its buildings and roads. */
+export const mapContextOf = (scene) => mapContext(hexMapOf(scene), { roads: roadCoursesOf(scene) });
 
 /** The id of the hex in a cell, or null when the cell has no data. */
 export const hexIdAt = (scene, offset) => hexMapOf(scene).ids[offsetKey(offset)] ?? null;
@@ -127,9 +134,50 @@ export async function moveBuilding(scene, id, offset) {
   await scene.update({ [`${ROOT}.buildings.${id}.hex`]: hex });
 }
 
-/** Take a building off the map. */
+/** Take a building off the map, and the roads that end at it (a road needs both its ends). */
 export async function removeBuilding(scene, id) {
   assertGM();
-  if (!hexMapOf(scene).buildings[id]) return;
-  await scene.update({ [`${ROOT}.buildings.${id}`]: deleteKey() });
+  const map = hexMapOf(scene);
+  if (!map.buildings[id]) return;
+  const update = { [`${ROOT}.buildings.${id}`]: deleteKey() };
+  for (const r of roadsOf(map, id)) update[`${ROOT}.roads.${r.id}`] = deleteKey();
+  await scene.update(update);
+}
+
+/* ---- roads (phase 4: helpers/hex-roads.mjs) ----------------------------------------------------------------------- */
+
+/**
+ * Lay a road from one building to another (their ids), through the hexes in the cells given as waypoints (placing those
+ * that have no record yet, in the same update). Returns the road's id.
+ * @param {{from: string, to: string, via?: Array<{i: number, j: number}>}} road
+ */
+export async function addRoad(scene, { from, to, via = [] }) {
+  assertGM();
+  const map = hexMapOf(scene);
+  // The waypoints' hexes, new ones noted in copies (the map read may share objects with the scene's own data).
+  const ids = { ...map.ids };
+  const hexes = { ...map.hexes };
+  const update = {};
+  const viaIds = via.map((o) => {
+    const key = offsetKey(o);
+    if (ids[key]) return ids[key];
+    const hexId = foundry.utils.randomID();
+    const patch = placeHexUpdate({ ids }, o, hexId);
+    for (const [k, v] of Object.entries(patch)) update[`${ROOT}.${k}`] = v;
+    ids[key] = hexId;
+    hexes[hexId] = patch[`hexes.${hexId}`];
+    return hexId;
+  });
+  const road = cleanRoad({ ...map, ids, hexes }, { from, to, via: viaIds });
+  const id = foundry.utils.randomID();
+  update[`${ROOT}.roads.${id}`] = road;
+  await scene.update(update);
+  return id;
+}
+
+/** Take a road off the map. */
+export async function removeRoad(scene, id) {
+  assertGM();
+  if (!hexMapOf(scene).roads?.[id]) return;
+  await scene.update({ [`${ROOT}.roads.${id}`]: deleteKey() });
 }
