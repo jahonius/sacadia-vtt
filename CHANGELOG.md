@@ -23,6 +23,7 @@ A Prep Check for the GM, and a first look at City Building.
   - **With Augur: Nexus,** an organization can own hexes, which fill with its color; a township can start from every hex it
     holds, and opens from its dossier; and a city can stand for one of Nexus's Locations. A Nexus older than 1.5.7 may
     lack the dossier actions and the Locations.
+  - **It's kept on the scene.** Importing an adventure again replaces its maps, and any City Building on them goes too.
 
 ## 0.3.15
 
