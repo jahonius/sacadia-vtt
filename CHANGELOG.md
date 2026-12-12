@@ -10,7 +10,7 @@ A Prep Check for the GM, and a first look at City Building.
   neither side, so targeting and side-based traps skip it); attacks with no to-hit (they would roll at +0); and traps that
   roll a check but name no DC, or do nothing yet. Below the warnings it lists, as a heads-up, the abilities the GM runs by
   hand (the "Yours to run" side). **Scan again** after a fix, and **Copy for the Prep Tracker** puts the list on the
-  clipboard. The GM Manual's *Combats* page documents it.
+  clipboard. The GM Manual's *Combats* page documents it. The Breach's maps come up clean.
 - **City Building (preview).** Hex maps for building settlements, off until you turn on **City Building** in the system's
   settings. The GM gets a City Building control that puts a hex overlay on a scene, even one with a square grid.
   The designer's rules aren't in yet: every value is the GM's to set, and any of them can be pinned.

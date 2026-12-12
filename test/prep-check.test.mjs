@@ -95,3 +95,12 @@ test("the report reads as a list, warnings marked", () => {
 test("a ready scene's report says so", () => {
   assert.match(prepReportText({ name: "Empty" }, scanPrep({})), /Nothing flagged\. Ready to run\./);
 });
+
+test("what The Breach has on purpose isn't flagged: an engine the players own, an attack that always hits, the party marker", () => {
+  const barrel = npc("Oil Barrel", NEUTRAL, [{ name: "Ignite", activities: [{ ...attack(null), autoHit: true }] }]);
+  barrel.actor.playerOwned = true;
+  const r = scanPrep({ tokens: [barrel, { name: "The Party", disposition: FRIENDLY, actor: null, marker: true }, { name: "Ghost", disposition: HOSTILE, actor: null }] });
+  assert.equal(find(r, "enemy-no-side"), undefined);
+  assert.equal(find(r, "no-to-hit"), undefined);
+  assert.deepEqual(find(r, "no-actor").items, ["Ghost"], "another token with no actor still is");
+});

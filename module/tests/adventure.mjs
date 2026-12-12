@@ -192,6 +192,16 @@ export function registerAdventure(quench) {
         assert.deepEqual(errors.errors, []);
       });
 
+      it('the Prep Check finds nothing to fix on either map (but players with no hero yet)', async () => {
+        for (const s of created.Scene) {
+          const app = await game.sacadia.prepCheck(s);
+          await until(() => app.rendered && app.element?.querySelector('.prep-check'), { what: 'the Prep Check' });
+          const warned = [...app.element.querySelectorAll('.pc-finding.warn')].map((f) => f.querySelector('b').textContent.trim());
+          assert.deepEqual(warned.filter((title) => title !== 'Players with no character'), [], s.name);
+          await app.close({ animate: false });
+        }
+      });
+
       it('the scene opens with its tokens linked and the defenders on the wall have Height', async () => {
         await scrollingTextDone();
         await scene.view();
