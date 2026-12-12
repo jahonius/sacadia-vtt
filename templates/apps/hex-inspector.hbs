@@ -1,0 +1,127 @@
+{{!-- The hex inspector (rules/city/hex-inspector.mjs): one hex's properties. The GM sets the base; the rule derives a value
+     from the whole map; a pin overrides the derived value. The value that counts is marked. --}}
+
+
+<div class="hex-inspector">
+  <p class="hx-where">
+    <b>{{cell}}</b>
+    {{#if hex.id}}
+    <span class="hx-id" data-tooltip="{{localize 'SACADIA.City.IdHint'}}"><i class="fa-solid fa-fingerprint"></i> {{hex.id}}</span>
+    {{else}}
+    <span class="hx-new">{{localize 'SACADIA.City.NoData'}}</span>
+    {{/if}}
+  </p>
+  {{#if rows.length}}
+  <table class="hx-props">
+    <thead>
+      <tr>
+        <th>{{localize 'SACADIA.City.Property'}}</th>
+        <th>{{localize 'SACADIA.City.Base'}}</th>
+        <th>{{localize 'SACADIA.City.Derived'}}</th>
+        <th>{{localize 'SACADIA.City.Pin'}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each rows as |r|}}
+      {{> "systems/sacadia/templates/apps/parts/city-row.hbs" r=r prefix=""}}
+      {{/each}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="hx-empty">{{localize 'SACADIA.City.NoProperties'}}</p>
+  {{/if}}
+  <section class="hx-buildings">
+    <h4>{{localize 'SACADIA.City.Buildings'}}</h4>
+    {{#each buildings as |b|}}
+    <div class="hx-building {{#if b.hidden}}hidden-building{{/if}}" data-building-id="{{b.id}}">
+      <img class="hx-building-icon" src="{{b.icon}}" alt=""/>
+      <select name="buildings.{{b.id}}.type" aria-label="{{localize 'SACADIA.City.BuildingType'}}">
+        {{selectOptions b.types selected=b.type valueAttr="key" labelAttr="label"}}
+      </select>
+      <input type="text" name="buildings.{{b.id}}.name" value="{{b.name}}" placeholder="{{localize 'SACADIA.City.BuildingName'}}"/>
+      <label class="hx-hidden-toggle" data-tooltip="{{localize 'SACADIA.City.BuildingHidden'}}">
+        <input type="checkbox" name="buildings.{{b.id}}.hidden" {{checked b.hidden}}/><i class="fa-solid fa-eye-slash"></i>
+      </label>
+      <button type="button" class="hx-icon-button" data-action="removeBuilding" data-tooltip="{{localize 'SACADIA.City.RemoveBuilding'}}"
+              aria-label="{{localize 'SACADIA.City.RemoveBuilding'}}"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    {{#if b.city}}
+    {{!-- A city (phase 5): its stats, and the Augur: Nexus Location it stands for. --}}
+    <div class="hx-city" data-building-id="{{b.id}}">
+      {{#if b.city.hasRows}}
+      <table class="hx-props hx-city-stats">
+        <tbody>
+          {{#each b.city.rows as |r|}}
+          {{> "systems/sacadia/templates/apps/parts/city-row.hbs" r=r prefix=(concat "cities." b.id ".")}}
+          {{/each}}
+        </tbody>
+      </table>
+      {{/if}}
+      {{#if b.city.nexus}}
+      <div class="hx-city-location">
+        <i class="fa-solid fa-landmark" data-tooltip="{{localize 'SACADIA.City.LocationHint'}}"></i>
+        <select name="cities.{{b.id}}.location" aria-label="{{localize 'SACADIA.City.Location'}}">
+          {{selectOptions b.city.locations selected=b.city.location valueAttr="value" labelAttr="label" blank="—"}}
+        </select>
+        <button type="button" class="hx-icon-button" data-action="openLocation" {{#unless b.city.linked}}disabled{{/unless}}
+                data-tooltip="{{localize 'SACADIA.City.OpenLocation'}}" aria-label="{{localize 'SACADIA.City.OpenLocation'}}"><i class="fa-solid fa-book-open"></i></button>
+        <button type="button" data-action="newLocation" data-tooltip="{{localize 'SACADIA.City.NewLocationHint'}}">{{localize 'SACADIA.City.NewLocation'}}</button>
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+    {{else}}
+    <p class="hx-empty">{{localize 'SACADIA.City.NoBuildings'}}</p>
+    {{/each}}
+    {{#if types.length}}
+    <div class="hx-building hx-add">
+      <i class="fa-solid fa-plus hx-building-icon"></i>
+      <select name="newBuilding.type" aria-label="{{localize 'SACADIA.City.BuildingType'}}">
+        {{selectOptions types valueAttr="key" labelAttr="label"}}
+      </select>
+      <input type="text" name="newBuilding.name" placeholder="{{localize 'SACADIA.City.BuildingName'}}"/>
+      <button type="button" data-action="addBuilding">{{localize 'SACADIA.City.AddBuilding'}}</button>
+    </div>
+    {{/if}}
+  </section>
+  <section class="hx-roads">
+    <h4>{{localize 'SACADIA.City.Roads'}}</h4>
+    {{#each roads as |r|}}
+    <div class="hx-road {{#if r.hidden}}hidden-road{{/if}}" data-road-id="{{r.id}}">
+      <i class="fa-solid fa-route"></i>
+      <span class="hx-road-ends">{{r.from}} <i class="fa-solid fa-arrow-right-long"></i> {{r.to}}</span>
+      <button type="button" class="hx-icon-button" data-action="removeRoad" data-tooltip="{{localize 'SACADIA.City.RemoveRoad'}}"
+              aria-label="{{localize 'SACADIA.City.RemoveRoad'}}"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    {{else}}
+    <p class="hx-empty">{{localize 'SACADIA.City.NoRoads'}}</p>
+    {{/each}}
+  </section>
+  <section class="hx-townships">
+    <h4>{{localize 'SACADIA.City.Townships'}}</h4>
+    {{#each townships as |t|}}
+    <div class="hx-township" data-township-id="{{t.id}}">
+      <i class="fa-solid fa-flag" {{#if t.org}}style="color: {{t.org.color}}"{{/if}}></i>
+      <span class="hx-township-name">{{t.name}}{{#if t.org}} <small>{{t.org.name}}</small>{{/if}}</span>
+      <button type="button" class="hx-icon-button" data-action="openTownship" data-tooltip="{{localize 'SACADIA.City.OpenTownship'}}"
+              aria-label="{{localize 'SACADIA.City.OpenTownship'}}"><i class="fa-solid fa-book-open"></i></button>
+      <button type="button" class="hx-icon-button" data-action="leaveTownship" data-tooltip="{{localize 'SACADIA.City.LeaveTownship'}}"
+              aria-label="{{localize 'SACADIA.City.LeaveTownship'}}"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    {{else}}
+    <p class="hx-empty">{{localize 'SACADIA.City.NoTownships'}}</p>
+    {{/each}}
+    <div class="hx-township hx-add">
+      <i class="fa-solid fa-plus"></i>
+      {{#if joinable.length}}
+      <select name="township.join" aria-label="{{localize 'SACADIA.City.JoinTownship'}}">
+        {{selectOptions joinable valueAttr="id" labelAttr="name"}}
+      </select>
+      <button type="button" data-action="joinTownship" data-tooltip="{{localize 'SACADIA.City.JoinTownship'}}">{{localize 'SACADIA.City.AddBuilding'}}</button>
+      {{/if}}
+      <button type="button" data-action="newTownship" data-tooltip="{{localize 'SACADIA.City.NewTownshipHint'}}">{{localize 'SACADIA.City.NewTownship'}}</button>
+      {{#if seed}}<button type="button" data-action="seedTownship" data-tooltip="{{localize 'SACADIA.City.SeedTownshipHint'}}">{{seed}}</button>{{/if}}
+    </div>
+  </section>
+  <p class="hx-hint">{{localize 'SACADIA.City.Hint'}}</p>
+</div>

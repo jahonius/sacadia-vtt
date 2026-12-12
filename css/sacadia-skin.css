@@ -1131,6 +1131,340 @@
   background: rgba(212, 165, 60, 0.1);
 }
 
+.application.sacadia-hexes .window-content {
+  padding: 0.7rem 0.85rem 0.85rem;
+}
+.application.sacadia-hexes .hex-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.application.sacadia-hexes .hx-where {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+.application.sacadia-hexes .hx-where b {
+  font-family: var(--sac-font-display);
+  font-size: 1.05rem;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-hexes .hx-where .hx-id {
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+  font-variant-numeric: tabular-nums;
+}
+.application.sacadia-hexes .hx-where .hx-new {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-props {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.application.sacadia-hexes .hx-props thead th {
+  text-align: left;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  padding: 0.2rem 0.35rem;
+  border-bottom: 1px solid var(--sac-line-strong);
+}
+.application.sacadia-hexes .hx-props tbody th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--sac-text);
+  padding: 0.3rem 0.35rem;
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-props td {
+  padding: 0.25rem 0.35rem;
+  border-bottom: 1px solid var(--sac-line);
+  vertical-align: middle;
+}
+.application.sacadia-hexes .hx-props tbody th {
+  border-bottom: 1px solid var(--sac-line);
+}
+.application.sacadia-hexes .hx-props input[type=number], .application.sacadia-hexes .hx-props input[type=text] {
+  width: 5rem;
+}
+.application.sacadia-hexes .hx-props select {
+  width: 8.5rem;
+}
+.application.sacadia-hexes .hx-props .hx-pin {
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-props .hx-pin input[type=checkbox] {
+  margin-right: 0.3rem;
+}
+.application.sacadia-hexes .hx-props .hx-pin input:disabled, .application.sacadia-hexes .hx-props .hx-pin select:disabled {
+  opacity: 0.4;
+}
+.application.sacadia-hexes .hx-props .hx-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.3rem;
+  vertical-align: -0.05rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.application.sacadia-hexes .hx-props .hx-derived {
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-props .hx-derived .hx-value {
+  display: inline-block;
+  min-width: 2rem;
+}
+.application.sacadia-hexes .hx-props .hx-derived i {
+  margin-left: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-props .counts {
+  box-shadow: inset 3px 0 0 var(--sac-gold);
+  background: rgba(212, 165, 60, 0.08);
+}
+.application.sacadia-hexes .hx-props .counts .hx-value {
+  color: var(--sac-gold-hi);
+  font-weight: 700;
+}
+.application.sacadia-hexes .hx-props .warn {
+  color: var(--sac-blood);
+}
+.application.sacadia-hexes .hx-empty, .application.sacadia-hexes .hx-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-buildings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.application.sacadia-hexes .hx-buildings h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .hx-building {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-building .hx-building-icon {
+  flex: 0 0 1.6rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0.2rem;
+  border: 1px solid var(--sac-gold);
+  border-radius: 50%;
+  background: #1a1208;
+  text-align: center;
+  line-height: 1.15rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-building select {
+  flex: 0 0 8.5rem;
+}
+.application.sacadia-hexes .hx-building input[type=text] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-building .hx-hidden-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--sac-dim);
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-building .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-building button {
+  flex: 0 0 auto;
+}
+.application.sacadia-hexes .hx-building.hidden-building .hx-building-icon {
+  opacity: 0.5;
+}
+.application.sacadia-hexes .hx-city {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0 0 0.2rem 2rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--sac-line-strong);
+}
+.application.sacadia-hexes .hx-city .hx-props tbody th {
+  font-weight: 600;
+}
+.application.sacadia-hexes .hx-city-location {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-city-location > i {
+  flex: 0 0 1.2rem;
+  text-align: center;
+  color: var(--sac-gold);
+}
+.application.sacadia-hexes .hx-city-location select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-city-location .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-city-location button {
+  flex: 0 0 auto;
+}
+.application.sacadia-hexes .hx-roads {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.application.sacadia-hexes .hx-roads h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .hx-road {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-road > i {
+  flex: 0 0 1.6rem;
+  text-align: center;
+  color: var(--sac-gold);
+}
+.application.sacadia-hexes .hx-road .hx-road-ends {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-road .hx-road-ends i {
+  margin: 0 0.25rem;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-road .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-road.hidden-road .hx-road-ends {
+  opacity: 0.55;
+}
+.application.sacadia-hexes .hx-townships {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.application.sacadia-hexes .hx-townships h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .hx-township {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-township > i {
+  flex: 0 0 1.6rem;
+  text-align: center;
+  color: var(--sac-gold);
+}
+.application.sacadia-hexes .hx-township .hx-township-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-township .hx-township-name small {
+  margin-left: 0.3rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-township select {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-township .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-township button {
+  flex: 0 0 auto;
+  width: auto;
+}
+.application.sacadia-hexes .township .tw-who {
+  display: flex;
+  gap: 0.4rem;
+}
+.application.sacadia-hexes .township .tw-who input[type=text] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--sac-font-display);
+  font-size: 1rem;
+}
+.application.sacadia-hexes .township .tw-who select {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+.application.sacadia-hexes .township .tw-hexes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.application.sacadia-hexes .township .tw-hexes h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .township .tw-contents {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .township .tw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.application.sacadia-hexes .township .tw-actions button {
+  flex: 0 0 auto;
+  width: auto;
+}
+.application.sacadia-hexes .township .tw-actions .active {
+  color: var(--sac-gold-hi);
+  border-color: var(--sac-gold);
+}
+
 /* Styles limited to sacadia sheets */
 .sacadia {
   /* ============================================================

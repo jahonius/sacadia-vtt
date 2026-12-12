@@ -1,0 +1,92 @@
+// The hex inspector (rules/city/hex-inspector.mjs), in the prompts' skin (_dialogs.scss): which hex, then one row per
+// property with its base, derived value and pin; the value that counts is marked.
+.application.sacadia-hexes {
+  .window-content { padding: 0.7rem 0.85rem 0.85rem; }
+  .hex-inspector { display: flex; flex-direction: column; gap: 0.55rem; }
+
+  .hx-where { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6rem; margin: 0;
+    b { font-family: var(--sac-font-display); font-size: 1.05rem; color: var(--sac-gold-hi); }
+    .hx-id { font-size: 0.75rem; color: var(--sac-dim); font-variant-numeric: tabular-nums; }
+    .hx-new { font-size: 0.8rem; font-style: italic; color: var(--sac-dim); } }
+
+  .hx-props { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: lining-nums tabular-nums;
+    thead th { text-align: left; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      padding: 0.2rem 0.35rem; border-bottom: 1px solid var(--sac-line-strong); }
+    tbody th { text-align: left; font-weight: 700; color: var(--sac-text); padding: 0.3rem 0.35rem; white-space: nowrap; }
+    td { padding: 0.25rem 0.35rem; border-bottom: 1px solid var(--sac-line); vertical-align: middle; }
+    tbody th { border-bottom: 1px solid var(--sac-line); }
+    input[type="number"], input[type="text"] { width: 5rem; }
+    // A list (an owner: Augur: Nexus's organizations) is wider than a number.
+    select { width: 8.5rem; }
+    .hx-pin { white-space: nowrap; input[type="checkbox"] { margin-right: 0.3rem; } input:disabled, select:disabled { opacity: 0.4; } }
+    // An owner's color, as its hexes are filled on the map.
+    .hx-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.3rem; vertical-align: -0.05rem;
+      border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+    .hx-derived { white-space: nowrap; }
+    .hx-derived .hx-value { display: inline-block; min-width: 2rem; }
+    .hx-derived i { margin-left: 0.25rem; font-size: 0.75rem; color: var(--sac-dim); }
+    .counts { box-shadow: inset 3px 0 0 var(--sac-gold); background: rgba(212, 165, 60, 0.08); }
+    .counts .hx-value { color: var(--sac-gold-hi); font-weight: 700; }
+    .warn { color: var(--sac-blood); }
+  }
+  .hx-empty, .hx-hint { margin: 0; font-size: 0.75rem; color: var(--sac-dim); }
+
+  // The hex's buildings (phase 3): one row each (symbol, type, name, hidden, remove), then the row that adds one.
+  .hx-buildings { display: flex; flex-direction: column; gap: 0.3rem;
+    h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+  .hx-building { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;
+    .hx-building-icon { flex: 0 0 1.6rem; width: 1.6rem; height: 1.6rem; padding: 0.2rem; border: 1px solid var(--sac-gold);
+      border-radius: 50%; background: #1a1208; text-align: center; line-height: 1.15rem; color: var(--sac-dim); }
+    select { flex: 0 0 8.5rem; }
+    input[type="text"] { flex: 1 1 auto; min-width: 0; }
+    .hx-hidden-toggle { display: flex; align-items: center; gap: 0.2rem; color: var(--sac-dim); white-space: nowrap; }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    button { flex: 0 0 auto; }
+    &.hidden-building .hx-building-icon { opacity: 0.5; } }
+
+  // A city's stats and its Augur: Nexus Location (phase 5), set in under its building's row.
+  .hx-city { display: flex; flex-direction: column; gap: 0.3rem; margin: 0 0 0.2rem 2rem; padding-left: 0.5rem;
+    border-left: 2px solid var(--sac-line-strong);
+    .hx-props tbody th { font-weight: 600; } }
+  .hx-city-location { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem;
+    > i { flex: 0 0 1.2rem; text-align: center; color: var(--sac-gold); }
+    select { flex: 1 1 auto; min-width: 0; }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    button { flex: 0 0 auto; } }
+
+  // The roads that cross the hex (phase 4): which buildings each joins, and its remove button.
+  .hx-roads { display: flex; flex-direction: column; gap: 0.3rem;
+    h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+  .hx-road { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem;
+    > i { flex: 0 0 1.6rem; text-align: center; color: var(--sac-gold); }
+    .hx-road-ends { flex: 1 1 auto; min-width: 0; i { margin: 0 0.25rem; font-size: 0.75rem; color: var(--sac-dim); } }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    &.hidden-road .hx-road-ends { opacity: 0.55; } }
+
+  // The townships the hex is in (phase 6), and the row that puts it in one.
+  .hx-townships { display: flex; flex-direction: column; gap: 0.3rem;
+    h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+  .hx-township { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem;
+    > i { flex: 0 0 1.6rem; text-align: center; color: var(--sac-gold); }
+    .hx-township-name { flex: 1 1 auto; min-width: 0; small { margin-left: 0.3rem; color: var(--sac-dim); } }
+    select { flex: 1 1 8rem; min-width: 0; }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    button { flex: 0 0 auto; width: auto; } }
+
+  // A township's window (rules/city/township-window.mjs): its name and organization, its stats, then its hexes.
+  .township {
+    .tw-who { display: flex; gap: 0.4rem;
+      input[type="text"] { flex: 1 1 auto; min-width: 0; font-family: var(--sac-font-display); font-size: 1rem; }
+      select { flex: 0 1 12rem; min-width: 0; } }
+    .tw-hexes { display: flex; flex-direction: column; gap: 0.35rem;
+      h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+        border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+    .tw-contents { margin: 0; font-size: 0.85rem; }
+    .tw-actions { display: flex; flex-wrap: wrap; gap: 0.4rem;
+      button { flex: 0 0 auto; width: auto; }
+      .active { color: var(--sac-gold-hi); border-color: var(--sac-gold); } }
+  }
+}
