@@ -28,5 +28,6 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/sacadia/templates/apps/travel-ledger.hbs',
     'systems/sacadia/templates/apps/long-rest.hbs',
     'systems/sacadia/templates/apps/prep-check.hbs',
+    'systems/sacadia/templates/apps/hex-inspector.hbs',
   ]);
 };

@@ -1,0 +1,97 @@
+/**
+ * City Building: a scene's hex map in its flags (`flags.sacadia.hexMap`; the shape is in helpers/hexmap.mjs). Reading is
+ * anyone's; writing is the GM's (a scene update). Writes go by dotted path, so each touches only what it changes, and a
+ * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
+ */
+import { coerce, emptyHexMap, hexProperties, offsetKey, placeHexUpdate, remapHexes } from '../../helpers/hexmap.mjs';
+import { deleteKey, replaceWith } from '../../helpers/update-ops.mjs';
+
+const ROOT = 'flags.sacadia.hexMap';
+
+/** The scene's hex map (an empty one when it has none). */
+export const hexMapOf = (scene) => foundry.utils.mergeObject(emptyHexMap(), scene?.flags?.sacadia?.hexMap ?? {}, { inplace: false });
+
+/**
+ * The hex grid the map uses: the scene's own when it's hexagonal; otherwise an overlay grid of the map's own (pointy-top,
+ * the scene's grid size, unless the map says otherwise), anchored where the scene's grid is.
+ */
+export function hexGridOf(scene) {
+  if (scene.grid.isHexagonal) return scene.grid;
+  const g = scene.flags?.sacadia?.hexMap?.grid ?? {};
+  return new foundry.grid.HexagonalGrid({ size: g.size ?? scene.grid.size, columns: !!g.columns, even: !!g.even });
+}
+
+/** The id of the hex in a cell, or null when the cell has no data. */
+export const hexIdAt = (scene, offset) => hexMapOf(scene).ids[offsetKey(offset)] ?? null;
+
+/** A hex's record with its id, or a blank record for a cell with no data yet (id null). */
+export function hexRecordAt(scene, { i, j }) {
+  const map = hexMapOf(scene);
+  const id = map.ids[offsetKey({ i, j })] ?? null;
+  return id ? { id, ...map.hexes[id] } : { id: null, i, j, base: {}, pins: {} };
+}
+
+function assertGM() {
+  if (!game.user.isGM) throw new Error('Only the GM changes the hex map.');
+}
+
+/** Give a cell a hex record (minting its stable id) if it has none. Returns the hex's id. */
+export async function placeHex(scene, offset) {
+  assertGM();
+  const existing = hexIdAt(scene, offset);
+  if (existing) return existing;
+  const id = foundry.utils.randomID();
+  const patch = placeHexUpdate(hexMapOf(scene), offset, id);
+  await scene.update(Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${ROOT}.${k}`, v])));
+  return id;
+}
+
+/**
+ * Set base values on the hex in a cell (`{ <property>: value }`), placing it first if need be. Returns its id (null when a
+ * cell with no data was only given the values it has anyway: that records nothing).
+ */
+export async function setHexBase(scene, offset, values) {
+  const props = new Map(hexProperties().map((p) => [p.key, p]));
+  const update = {};
+  for (const [k, v] of Object.entries(values)) if (props.has(k)) update[k] = coerce(props.get(k), v);
+  if (!Object.keys(update).length) return hexIdAt(scene, offset);
+  if (!hexIdAt(scene, offset) && Object.entries(update).every(([k, v]) => v === props.get(k).base)) return null;
+  const id = await placeHex(scene, offset);
+  await scene.update(Object.fromEntries(Object.entries(update).map(([k, v]) => [`${ROOT}.hexes.${id}.base.${k}`, v])));
+  return id;
+}
+
+/** Pin a property of the hex in a cell to a value (the GM's override of its derived value). Returns the hex's id. */
+export async function pinHex(scene, offset, key, value) {
+  const prop = hexProperties().find((p) => p.key === key);
+  if (!prop) throw new Error(`no hex property "${key}"`);
+  const id = await placeHex(scene, offset);
+  await scene.update({ [`${ROOT}.hexes.${id}.pins.${key}`]: coerce(prop, value) });
+  return id;
+}
+
+/** Take a pin off: the property goes back to its derived value. */
+export async function unpinHex(scene, offset, key) {
+  assertGM();
+  const id = hexIdAt(scene, offset);
+  if (!id || !Object.hasOwn(hexMapOf(scene).hexes[id]?.pins ?? {}, key)) return;
+  await scene.update({ [`${ROOT}.hexes.${id}.pins.${key}`]: deleteKey() });
+}
+
+/**
+ * Change the overlay grid of a scene whose own grid isn't hexagonal (`{ size, columns, even }`), re-placing every hex in
+ * the cell under its old centre (helpers/hexmap.mjs remapHexes). Returns the ids left without a cell; their data is kept.
+ */
+export async function configureHexGrid(scene, config) {
+  assertGM();
+  if (scene.grid.isHexagonal) throw new Error('This scene has a hex grid of its own: change it in the scene\'s settings.');
+  const before = hexGridOf(scene);
+  const grid = { size: Math.max(10, Number(config.size) || scene.grid.size), columns: !!config.columns, even: !!config.even };
+  const after = new foundry.grid.HexagonalGrid(grid);
+  const { ids, moved, unplaced } = remapHexes(hexMapOf(scene), (o) => before.getCenterPoint(o), (p) => after.getOffset(p));
+  const update = { [`${ROOT}.grid`]: grid, [`${ROOT}.ids`]: replaceWith(ids) };
+  for (const [id, o] of Object.entries(moved)) Object.assign(update, { [`${ROOT}.hexes.${id}.i`]: o.i, [`${ROOT}.hexes.${id}.j`]: o.j });
+  for (const id of unplaced) Object.assign(update, { [`${ROOT}.hexes.${id}.i`]: null, [`${ROOT}.hexes.${id}.j`]: null });
+  await scene.update(update);
+  return unplaced;
+}

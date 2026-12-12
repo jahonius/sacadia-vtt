@@ -43,6 +43,7 @@ import { whisperReactions } from './rules/attack.mjs';
 import { goodsItemChanged, stowIfFull } from './rules/goods.mjs';
 import { adventureImported, fileInNexus, keepNexusData, offerNexus } from './rules/nexus.mjs';
 import { registerNexusShops } from './rules/nexus-shops.mjs';
+import { registerCityBuilding } from './rules/city/index.mjs';
 import { sacDialog } from './helpers/dialogs.mjs';
 
 /* -------------------------------------------- */
@@ -63,6 +64,8 @@ Hooks.once('init', function () {
     // File the imported adventure in Augur: Nexus, or fill in what's missing there (the Prologue macro).
     fileInNexus,
   };
+  // City Building (phase 1): the hex layer, the per-hex store and the inspector; off until its world setting is on.
+  registerCityBuilding();
 
   // Add custom constants for configuration.
   CONFIG.SACADIA = SACADIA;

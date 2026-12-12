@@ -866,6 +866,10 @@
         "Name": "Silver coins to a gold",
         "Hint": "How many silver coins (sc) make a gold coin (gc). The rulebook prices in both and never says; 100 keeps a day's supply (25sc) affordable on an odd job's pay."
       },
+      "CityBuilding": {
+        "Name": "City Building (preview)",
+        "Hint": "Hex maps for building settlements: the GM's City Building control puts a hex overlay on the scene, and clicking a hex shows and changes its properties. Still being built; the designer's rules aren't final."
+      },
       "ConditionStacking": {
         "Name": "Condition stacking",
         "Hint": "Book (p.258): a creature that already has a condition can't be given it again unless the ability says so. Additive: new levels add to the current level.",
@@ -1241,6 +1245,34 @@
       "trader": {
         "Name": "Trader",
         "Description": "Food, drink, cloth, dyes, spices and livestock (Bargain Type: Trade Goods)."
+      }
+    },
+    "City": {
+      "Control": "City Building",
+      "Inspect": "Inspect a hex",
+      "Inspector": "Hex Inspector",
+      "GMOnly": "Only the GM inspects the hex map.",
+      "Cell": "Hex {i}, {j}",
+      "UnknownChoice": "Unknown ({value})",
+      "IdHint": "The hex's own id: its data stays with it if the grid changes.",
+      "NoData": "No data yet: setting or pinning a value records this hex.",
+      "Property": "Property",
+      "Base": "Base",
+      "Derived": "Derived",
+      "Pin": "Pin",
+      "PinHint": "Pin a value: it overrides what the rule derives.",
+      "Ruled": "Worked out by a rule from the map.",
+      "NoProperties": "No hex properties are registered.",
+      "Hint": "The base is yours to set. The derived value comes from the property's rule (the base until there's one); a pin overrides it. The marked value is the one that counts.",
+      "Prop": {
+        "ArableCap": "Arable cap",
+        "ArableCapHint": "How much farmland the hex can hold.",
+        "NaturalDefense": "Natural defense",
+        "NaturalDefenseHint": "How defensible the ground is.",
+        "TradeAccess": "Trade access",
+        "TradeAccessHint": "How well trade reaches the hex. Roads will add to it.",
+        "Owner": "Owner",
+        "OwnerHint": "The organization that holds this hex, one of Augur: Nexus's. Its color fills the hex for everyone who may see the organization."
       }
     },
     "Travel": {

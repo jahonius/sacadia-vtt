@@ -29,6 +29,7 @@ import { registerAuthoring } from './authoring.mjs';
 import { registerIdentity } from './identity.mjs';
 import { registerDowntime } from './downtime.mjs';
 import { registerGoods } from './goods.mjs';
+import { registerCity } from './city.mjs';
 
 function registerBatches(quench) {
   const opts = (displayName) => ({ displayName: `Sacadia: ${displayName}` });
@@ -685,6 +686,7 @@ Hooks.on('quenchReady', (quench) => {
   registerIdentity(quench);
   registerDowntime(quench);
   registerGoods(quench);
+  registerCity(quench);
   registerAuthoring(quench);
   registerAdventure(quench);
   registerBreachFight(quench);

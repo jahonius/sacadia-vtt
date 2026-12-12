@@ -1,0 +1,33 @@
+// The hex inspector (rules/city/hex-inspector.mjs), in the prompts' skin (_dialogs.scss): which hex, then one row per
+// property with its base, derived value and pin; the value that counts is marked.
+.application.sacadia-hexes {
+  .window-content { padding: 0.7rem 0.85rem 0.85rem; }
+  .hex-inspector { display: flex; flex-direction: column; gap: 0.55rem; }
+
+  .hx-where { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.6rem; margin: 0;
+    b { font-family: var(--sac-font-display); font-size: 1.05rem; color: var(--sac-gold-hi); }
+    .hx-id { font-size: 0.75rem; color: var(--sac-dim); font-variant-numeric: tabular-nums; }
+    .hx-new { font-size: 0.8rem; font-style: italic; color: var(--sac-dim); } }
+
+  .hx-props { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: lining-nums tabular-nums;
+    thead th { text-align: left; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      padding: 0.2rem 0.35rem; border-bottom: 1px solid var(--sac-line-strong); }
+    tbody th { text-align: left; font-weight: 700; color: var(--sac-text); padding: 0.3rem 0.35rem; white-space: nowrap; }
+    td { padding: 0.25rem 0.35rem; border-bottom: 1px solid var(--sac-line); vertical-align: middle; }
+    tbody th { border-bottom: 1px solid var(--sac-line); }
+    input[type="number"], input[type="text"] { width: 5rem; }
+    // A list (an owner: Augur: Nexus's organizations) is wider than a number.
+    select { width: 8.5rem; }
+    .hx-pin { white-space: nowrap; input[type="checkbox"] { margin-right: 0.3rem; } input:disabled, select:disabled { opacity: 0.4; } }
+    // An owner's color, as its hexes are filled on the map.
+    .hx-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.3rem; vertical-align: -0.05rem;
+      border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+    .hx-derived { white-space: nowrap; }
+    .hx-derived .hx-value { display: inline-block; min-width: 2rem; }
+    .hx-derived i { margin-left: 0.25rem; font-size: 0.75rem; color: var(--sac-dim); }
+    .counts { box-shadow: inset 3px 0 0 var(--sac-gold); background: rgba(212, 165, 60, 0.08); }
+    .counts .hx-value { color: var(--sac-gold-hi); font-weight: 700; }
+    .warn { color: var(--sac-blood); }
+  }
+  .hx-empty, .hx-hint { margin: 0; font-size: 0.75rem; color: var(--sac-dim); }
+}

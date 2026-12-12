@@ -1,0 +1,59 @@
+{{!-- The hex inspector (rules/city/hex-inspector.mjs): one hex's properties. The GM sets the base; the rule derives a value
+     from the whole map; a pin overrides the derived value. The value that counts is marked. --}}
+{{#*inline "valueField"}}
+{{#if row.hasChoices}}
+<select name="{{name}}" {{#if disabled}}disabled{{/if}}>
+  {{selectOptions row.choices selected=value valueAttr="value" labelAttr="label" blank="—"}}
+</select>
+{{else if row.isBoolean}}
+<input type="checkbox" name="{{name}}" {{checked value}} {{#if disabled}}disabled{{/if}}/>
+{{else if row.isNumber}}
+<input type="number" name="{{name}}" value="{{value}}" step="{{row.step}}" {{#if (ne row.min undefined)}}min="{{row.min}}"{{/if}}
+       {{#if (ne row.max undefined)}}max="{{row.max}}"{{/if}} {{#if disabled}}disabled{{/if}}/>
+{{else}}
+<input type="text" name="{{name}}" value="{{value}}" {{#if disabled}}disabled{{/if}}/>
+{{/if}}
+{{/inline}}
+<div class="hex-inspector">
+  <p class="hx-where">
+    <b>{{cell}}</b>
+    {{#if hex.id}}
+    <span class="hx-id" data-tooltip="{{localize 'SACADIA.City.IdHint'}}"><i class="fa-solid fa-fingerprint"></i> {{hex.id}}</span>
+    {{else}}
+    <span class="hx-new">{{localize 'SACADIA.City.NoData'}}</span>
+    {{/if}}
+  </p>
+  {{#if rows.length}}
+  <table class="hx-props">
+    <thead>
+      <tr>
+        <th>{{localize 'SACADIA.City.Property'}}</th>
+        <th>{{localize 'SACADIA.City.Base'}}</th>
+        <th>{{localize 'SACADIA.City.Derived'}}</th>
+        <th>{{localize 'SACADIA.City.Pin'}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each rows as |r|}}
+      <tr data-property="{{r.key}}" class="{{#if r.pinned}}pinned{{/if}}">
+        <th scope="row" {{#if r.hint}}data-tooltip="{{r.hint}}"{{/if}}>{{r.label}}</th>
+        <td class="hx-base">{{> valueField row=r name=(concat "base." r.key) value=r.base}}</td>
+        <td class="hx-derived {{#unless r.pinned}}counts{{/unless}}">
+          <span class="hx-value">{{#if r.swatch}}<span class="hx-swatch" style="background: {{r.swatch}}"></span>{{/if}}{{#if r.isBoolean}}{{#if r.derived}}✓{{else}}—{{/if}}{{else}}{{r.derivedLabel}}{{/if}}</span>
+          {{#if r.error}}<i class="fa-solid fa-triangle-exclamation warn" data-tooltip="{{r.error}}"></i>
+          {{else if r.ruled}}<i class="fa-solid fa-gears" data-tooltip="{{localize 'SACADIA.City.Ruled'}}"></i>{{/if}}
+        </td>
+        <td class="hx-pin {{#if r.pinned}}counts{{/if}}">
+          <input type="checkbox" class="hx-pin-toggle" name="pinned.{{r.key}}" {{checked r.pinned}}
+                 data-tooltip="{{localize 'SACADIA.City.PinHint'}}"/>
+          {{> valueField row=r name=(concat "pin." r.key) value=r.pinShown disabled=(not r.pinned)}}
+        </td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="hx-empty">{{localize 'SACADIA.City.NoProperties'}}</p>
+  {{/if}}
+  <p class="hx-hint">{{localize 'SACADIA.City.Hint'}}</p>
+</div>

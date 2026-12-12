@@ -22,6 +22,12 @@
  *   QUENCH_ALL_ERRORS=1  print every browser error after the run, not only the system's
  *   QUENCH_SYSTEM the system folder to test; default this repo (point it at an unpacked release zip to test what ships)
  *   QUENCH_SCREENSHOTS=<dir>  let tests save screenshots there (`window.__quenchScreenshot(name)`)
+ *   QUENCH_MODULES=<ids>  turn these modules on in the test world too (comma-separated, e.g. augur-nexus); each must be
+ *                 in the data folder's modules (copy it in). Batches that need one skip without it.
+ *
+ * Tests can use the real mouse for what a synthetic event can't do (dragging a textarea's resize grip):
+ * `await window.__quenchMouse([['move', x, y], ['down'], ['move', x, y + 50, { steps: 5 }], ['up']])` runs each step on
+ * Playwright's `page.mouse`, in viewport pixels. A test that needs it should skip when it's missing (Quench run by hand).
  *
  * Each browser error printed after the run says which test or hook was running when it came.
  *
@@ -191,9 +197,14 @@ async function runBatches() {
   let chromium;
   try { ({ chromium } = await import('playwright')); } catch { fail('Playwright is missing: run `npm install && npx playwright install chromium` in tools/quench'); }
   let { browser, page, errors, where } = await openGame(chromium);
-  if (!(await page.evaluate(() => game.modules.get('quench')?.active))) {
-    // First run: enable Quench in the test world, then log in again.
-    await page.evaluate(async () => game.settings.set('core', 'moduleConfiguration', { ...game.settings.get('core', 'moduleConfiguration'), quench: true }));
+  // Quench, and any QUENCH_MODULES, on in the test world (the first run turns them on, then logs in again).
+  const wanted = ['quench', ...(process.env.QUENCH_MODULES ?? '').split(',').map((m) => m.trim()).filter(Boolean)];
+  const off = await page.evaluate((ids) => ids.filter((id) => !game.modules.get(id)?.active), wanted);
+  const missing = await page.evaluate((ids) => ids.filter((id) => !game.modules.get(id)), off);
+  if (missing.length) fail(`not in the data folder's modules: ${missing.join(', ')}`);
+  if (off.length) {
+    await page.evaluate(async (ids) => game.settings.set('core', 'moduleConfiguration',
+      { ...game.settings.get('core', 'moduleConfiguration'), ...Object.fromEntries(ids.map((id) => [id, true])) }), off);
     await browser.close();
     ({ browser, page, errors, where } = await openGame(chromium));
   }
@@ -203,6 +214,8 @@ async function runBatches() {
   await page.waitForFunction(() => !!quench.app.element, null, { timeout: 30000 });
   await page.exposeFunction('__quenchProgress', (line) => console.log(line));
   await page.exposeFunction('__quenchWhere', (now) => { where.now = now; });
+  // The real mouse, for tests (see the top of this file).
+  await page.exposeFunction('__quenchMouse', async (steps) => { for (const [op, ...args] of steps) await page.mouse[op](...args); });
   // QUENCH_SCREENSHOTS=<dir>: tests may call `window.__quenchScreenshot(name)` to save the page as <dir>/<name>.png.
   if (process.env.QUENCH_SCREENSHOTS) {
     const dir = path.resolve(process.env.QUENCH_SCREENSHOTS);

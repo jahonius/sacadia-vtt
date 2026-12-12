@@ -1131,6 +1131,119 @@
   background: rgba(212, 165, 60, 0.1);
 }
 
+.application.sacadia-hexes .window-content {
+  padding: 0.7rem 0.85rem 0.85rem;
+}
+.application.sacadia-hexes .hex-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.application.sacadia-hexes .hx-where {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+.application.sacadia-hexes .hx-where b {
+  font-family: var(--sac-font-display);
+  font-size: 1.05rem;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-hexes .hx-where .hx-id {
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+  font-variant-numeric: tabular-nums;
+}
+.application.sacadia-hexes .hx-where .hx-new {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-props {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.application.sacadia-hexes .hx-props thead th {
+  text-align: left;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  padding: 0.2rem 0.35rem;
+  border-bottom: 1px solid var(--sac-line-strong);
+}
+.application.sacadia-hexes .hx-props tbody th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--sac-text);
+  padding: 0.3rem 0.35rem;
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-props td {
+  padding: 0.25rem 0.35rem;
+  border-bottom: 1px solid var(--sac-line);
+  vertical-align: middle;
+}
+.application.sacadia-hexes .hx-props tbody th {
+  border-bottom: 1px solid var(--sac-line);
+}
+.application.sacadia-hexes .hx-props input[type=number], .application.sacadia-hexes .hx-props input[type=text] {
+  width: 5rem;
+}
+.application.sacadia-hexes .hx-props select {
+  width: 8.5rem;
+}
+.application.sacadia-hexes .hx-props .hx-pin {
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-props .hx-pin input[type=checkbox] {
+  margin-right: 0.3rem;
+}
+.application.sacadia-hexes .hx-props .hx-pin input:disabled, .application.sacadia-hexes .hx-props .hx-pin select:disabled {
+  opacity: 0.4;
+}
+.application.sacadia-hexes .hx-props .hx-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.3rem;
+  vertical-align: -0.05rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.application.sacadia-hexes .hx-props .hx-derived {
+  white-space: nowrap;
+}
+.application.sacadia-hexes .hx-props .hx-derived .hx-value {
+  display: inline-block;
+  min-width: 2rem;
+}
+.application.sacadia-hexes .hx-props .hx-derived i {
+  margin-left: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-props .counts {
+  box-shadow: inset 3px 0 0 var(--sac-gold);
+  background: rgba(212, 165, 60, 0.08);
+}
+.application.sacadia-hexes .hx-props .counts .hx-value {
+  color: var(--sac-gold-hi);
+  font-weight: 700;
+}
+.application.sacadia-hexes .hx-props .warn {
+  color: var(--sac-blood);
+}
+.application.sacadia-hexes .hx-empty, .application.sacadia-hexes .hx-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+
 /* Styles limited to sacadia sheets */
 .sacadia {
   /* ============================================================
