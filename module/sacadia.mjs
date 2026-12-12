@@ -22,6 +22,7 @@ import { abilityItem, ownsAbility } from './helpers/actor-utils.mjs';
 import { postRollCard, styleInitiativeMessage } from './helpers/chat-cards.mjs';
 import { migratePicks } from './helpers/legacy-picks.mjs';
 import { TravelLedger } from './apps/travel-ledger.mjs';
+import { PrepCheck } from './apps/prep-check.mjs';
 // Import DataModel classes
 import * as models from './data/_module.mjs';
 // In-Foundry tests: registered only when the Quench module is active.
@@ -57,6 +58,8 @@ Hooks.once('init', function () {
     rollItemMacro,
     // The Travel Ledger: Sacadia's travel rules a day at a time, for the party on a scene (the viewed one by default).
     travelLedger: (scene) => TravelLedger.open(scene),
+    // The Prep Check: read a scene and list what isn't ready to run (the viewed one by default). Read-only.
+    prepCheck: (scene) => PrepCheck.open(scene),
     // File the imported adventure in Augur: Nexus, or fill in what's missing there (the Prologue macro).
     fileInNexus,
   };

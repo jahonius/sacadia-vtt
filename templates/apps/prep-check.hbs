@@ -1,0 +1,30 @@
+{{!-- The Prep Check window (apps/prep-check.mjs): what a scene still needs before it's run. Read-only. --}}
+<div class="prep-check">
+  <p class="pc-summary{{#unless ok}} warn{{/unless}}">
+    <i class="fa-solid {{#if ok}}fa-circle-check{{else}}fa-triangle-exclamation{{/if}}"></i>
+    {{summary}}
+  </p>
+
+  {{#if findings.length}}
+  <ul class="pc-findings">
+    {{#each findings as |f|}}
+    <li class="pc-finding{{#if f.warn}} warn{{else}} note{{/if}}">
+      <div class="pc-head">
+        <i class="fa-solid {{#if f.warn}}fa-triangle-exclamation{{else}}fa-circle-info{{/if}}"></i>
+        <b>{{f.title}}</b>
+        <span class="pc-count">{{f.items.length}}</span>
+      </div>
+      <ul class="pc-items">
+        {{#each f.items as |item|}}<li>{{item}}</li>{{/each}}
+      </ul>
+      {{#if f.hint}}<p class="pc-hint">{{f.hint}}</p>{{/if}}
+    </li>
+    {{/each}}
+  </ul>
+  {{/if}}
+
+  <footer class="pc-footer">
+    <button type="button" data-action="rescan"><i class="fa-solid fa-rotate"></i> {{localize 'SACADIA.Prep.Rescan'}}</button>
+    <button type="button" data-action="copyReport"><i class="fa-solid fa-clipboard"></i> {{localize 'SACADIA.Prep.Copy'}}</button>
+  </footer>
+</div>

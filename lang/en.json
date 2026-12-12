@@ -1450,6 +1450,17 @@
       "Hint": "How to play Sacadia in Foundry: building a character, taking a turn, conditions, zones, and running the game.",
       "Missing": "The Sacadia User Manual compendium isn't available."
     },
+    "Prep": {
+      "Title": "Prep Check — {name}",
+      "GMOnly": "Only the GM can run the Prep Check.",
+      "NoScene": "Open a scene first, then run the Prep Check on it.",
+      "Ready": "Nothing flagged. The scene is ready to run.",
+      "ReadyNotes": "No problems. A few things worth knowing before you start.",
+      "ToSetUp": "{n} thing(s) to set up before this scene is ready.",
+      "Rescan": "Scan again",
+      "Copy": "Copy for the Prep Tracker",
+      "Copied": "The Prep Check report is on your clipboard."
+    },
     "Prestige": {
       "RenewTooFar": "{name} can only be renewed within {ft}ft of its target, and {who} is farther away. Renew anyway?",
       "NoHemorrhage": "{name} has no Hemorrhage to trigger.",

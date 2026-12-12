@@ -1,0 +1,30 @@
+// The Prep Check window (apps/prep-check.mjs), in the prompts' skin like the Travel Ledger and Long Rest: a summary
+// line, then a card per thing the scene still needs — warnings in blood, heads-up notes in gold — read-only.
+.application.sacadia-prep {
+  .window-content { padding: 0.7rem 0.85rem 0.85rem; }
+  .prep-check { display: flex; flex-direction: column; gap: 0.6rem; }
+
+  .pc-summary { margin: 0; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem;
+    i { color: var(--sac-gold); }
+    &.warn { color: var(--sac-blood); i { color: var(--sac-blood); } } }
+
+  .pc-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+  .pc-finding { padding: 0.45rem 0.6rem 0.5rem; border: 1px solid var(--sac-line); border-left-width: 3px; border-radius: 5px;
+    background: var(--sac-panel);
+    &.warn { border-left-color: var(--sac-blood); }
+    &.note { border-left-color: var(--sac-gold-lo); } }
+  .pc-head { display: flex; align-items: center; gap: 0.5rem;
+    b { font-family: var(--sac-font-display); }
+    i { color: var(--sac-gold); }
+    .pc-count { margin-left: auto; font-size: 0.72rem; color: var(--sac-dim); font-variant-numeric: lining-nums tabular-nums;
+      border: 1px solid var(--sac-line); border-radius: 999px; padding: 0 0.4rem; } }
+  .pc-finding.warn .pc-head i { color: var(--sac-blood); }
+  .pc-items { margin: 0.3rem 0 0; padding-left: 1.1rem; font-size: 0.85rem;
+    li { margin: 0.1rem 0; } }
+  .pc-hint { margin: 0.35rem 0 0; font-size: 0.76rem; color: var(--sac-dim); }
+
+  .pc-footer { display: flex; gap: 0.5rem;
+    button { flex: 1 1 auto; min-height: 2rem; padding: 0 0.7rem; background: var(--sac-panel); border: 1px solid var(--sac-line-strong);
+      border-radius: 4px; color: var(--sac-text); font-size: 0.85rem; i { color: var(--sac-dim); }
+      &:hover { border-color: var(--sac-gold-lo); background: rgba(212, 165, 60, 0.1); } } }
+}
