@@ -47,9 +47,12 @@ export class PrepCheck extends HandlebarsApplicationMixin(ApplicationV2) {
   #gather() {
     const abilitiesOf = (actor) => actor.items.filter((i) => i.type === 'ability')
       .map((i) => ({ name: i.name, tag: i.system.tag, activities: i.system.activities ?? [] }));
+    // The players' to work: owned by one, or by everyone (which hasPlayerOwner misses in a world with no players yet).
+    const playerOwned = (actor) => actor.hasPlayerOwner || actor.ownership.default >= CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER;
+    const party = this.scene.flags?.sacadia?.travel?.tokenId; // the Travel Ledger's marker (apps/travel-ledger.mjs)
     const tokens = this.scene.tokens.map((td) => ({
-      name: td.name, disposition: td.disposition, actorId: td.actor?.id ?? td.actorId,
-      actor: td.actor ? { type: td.actor.type, name: td.actor.name, abilities: abilitiesOf(td.actor) } : null,
+      name: td.name, disposition: td.disposition, actorId: td.actor?.id ?? td.actorId, marker: !!party && td.id === party,
+      actor: td.actor ? { type: td.actor.type, name: td.actor.name, playerOwned: playerOwned(td.actor), abilities: abilitiesOf(td.actor) } : null,
     }));
     const regions = this.scene.regions.map((r) => ({
       name: r.name,

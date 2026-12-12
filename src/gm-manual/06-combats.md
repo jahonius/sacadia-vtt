@@ -37,11 +37,11 @@ Ten minutes on a scratch scene finds nearly everything. With one hero and the ne
 With the scene open, run the **Prep Check** from a macro with `game.sacadia.prepCheck()` (it reads the scene you're
 viewing). It only reads — it changes nothing — and lists what isn't ready to run:
 
-- **Players with no character,** and **tokens with no actor** behind them.
+- **Players with no character,** and **tokens with no actor** behind them (the Travel Ledger's party token needs none).
 - **Sides.** The combat automation reads friend from foe off each token's disposition, so it flags a **hero not set to
   the players' side (Friendly)** and an **enemy left Neutral** (a Neutral creature is on neither side, and targeting and
-  side-based traps skip it). A creature set to the players' side is listed too, in case a foe is on the wrong side.
-- **Attacks with no to-hit** — they would roll at +0. Give the attack a to-hit, or rebuild the creature with Paste Stat
+  side-based traps skip it). A Neutral creature the players own, like a ballista for them to crew, is fine. A creature set to the players' side is listed too, in case a foe is on the wrong side.
+- **Attacks with no to-hit** — they would roll at +0, unless the attack always hits. Give the attack a to-hit, or rebuild the creature with Paste Stat
   Block.
 - **Traps with a check but no DC** (and no caster to lend one): there's nothing to roll against. And **traps that do
   nothing yet.**

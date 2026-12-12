@@ -5,10 +5,11 @@
  *
  * What it looks for:
  *   - players with no character assigned (they can't act);
- *   - tokens with no actor behind them (a blank stat block);
+ *   - tokens with no actor behind them (a blank stat block), but not the Travel Ledger's party marker, which needs none;
  *   - heroes not on the players' side, and enemies left with no side — the combat automation reads sides off
- *     token disposition (a neutral token is on neither side), so a wrong one quietly breaks targeting and traps;
- *   - attacks with no to-hit (they would roll at +0 — the very thing Paste Stat Block fixed);
+ *     token disposition (a neutral token is on neither side), so a wrong one quietly breaks targeting and traps. A
+ *     neutral creature the players own is theirs to work (a ballista to crew), not an enemy;
+ *   - attacks with no to-hit (they would roll at +0 — the very thing Paste Stat Block fixed), unless they always hit;
  *   - traps that roll a check but name no DC and have no caster to lend one (nothing to roll against);
  *   - empty traps that do nothing yet.
  * And, as a heads-up rather than a fault, the abilities the GM runs by hand (no activities — the "Yours to run"
@@ -22,8 +23,8 @@ export const dispositionLabel = (d) => DISPOSITION_LABEL[d] ?? String(d);
 
 /** An ability runs itself when it has at least one activity; otherwise it's the GM's to run (text only). */
 const runsItself = (ability) => (ability.activities?.length ?? 0) > 0;
-/** The attack activities whose to-hit is missing (null/undefined) — they would roll at +0. */
-const attacksMissingToHit = (ability) => (ability.activities ?? []).filter((a) => a.type === 'attack' && a.attack?.toHit == null);
+/** The attack activities whose to-hit is missing (null/undefined) — they would roll at +0. One that always hits needs none. */
+const attacksMissingToHit = (ability) => (ability.activities ?? []).filter((a) => a.type === 'attack' && !a.autoHit && a.attack?.toHit == null);
 /** A trap rolls a check when its effect names a trait to resist with. */
 const trapHasCheck = (effect) => !!effect?.check?.trait;
 /** A trap does something when it deals damage, rolls a check, or plants a status. */
@@ -32,8 +33,8 @@ const trapDoesSomething = (effect) => !!(effect?.damage || effect?.check?.trait 
 /**
  * Scan a scene's gathered state for what isn't ready.
  * @param {object} scene
- * @param {Array<{name:string, disposition:number, actorId?:string,
- *   actor:({type:'character'|'npc', abilities:Array<{name:string, tag?:string, activities?:object[]}>}|null)}>} scene.tokens
+ * @param {Array<{name:string, disposition:number, actorId?:string, marker?:boolean,
+ *   actor:({type:'character'|'npc', playerOwned?:boolean, abilities:Array<{name:string, tag?:string, activities?:object[]}>}|null)}>} scene.tokens
  * @param {Array<{name:string, traps:Array<{label:string, effect:object, hasCaster?:boolean}>}>} [scene.regions]
  * @param {Array<{name:string, hasCharacter:boolean}>} [scene.players]
  * @returns {{findings:Array<{id:string, severity:'warn'|'note', title:string, hint?:string, items:string[]}>,
@@ -48,7 +49,7 @@ export function scanPrep({ tokens = [], regions = [], players = [] } = {}) {
     'Assign each a character: Players list → right-click → Player Configuration.');
 
   // Tokens standing in for nothing.
-  add('no-actor', 'warn', 'Tokens with no actor', tokens.filter((t) => !t.actor).map((t) => t.name),
+  add('no-actor', 'warn', 'Tokens with no actor', tokens.filter((t) => !t.actor && !t.marker).map((t) => t.name),
     'Delete the token, or point it at an actor.');
 
   // Sides. The automation reads them off disposition; a neutral token is on neither side.
@@ -58,7 +59,7 @@ export function scanPrep({ tokens = [], regions = [], players = [] } = {}) {
       .map((t) => `${t.name} (${dispositionLabel(t.disposition)})`),
     'A hero should be Friendly. Set it on the token (double-click → Disposition).');
   add('enemy-no-side', 'warn', 'Enemies with no side set',
-    placed.filter((t) => t.actor.type === 'npc' && t.disposition === DISPOSITIONS.NEUTRAL).map((t) => t.name),
+    placed.filter((t) => t.actor.type === 'npc' && !t.actor.playerOwned && t.disposition === DISPOSITIONS.NEUTRAL).map((t) => t.name),
     'A Neutral creature counts as neither side — targeting and side-based traps skip it. Set it Hostile.');
 
   // Abilities, gathered once per stat block (mooks share one). Order of first appearance.
