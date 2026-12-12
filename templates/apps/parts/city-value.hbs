@@ -1,0 +1,13 @@
+{{!-- City Building: one value's field (a hex property, a city or township stat), named `name`; `row` says what kind it is. --}}
+{{#if row.hasChoices}}
+<select name="{{name}}" {{#if disabled}}disabled{{/if}}>
+  {{selectOptions row.choices selected=value valueAttr="value" labelAttr="label" blank="—"}}
+</select>
+{{else if row.isBoolean}}
+<input type="checkbox" name="{{name}}" {{checked value}} {{#if disabled}}disabled{{/if}}/>
+{{else if row.isNumber}}
+<input type="number" name="{{name}}" value="{{value}}" step="{{row.step}}" {{#if (ne row.min undefined)}}min="{{row.min}}"{{/if}}
+       {{#if (ne row.max undefined)}}max="{{row.max}}"{{/if}} {{#if disabled}}disabled{{/if}}/>
+{{else}}
+<input type="text" name="{{name}}" value="{{value}}" {{#if disabled}}disabled{{/if}}/>
+{{/if}}

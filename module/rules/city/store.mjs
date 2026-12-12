@@ -3,10 +3,11 @@
  * anyone's; writing is the GM's (a scene update). Writes go by dotted path, so each touches only what it changes, and a
  * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
  */
-import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes, resolveHexes } from '../../helpers/hexmap.mjs';
+import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes, resolveHexes, territories } from '../../helpers/hexmap.mjs';
 import { cleanBuilding } from '../../helpers/hex-buildings.mjs';
 import { cleanRoad, roadCourses, roadsOf } from '../../helpers/hex-roads.mjs';
 import { cityList, cityStats, isCity, resolveCities } from '../../helpers/hex-cities.mjs';
+import { changeHexes, resolveTownships, townshipList, townshipStats } from '../../helpers/hex-townships.mjs';
 import { deleteKey, replaceWith } from '../../helpers/update-ops.mjs';
 
 const ROOT = 'flags.sacadia.hexMap';
@@ -37,22 +38,73 @@ function gridTools(grid) {
 
 /**
  * What the rules see of a scene's map besides its hexes (helpers/hexmap.mjs mapContext): its buildings, its roads, its
- * cities as stored, and its grid.
+ * cities and townships as stored, and its grid.
  */
 export function mapContextOf(scene) {
   const map = hexMapOf(scene);
-  return mapContext(map, { roads: roadCoursesOf(scene), cities: cityList(map), grid: gridTools(hexGridOf(scene)) });
+  return mapContext(map, { roads: roadCoursesOf(scene), cities: cityList(map), townships: townshipList(map), grid: gridTools(hexGridOf(scene)) });
 }
 
 /**
- * A scene's map with every rule run: the hexes first, then the cities (helpers/hex-cities.mjs says why in that order).
- * @returns {{map: object, context: object, hexes: Map<string, object>, cities: Map<string, object>}}
+ * A scene's map with every rule run: the hexes first, then the cities, then the townships (helpers/hex-cities.mjs and
+ * helpers/hex-townships.mjs say why in that order).
+ * @returns {{map: object, context: object, hexes: Map<string, object>, cities: Map<string, object>, townships: Map<string, object>}}
  */
 export function resolveMapOf(scene) {
   const map = hexMapOf(scene);
   const context = mapContextOf(scene);
   const hexes = resolveHexes(map, context);
-  return { map, context, hexes, cities: resolveCities(map, context, hexes) };
+  const cities = resolveCities(map, context, hexes);
+  return { map, context, hexes, cities, townships: resolveTownships(map, context, hexes, cities) };
+}
+
+/**
+ * The hexes an organization holds on the map (its Nexus id), by the owner that counts (a pin, else the rule's): their ids.
+ * The owner property is registered only with Augur: Nexus; without it nobody holds any.
+ */
+export function heldHexes(scene, factionId, ownerKey) {
+  if (!factionId) return [];
+  return (territories(hexMapOf(scene), ownerKey, mapContextOf(scene)).get(factionId) ?? []).map((h) => h.id);
+}
+
+/**
+ * Hex ids for cells, placing those with no record yet: their records go into `update`, to be written with the rest.
+ * @returns {{idOf: (offset: {i, j}) => string, map: () => object}}  `map` is the map with those hexes in it.
+ */
+function placing(map, update) {
+  const ids = { ...map.ids };
+  const hexes = { ...map.hexes };
+  const idOf = (o) => {
+    const key = offsetKey(o);
+    if (ids[key]) return ids[key];
+    const hexId = foundry.utils.randomID();
+    const patch = placeHexUpdate({ ids }, { i: o.i, j: o.j }, hexId);
+    for (const [k, v] of Object.entries(patch)) update[`${ROOT}.${k}`] = v;
+    ids[key] = hexId;
+    hexes[hexId] = patch[`hexes.${hexId}`];
+    return hexId;
+  };
+  return { idOf, map: () => ({ ...map, ids, hexes }) };
+}
+
+/* Registered stats kept on a record (a city's, a township's), at `path` in the scene's flags: base values and pins. */
+
+async function writeStatBase(scene, path, stats, values) {
+  const defs = new Map(stats.map((s) => [s.key, s]));
+  const update = {};
+  for (const [k, v] of Object.entries(values)) if (defs.has(k)) update[`${path}.base.${k}`] = coerce(defs.get(k), v);
+  if (Object.keys(update).length) await scene.update(update);
+}
+
+async function writeStatPin(scene, path, stats, key, value, kind) {
+  const stat = stats.find((s) => s.key === key);
+  if (!stat) throw new Error(`no ${kind} stat "${key}"`);
+  await scene.update({ [`${path}.pins.${key}`]: coerce(stat, value) });
+}
+
+async function clearStatPin(scene, path, record, key) {
+  if (!Object.hasOwn(record?.pins ?? {}, key)) return;
+  await scene.update({ [`${path}.pins.${key}`]: deleteKey() });
 }
 
 /** The id of the hex in a cell, or null when the cell has no data. */
@@ -179,22 +231,10 @@ export async function removeBuilding(scene, id) {
  */
 export async function addRoad(scene, { from, to, via = [] }) {
   assertGM();
-  const map = hexMapOf(scene);
-  // The waypoints' hexes, new ones noted in copies (the map read may share objects with the scene's own data).
-  const ids = { ...map.ids };
-  const hexes = { ...map.hexes };
   const update = {};
-  const viaIds = via.map((o) => {
-    const key = offsetKey(o);
-    if (ids[key]) return ids[key];
-    const hexId = foundry.utils.randomID();
-    const patch = placeHexUpdate({ ids }, o, hexId);
-    for (const [k, v] of Object.entries(patch)) update[`${ROOT}.${k}`] = v;
-    ids[key] = hexId;
-    hexes[hexId] = patch[`hexes.${hexId}`];
-    return hexId;
-  });
-  const road = cleanRoad({ ...map, ids, hexes }, { from, to, via: viaIds });
+  const place = placing(hexMapOf(scene), update);
+  const viaIds = via.map(place.idOf);
+  const road = cleanRoad(place.map(), { from, to, via: viaIds });
   const id = foundry.utils.randomID();
   update[`${ROOT}.roads.${id}`] = road;
   await scene.update(update);
@@ -219,28 +259,23 @@ function cityBuilding(scene, id) {
   return b;
 }
 
+const cityPath = (id) => `${ROOT}.buildings.${id}.city`;
+
 /** Set base values of a city's stats (`{ <stat>: value }`); unknown stats are left out. */
 export async function setCityBase(scene, id, values) {
   cityBuilding(scene, id);
-  const stats = new Map(cityStats().map((s) => [s.key, s]));
-  const update = {};
-  for (const [k, v] of Object.entries(values)) if (stats.has(k)) update[`${ROOT}.buildings.${id}.city.base.${k}`] = coerce(stats.get(k), v);
-  if (Object.keys(update).length) await scene.update(update);
+  await writeStatBase(scene, cityPath(id), cityStats(), values);
 }
 
 /** Pin one of a city's stats to a value (the GM's override of its derived value). */
 export async function pinCity(scene, id, key, value) {
   cityBuilding(scene, id);
-  const stat = cityStats().find((s) => s.key === key);
-  if (!stat) throw new Error(`no city stat "${key}"`);
-  await scene.update({ [`${ROOT}.buildings.${id}.city.pins.${key}`]: coerce(stat, value) });
+  await writeStatPin(scene, cityPath(id), cityStats(), key, value, 'city');
 }
 
 /** Take a pin off: the stat goes back to its derived value. */
 export async function unpinCity(scene, id, key) {
-  const b = cityBuilding(scene, id);
-  if (!Object.hasOwn(b.city?.pins ?? {}, key)) return;
-  await scene.update({ [`${ROOT}.buildings.${id}.city.pins.${key}`]: deleteKey() });
+  await clearStatPin(scene, cityPath(id), cityBuilding(scene, id).city, key);
 }
 
 /**
@@ -252,4 +287,82 @@ export async function linkCity(scene, id, locationId, { name } = {}) {
   const update = { [`${ROOT}.buildings.${id}.city.location`]: String(locationId ?? '') };
   if (name && !b.name) update[`${ROOT}.buildings.${id}.name`] = String(name).trim();
   await scene.update(update);
+}
+
+/* ---- townships (phase 6: helpers/hex-townships.mjs) --------------------------------------------------------------- */
+
+const townshipPath = (id) => `${ROOT}.townships.${id}`;
+
+/** The township a change is for, checked: it's on the map. */
+function townshipOf(scene, id) {
+  assertGM();
+  const t = townshipList(hexMapOf(scene)).find((x) => x.id === id);
+  if (!t) throw new Error(`no township "${id}" on this map`);
+  return t;
+}
+
+/** Hexes given as cells (placed if need be, into `update`) or ids, as ids; an id not on the map is refused. */
+function hexIdsFrom(scene, list, update) {
+  const place = placing(hexMapOf(scene), update);
+  return list.map((h) => {
+    if (typeof h !== 'string') return place.idOf(h);
+    if (!place.map().hexes[h]) throw new Error(`no hex "${h}" on this map`);
+    return h;
+  });
+}
+
+/**
+ * Make a township (`{ name, faction, hexes }`: its name, the Nexus id of the organization that runs it, and its hexes as
+ * cells or ids; cells with no record are placed in the same update). Returns its id.
+ */
+export async function addTownship(scene, { name = '', faction = '', hexes = [] } = {}) {
+  assertGM();
+  const update = {};
+  const id = foundry.utils.randomID();
+  update[townshipPath(id)] = { name: String(name).trim(), faction: String(faction ?? ''), hexes: changeHexes([], { add: hexIdsFrom(scene, hexes, update) }),
+    base: {}, pins: {} };
+  await scene.update(update);
+  return id;
+}
+
+/** Rename a township, or give it to another organization (its Nexus id; '' for none). */
+export async function updateTownship(scene, id, { name, faction } = {}) {
+  townshipOf(scene, id);
+  const update = {};
+  if (name !== undefined) update[`${townshipPath(id)}.name`] = String(name ?? '').trim();
+  if (faction !== undefined) update[`${townshipPath(id)}.faction`] = String(faction ?? '');
+  if (Object.keys(update).length) await scene.update(update);
+}
+
+/** Add hexes to a township and take some out (cells, placed if need be, or ids). Nothing is written when nothing changes. */
+export async function changeTownshipHexes(scene, id, { add = [], remove = [] } = {}) {
+  const t = townshipOf(scene, id);
+  const update = {};
+  const hexes = changeHexes(t.hexes, { add: hexIdsFrom(scene, add, update), remove: hexIdsFrom(scene, remove, {}) });
+  if (hexes.length === t.hexes.length && hexes.every((h, k) => h === t.hexes[k])) return;
+  update[`${townshipPath(id)}.hexes`] = hexes;
+  await scene.update(update);
+}
+
+/** Take a township off the map (its hexes stay as they are). */
+export async function removeTownship(scene, id) {
+  townshipOf(scene, id);
+  await scene.update({ [townshipPath(id)]: deleteKey() });
+}
+
+/** Set base values of a township's stats (`{ <stat>: value }`); unknown stats are left out. */
+export async function setTownshipBase(scene, id, values) {
+  townshipOf(scene, id);
+  await writeStatBase(scene, townshipPath(id), townshipStats(), values);
+}
+
+/** Pin one of a township's stats to a value (the GM's override of its derived value). */
+export async function pinTownship(scene, id, key, value) {
+  townshipOf(scene, id);
+  await writeStatPin(scene, townshipPath(id), townshipStats(), key, value, 'township');
+}
+
+/** Take a pin off: the stat goes back to its derived value. */
+export async function unpinTownship(scene, id, key) {
+  await clearStatPin(scene, townshipPath(id), townshipOf(scene, id), key);
 }

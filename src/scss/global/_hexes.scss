@@ -64,4 +64,29 @@
     .hx-road-ends { flex: 1 1 auto; min-width: 0; i { margin: 0 0.25rem; font-size: 0.75rem; color: var(--sac-dim); } }
     .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
     &.hidden-road .hx-road-ends { opacity: 0.55; } }
+
+  // The townships the hex is in (phase 6), and the row that puts it in one.
+  .hx-townships { display: flex; flex-direction: column; gap: 0.3rem;
+    h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+  .hx-township { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem;
+    > i { flex: 0 0 1.6rem; text-align: center; color: var(--sac-gold); }
+    .hx-township-name { flex: 1 1 auto; min-width: 0; small { margin-left: 0.3rem; color: var(--sac-dim); } }
+    select { flex: 1 1 8rem; min-width: 0; }
+    .hx-icon-button { flex: 0 0 auto; width: 1.9rem; }
+    button { flex: 0 0 auto; width: auto; } }
+
+  // A township's window (rules/city/township-window.mjs): its name and organization, its stats, then its hexes.
+  .township {
+    .tw-who { display: flex; gap: 0.4rem;
+      input[type="text"] { flex: 1 1 auto; min-width: 0; font-family: var(--sac-font-display); font-size: 1rem; }
+      select { flex: 0 1 12rem; min-width: 0; } }
+    .tw-hexes { display: flex; flex-direction: column; gap: 0.35rem;
+      h4 { margin: 0.2rem 0 0; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+        border-bottom: 1px solid var(--sac-line-strong); padding-bottom: 0.2rem; } }
+    .tw-contents { margin: 0; font-size: 0.85rem; }
+    .tw-actions { display: flex; flex-wrap: wrap; gap: 0.4rem;
+      button { flex: 0 0 auto; width: auto; }
+      .active { color: var(--sac-gold-hi); border-color: var(--sac-gold); } }
+  }
 }

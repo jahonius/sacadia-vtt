@@ -29,5 +29,8 @@ export const preloadHandlebarsTemplates = async function () {
     'systems/sacadia/templates/apps/long-rest.hbs',
     'systems/sacadia/templates/apps/prep-check.hbs',
     'systems/sacadia/templates/apps/hex-inspector.hbs',
+    'systems/sacadia/templates/apps/township.hbs',
+    'systems/sacadia/templates/apps/parts/city-row.hbs',
+    'systems/sacadia/templates/apps/parts/city-value.hbs',
   ]);
 };

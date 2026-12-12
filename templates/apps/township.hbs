@@ -1,0 +1,46 @@
+{{!-- A township's window (rules/city/township-window.mjs): its name and organization, its stats, what's in it, its hexes. --}}
+<div class="hex-inspector township">
+  <div class="tw-who">
+    <input type="text" name="name" value="{{t.name}}" placeholder="{{localize 'SACADIA.City.TownshipName'}}" aria-label="{{localize 'SACADIA.City.TownshipName'}}"/>
+    {{#if hasOrgs}}
+    <select name="faction" aria-label="{{localize 'SACADIA.City.TownshipOrg'}}" data-tooltip="{{localize 'SACADIA.City.TownshipOrg'}}">
+      {{selectOptions orgs selected=t.faction valueAttr="value" labelAttr="label" blank="—"}}
+    </select>
+    {{/if}}
+  </div>
+  {{#if hasRows}}
+  <table class="hx-props">
+    <thead>
+      <tr>
+        <th>{{localize 'SACADIA.City.TownshipStat'}}</th>
+        <th>{{localize 'SACADIA.City.Base'}}</th>
+        <th>{{localize 'SACADIA.City.Derived'}}</th>
+        <th>{{localize 'SACADIA.City.Pin'}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each rows as |r|}}
+      {{> "systems/sacadia/templates/apps/parts/city-row.hbs" r=r prefix=""}}
+      {{/each}}
+    </tbody>
+  </table>
+  {{/if}}
+  <section class="tw-hexes">
+    <h4>{{hexes}}</h4>
+    {{#if contents}}<p class="tw-contents">{{contents}}</p>{{/if}}
+    {{#if unplaced}}<p class="hx-empty">{{unplacedText}}</p>{{/if}}
+    <div class="tw-actions">
+      <button type="button" data-action="paint" class="{{#if painting}}active{{/if}}" data-tooltip="{{localize 'SACADIA.City.PaintHint'}}">
+        <i class="fa-solid fa-paintbrush"></i> {{#if painting}}{{localize 'SACADIA.City.PaintStop'}}{{else}}{{localize 'SACADIA.City.Paint'}}{{/if}}
+      </button>
+      {{#if unheld}}
+      <button type="button" data-action="addHeld" data-tooltip="{{localize 'SACADIA.City.AddHeldHint'}}">
+        <i class="fa-solid fa-flag"></i> {{localize 'SACADIA.City.AddHeld'}} ({{unheld}})
+      </button>
+      {{/if}}
+      <button type="button" data-action="show"><i class="fa-solid fa-location-crosshairs"></i> {{localize 'SACADIA.City.ShowTownship'}}</button>
+      <button type="button" data-action="remove" class="tw-remove"><i class="fa-solid fa-trash"></i> {{localize 'SACADIA.City.RemoveTownship'}}</button>
+    </div>
+  </section>
+  <p class="hx-hint">{{localize 'SACADIA.City.TownshipHint'}}</p>
+</div>

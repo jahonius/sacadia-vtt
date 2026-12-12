@@ -8,8 +8,10 @@
  * between buildings with the road tool and the real mouse, drawn dashed, seen by the rules, listed and removed in the
  * inspector, carried along when the grid changes. Phase 5: cities' stats set and pinned in the inspector, rules that see
  * the hexes around a city (and hexes' rules that see the cities), and with Nexus each city standing for a Location, made
- * or picked in the inspector, whose dossier shows the city. Everything it makes is deleted afterwards, its organizations
- * and Locations too, and the setting is put back as it was.
+ * or picked in the inspector, whose dossier shows the city. Phase 6: townships, made from the inspector (of one hex, or with
+ * Nexus of every hex an organization holds), painted with the real mouse, edited in their window, and opened from the
+ * organization's dossier. Everything it makes is deleted afterwards, its organizations and Locations too, and the setting is
+ * put back as it was.
  */
 import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
 
@@ -1014,6 +1016,361 @@ export function registerCity(quench) {
         await until(() => !cityOf(kish), { what: 'the city to go' });
         assert.include(said, 'stays');
         assert.exists(nexus.getLocation(id), 'the Location is still in Nexus');
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
+
+    describe('City Building: townships', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, stub, wasOn, scene, quenchAt, id, other;
+      const api = () => game.sacadia.city;
+      const layer = () => canvas.sacadiaHexes;
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const win = () => document.getElementById('sacadia-township');
+      const closeWindows = async () => {
+        for (const name of ['sacadia-hex-inspector', 'sacadia-township']) await foundry.applications.instances.get(name)?.close();
+      };
+      const township = (tid = id, s = scene) => api().townships(s).find((t) => t.id === tid);
+      const hexId = (o, s = scene) => api().hexAt(o, s).id;
+      const centre = (o) => { const c = canvas.grid.getCenterPoint(o); return { x: c.x, y: c.y }; };
+      const drawn = (tid = id) => layer().drawnTownships.find((t) => t.id === tid);
+      const stats = (tid = id) => api().resolveTownships(scene).get(tid);
+      const rows = () => [...(inspector()?.querySelectorAll('.hx-township[data-township-id]') ?? [])].map((r) => r.dataset.townshipId);
+      const change = (name, value) => {
+        const input = win().querySelector(`[name="${name}"]`);
+        if (input.type === 'checkbox') input.checked = value;
+        else input.value = String(value);
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const A = { i: 3, j: 2 };
+      const A2 = { i: 3, j: 3 }; // A's neighbour in the same row
+      const FAR = { i: 7, j: 3 }; // touching neither
+      const B = { i: 5, j: 6 };
+      // A click on the canvas with the real mouse, where the board shows (Quench run by hand: as the township tool takes it).
+      const click = async (p, button = 'left') => {
+        if (!window.__quenchMouse) return button === 'left' ? layer().paintClick(p) : layer()._onClickRight();
+        if (foundry.nue?.Tour?.tourInProgress) await foundry.nue.Tour.activeTour?.exit();
+        const c = canvas.clientCoordinatesFromCanvas(p);
+        assert.equal(document.elementFromPoint(c.x, c.y), canvas.app.view, `the board shows at (${Math.round(c.x)}, ${Math.round(c.y)})`);
+        await window.__quenchMouse([['move', c.x, c.y, { steps: 4 }], ['down', { button }], ['up', { button }]]);
+        await sleep(400); // no double click
+      };
+
+      before(async () => {
+        fx.start();
+        errors = recordErrors();
+        stub = stubDialogs(autoAnswer);
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Townships`, width: 1200, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 20000, what: 'the canvas' });
+        const app = globalThis.quench?.app;
+        quenchAt = app?.position ? { ...app.position } : null;
+        app?.setPosition?.({ left: window.innerWidth - 260, top: window.innerHeight - 120, width: 250, height: 110 });
+      });
+      after(async () => {
+        await closeWindows();
+        api().unregisterTownshipStat('quenchYield');
+        api().unregisterHexProperty('quenchTowns');
+        if (quenchAt) globalThis.quench?.app?.setPosition(quenchAt);
+        canvas.tokens?.activate();
+        stub?.restore();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('New township in the inspector makes one of the hex, and opens its window', async () => {
+        await api().inspect(A, scene);
+        const button = await until(() => inspector()?.querySelector('[data-action="newTownship"]'), { what: 'the New township button' });
+        assert.exists(inspector().querySelector('.hx-townships .hx-empty'), 'the hex is in none yet');
+        assert.notExists(inspector().querySelector('[name="township.join"]'), 'and there is none to join');
+        button.click();
+        await until(() => api().townships(scene).length === 1 && win(), { what: 'the township and its window' });
+        id = api().townships(scene)[0].id;
+        assert.deepEqual(township().hexes, [hexId(A)], 'of that hex, recorded');
+        assert.include(win().querySelector('.window-title').textContent, 'Unnamed township');
+        await until(() => rows().includes(id), { what: 'it in the hex\'s list' });
+      });
+
+      it('its window names it, sets Prosperity and pins complexity', async () => {
+        change('name', 'The Vale');
+        await until(() => township().name === 'The Vale' && win().querySelector('.window-title').textContent.includes('The Vale'), { what: 'the name, in the title too' });
+        change('base.prosperity', 7);
+        await until(() => stats().prosperity.value === 7 && win().querySelector('tr[data-property="prosperity"] .hx-value')?.textContent === '7', { what: 'Prosperity' });
+        change('pinned.complexity', true);
+        await until(() => stats().complexity.pinned && win().querySelector('[name="pin.complexity"]:not([disabled])'), { what: 'the pin' });
+        change('pin.complexity', 3);
+        await until(() => stats().complexity.value === 3, { what: 'the pinned value' });
+        assert.equal(stats().complexity.derived, 0, 'what it would be');
+        await until(() => win().querySelector('[name="pinned.complexity"]')?.checked, { what: 'the window to catch up' });
+        change('pinned.complexity', false);
+        await until(() => !stats().complexity.pinned, { what: 'the pin to go' });
+        assert.notProperty(township().pins, 'complexity', 'removed, not set to null');
+        assert.equal(stats().prosperity.value, 7);
+      });
+
+      it('Paint hexes: clicks on the map put hexes in it, touching or not, or take them out, until a right-click', async () => {
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        foundry.applications.instances.get('sacadia-township').setPosition({ left: window.innerWidth - 880, top: 80 });
+        win().querySelector('[data-action="paint"]').click();
+        await until(() => layer().painting === id && ui.controls.tool?.name === 'township' && layer().active, { what: 'the township tool' });
+        await until(() => win().querySelector('[data-action="paint"].active'), { what: 'the button to say so' });
+        await click(centre(A2));
+        await until(() => township().hexes.length === 2, { what: 'the neighbour' });
+        await click(centre(FAR));
+        await until(() => township().hexes.length === 3, { what: 'the hex apart' });
+        assert.deepEqual(township().hexes, [A, A2, FAR].map((o) => hexId(o)));
+        await until(() => win().querySelector('.tw-hexes h4').textContent.includes('3'), { what: 'the count in the window' });
+        await shot('city-township-paint');
+        await click(centre(A2));
+        await until(() => township().hexes.length === 2, { what: 'a second click to take it out' });
+        assert.deepEqual(township().hexes, [A, FAR].map((o) => hexId(o)));
+        await click(centre(A2), 'right');
+        await until(() => layer().painting === null && ui.controls.tool?.name === 'inspect', { what: 'a right-click to stop' });
+        assert.equal(township().hexes.length, 2, 'and change nothing');
+        await until(() => !win().querySelector('[data-action="paint"].active'), { what: 'the button to say so' });
+      });
+
+      it('Escape stops the painting, and closing the window does; the tool alone says how to start', async () => {
+        await layer().paintTownship(id);
+        assert.isTrue(layer()._onDismissKey(new KeyboardEvent('keydown', { key: 'Escape' })), 'Escape is taken by the painting');
+        await until(() => layer().painting === null && ui.controls.tool?.name === 'inspect', { what: 'Escape to stop it' });
+        await layer().paintTownship(id);
+        await foundry.applications.instances.get('sacadia-township').close();
+        await until(() => layer().painting === null && ui.controls.tool?.name === 'inspect', { what: 'closing to stop it' });
+        const info = ui.notifications.info;
+        const said = [];
+        ui.notifications.info = (message, options) => { said.push(message); return info.call(ui.notifications, message, options); };
+        try {
+          await ui.controls.activate({ control: 'sacadiaHexes', tool: 'township' });
+          await layer().paintClick(centre(A2));
+        } finally { ui.notifications.info = info; }
+        assert.deepEqual([...new Set(said)], [game.i18n.localize('SACADIA.City.PaintHow')]);
+        assert.equal(township().hexes.length, 2, 'nothing painted');
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+      });
+
+      it('the GM sees it outlined in pieces with its name, while the hex control is on', async () => {
+        await until(() => drawn(), { what: 'the township' });
+        assert.lengthOf(drawn().hexes, 2);
+        assert.lengthOf(drawn().edges, 12, 'two hexes apart: every side is border');
+        await api().changeTownshipHexes(id, { add: [A2] }, scene);
+        await until(() => drawn()?.hexes.length === 3, { what: 'the third hex' });
+        assert.lengthOf(drawn().edges, 16, 'the side two share isn\'t border');
+        assert.equal(drawn().color, '#d4a53c', 'gold: no organization runs it');
+        canvas.tokens.activate();
+        await until(() => layer().drawnTownships.length === 0, { what: 'it to go with the control' });
+        layer().activate();
+        await until(() => drawn(), { what: 'it to come back' });
+      });
+
+      it('a township stat\'s rule sees what\'s in its hexes, resolved; a hex\'s rule sees the townships as stored', async () => {
+        await api().setHexBase(A, { arableCap: 5 }, scene);
+        await api().setHexBase(FAR, { arableCap: 4 }, scene);
+        await api().setHexBase(B, { arableCap: 100 }, scene);
+        const city = await api().addBuilding(FAR, { type: 'city', name: 'Kish' }, scene);
+        await api().setCityBase(city, { pop: 1000 }, scene);
+        await api().addBuilding(B, { type: 'city', name: 'Elsewhere' }, scene);
+        api().registerTownshipStat('quenchYield', { label: 'Yield', derive: ({ base, hexes, cities, buildings }) => base
+          + hexes.reduce((n, h) => n + h.values.arableCap, 0) + cities.reduce((n, c) => n + c.values.pop, 0) + buildings.length * 10000 });
+        api().registerHexProperty('quenchTowns', { label: 'Towns', derive: ({ hex, townships }) => townships.filter((t) => t.hexes.includes(hex.id)).length });
+        assert.equal(stats().quenchYield.value, 11009, 'its hexes\' 9, its city\'s 1,000, its one building');
+        const at = (o) => api().resolve(scene).get(hexId(o)).quenchTowns.value;
+        assert.deepEqual([at(A), at(B)], [1, 0]);
+        await api().openTownship(id, scene);
+        await until(() => win()?.querySelector('tr[data-property="quenchYield"] .hx-value')?.textContent === '11009', { what: 'the derived value shown' });
+        assert.include(win().querySelector('.tw-contents').textContent, 'Kish (City)');
+        assert.notInclude(win().querySelector('.tw-contents').textContent, 'Elsewhere');
+        await shot('city-township');
+      });
+
+      it('the inspector lists a hex\'s townships, puts the hex in another and takes it out; two can share it', async () => {
+        other = await api().addTownship({ name: 'The March', hexes: [B] }, scene);
+        await closeWindows();
+        await api().inspect(A, scene);
+        await until(() => inspector()?.querySelector('[name="township.join"]'), { what: 'the list to join' });
+        assert.deepEqual(rows(), [id]);
+        assert.deepEqual([...inspector().querySelector('[name="township.join"]').options].map((o) => o.value), [other], 'only the one it isn\'t in');
+        inspector().querySelector('[data-action="joinTownship"]').click();
+        await until(() => rows().length === 2, { what: 'both' });
+        assert.isTrue(township(id).hexes.includes(hexId(A)) && township(other).hexes.includes(hexId(A)), 'in both');
+        inspector().querySelector(`[data-township-id="${other}"] [data-action="openTownship"]`).click();
+        await until(() => win()?.querySelector('[name="name"]')?.value === 'The March', { what: 'its window' });
+        inspector().querySelector(`[data-township-id="${other}"] [data-action="leaveTownship"]`).click();
+        await until(() => rows().length === 1, { what: 'it to leave the list' });
+        assert.deepEqual(township(other).hexes, [hexId(B)]);
+      });
+
+      it('Show on the map brings the hex control and the map to it', async () => {
+        canvas.tokens.activate();
+        canvas.pan({ x: 100, y: 100 });
+        win().querySelector('[data-action="show"]').click();
+        await until(() => layer().active && Math.hypot(canvas.stage.pivot.x - centre(B).x, canvas.stage.pivot.y - centre(B).y) < 40, { what: 'the map to move there' });
+        assert.equal(foundry.applications.instances.get('sacadia-township').townshipId, other);
+      });
+
+      it('a square map\'s townships go with their hexes when its overlay grid changes', async () => {
+        const sq = fx.track(await Scene.create({ name: `${PREFIX} Square Townships`, width: 1200, height: 1000, grid: { size: 100, distance: 5 } }));
+        const cells = [{ i: 2, j: 2 }, { i: 5, j: 6 }];
+        const tid = await api().addTownship({ name: 'Ardus', hexes: cells }, sq);
+        const ids = cells.map((o) => hexId(o, sq));
+        const g0 = api().hexGrid(sq);
+        const g1 = new foundry.grid.HexagonalGrid({ size: 150, columns: true, even: false });
+        const after = cells.map((o) => g1.getOffset(g0.getCenterPoint(o)));
+        await api().configureHexGrid({ size: 150, columns: true }, sq);
+        assert.deepEqual(township(tid, sq).hexes, ids);
+        assert.deepEqual(api().townshipView(sq)[0].hexes.map(({ i, j }) => ({ i, j })), after.map(({ i, j }) => ({ i, j })), 'in their new cells');
+      });
+
+      it('removing it asks first, closes its window and leaves its hexes', async () => {
+        const asked = stub.calls.length;
+        win().querySelector('[data-action="remove"]').click();
+        await until(() => !township(other) && !win(), { what: 'it and its window to go' });
+        assert.equal(stub.calls.slice(asked).filter((x) => x.kind === 'confirm').length, 1, 'asked once');
+        assert.notProperty(api().hexMap(scene).townships, other, 'removed, not set to null');
+        assert.equal(api().hexAt(B, scene).base.arableCap, 100, 'its hex is as it was');
+        await until(() => layer().drawnTownships.length === 1, { what: 'it to leave the map' });
+      });
+
+      it('with City Building off, no township is drawn', async () => {
+        await game.settings.set('sacadia', 'cityBuilding', false);
+        await until(() => layer().drawnTownships.length === 0, { what: 'the townships to go' });
+        assert.isNull(await api().showTownship(id, scene), 'nor shown');
+        await game.settings.set('sacadia', 'cityBuilding', true);
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
+
+    describe('City Building: townships in Augur: Nexus', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, stub, wasOn, scene, nexus, org, folders, id, pick;
+      const api = () => game.sacadia.city;
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const win = () => document.getElementById('sacadia-township');
+      const township = (tid = id) => api().townships(scene).find((t) => t.id === tid);
+      const hexId = (o) => api().hexAt(o, scene).id;
+      const action = async () => {
+        const { FactionActionRegistry: registry } = await import(foundry.utils.getRoute(
+          'modules/augur-nexus/scripts/features/campaign-entities/services/FactionActionRegistry.js'));
+        return registry.listFor(nexus.getFaction(org.id)).find((a) => a.id === 'sacadia-township');
+      };
+      const held = [{ i: 4, j: 4 }, { i: 4, j: 5 }, { i: 7, j: 8 }];
+      const later = { i: 5, j: 4 };
+
+      before(async function () {
+        if (!game.modules.get('augur-nexus')?.active) return this.skip();
+        fx.start();
+        errors = recordErrors();
+        stub = stubDialogs((kind, o) => {
+          pick = kind === 'wait' ? o.buttons.map((b) => b.label) : null;
+          return kind === 'wait' ? o.buttons.at(-1).action : autoAnswer(kind, o); // the last township offered
+        });
+        nexus = await import(foundry.utils.getRoute('modules/augur-nexus/scripts/api/factions.js'));
+        folders = new Set(game.folders.map((f) => f.id));
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        // Nexus 1.5.9 and later make organizations only with one of Augur's premium modules.
+        try {
+          org = await nexus.createFaction({ display: { name: `${PREFIX} Vale Council`, color: '#2f9e6e' } });
+        } catch (err) {
+          console.warn('Sacadia | Quench: Augur: Nexus would not make organizations here, so their townships are not tested.', err);
+          return this.skip();
+        }
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Nexus Townships`, width: 1200, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && canvas.sacadiaHexes, { timeout: 20000, what: 'the canvas' });
+        for (const o of held) await api().setHexOwner(o, org.id, scene);
+      });
+      after(async () => {
+        for (const name of ['sacadia-hex-inspector', 'sacadia-township']) await foundry.applications.instances.get(name)?.close();
+        if (org && nexus?.getFaction(org.id)) await nexus.deleteFaction(org.id).catch(() => null);
+        for (const f of game.folders.filter((x) => folders && !folders.has(x.id) && x.type === 'JournalEntry' && !x.contents.length && !x.children.length)) await f.delete();
+        stub?.restore();
+        if (scene) canvas.tokens?.activate();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('the inspector makes a township of the hexes the owner holds, named and colored after it', async () => {
+        canvas.sacadiaHexes.activate();
+        await api().inspect(held[0], scene);
+        const button = await until(() => inspector()?.querySelector('[data-action="seedTownship"]'), { what: 'the button' });
+        assert.include(button.textContent, '(3)');
+        button.click();
+        await until(() => api().townships(scene).length === 1 && win(), { what: 'the township and its window' });
+        id = api().townships(scene)[0].id;
+        assert.deepEqual(township().hexes, held.map(hexId));
+        assert.equal(township().faction, org.id);
+        assert.equal(township().name, `${PREFIX} Vale Council`);
+        assert.equal(win().querySelector('[name="faction"]').value, org.id);
+        await until(() => canvas.sacadiaHexes.drawnTownships[0]?.color === '#2f9e6e', { what: 'the organization\'s color' });
+        await shot('city-township-nexus');
+      });
+
+      it('the organization gaining a hex doesn\'t change it, until the GM adds the organization\'s hexes', async () => {
+        assert.notExists(win().querySelector('[data-action="addHeld"]'), 'nothing to add yet');
+        await api().setHexOwner(held[2], '', scene);
+        await api().setHexOwner(later, org.id, scene); // last: the window's redraw for it brings the button
+        const button = await until(() => win().querySelector('[data-action="addHeld"]'), { what: 'the button' });
+        assert.lengthOf(township().hexes, 3, 'as it was');
+        assert.include(button.textContent, '(1)');
+        button.click();
+        await until(() => township().hexes.length === 4, { what: 'the new hex' });
+        assert.deepEqual(township().hexes, [...held, later].map(hexId), 'and the one it lost stays');
+      });
+
+      it('the organization\'s dossier offers the GM its township, with its stats', async function () {
+        if (!nexus.registerFactionAction) return this.skip(); // Nexus 1.1
+        await api().setTownshipBase(id, { prosperity: 1200, complexity: 4 }, scene);
+        const a = await action();
+        assert.exists(a, 'offered');
+        for (const part of ['Vale Council', 'Prosperity 1,200', 'Complexity 4']) assert.include(a.label, part);
+        for (const name of ['sacadia-hex-inspector', 'sacadia-township']) await foundry.applications.instances.get(name)?.close();
+        canvas.tokens.activate();
+        await a.onSelect();
+        await until(() => win() && canvas.sacadiaHexes.active, { what: 'the township on its map' });
+        assert.equal(foundry.applications.instances.get('sacadia-township').townshipId, id);
+      });
+
+      it('with several, the GM chooses which', async function () {
+        if (!nexus.registerFactionAction) return this.skip();
+        const second = await api().addTownship({ name: 'The March', faction: org.id, hexes: [{ i: 1, j: 1 }] }, scene);
+        const a = await action();
+        assert.include(a.label, 'The March');
+        await a.onSelect();
+        await until(() => foundry.applications.instances.get('sacadia-township')?.townshipId === second, { what: 'the one chosen' });
+        assert.lengthOf(pick, 2);
+        await api().removeTownship(second, scene);
+        await until(() => !win(), { what: 'its window to close' });
+      });
+
+      it('a deleted organization stays on the township, shown as unknown, its border gold', async () => {
+        await nexus.deleteFaction(org.id);
+        await api().openTownship(id, scene);
+        const select = await until(() => win()?.querySelector('[name="faction"]'), { what: 'the organization list' });
+        assert.equal(select.value, org.id);
+        assert.include(select.selectedOptions[0].textContent, 'Unknown');
+        assert.equal(api().townshipView(scene)[0].color, '#d4a53c');
+        const input = win().querySelector('[name="name"]');
+        input.value = 'The Vale';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        await until(() => township().name === 'The Vale', { what: 'the new name' });
+        assert.equal(township().faction, org.id, 'still its');
       });
 
       it('nothing errored', () => {

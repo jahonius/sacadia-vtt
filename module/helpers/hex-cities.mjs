@@ -20,9 +20,9 @@ const STATS = propertyRegistry('city stat');
 
 /**
  * Register a city stat (or replace one with the same key); see hexmap.mjs propertyRegistry for `def`. Its rule is given
- * `{ city, base, hex, hexes, buildings, roads, cities, grid }`: the city (as cityList gives it), its base, its hex and
- * every hex on the map (each record with `values`, its properties' values that count; `hex` is null when the city's hex
- * is gone), and the rest of the map (hexmap.mjs mapContext).
+ * `{ city, base, hex, hexes, buildings, roads, cities, townships, grid }`: the city (as cityList gives it), its base, its
+ * hex and every hex on the map (each record with `values`, its properties' values that count; `hex` is null when the
+ * city's hex is gone), and the rest of the map (hexmap.mjs mapContext).
  */
 export const registerCityStat = (key, def) => STATS.register(key, def);
 
@@ -65,9 +65,10 @@ export function cityContext(map, context, resolvedHexes) {
  * @param {object} city  As cityList gives it.
  * @param {object} [context]  cityContext's.
  */
-export function resolveCity(city, { hexes = [], buildings = [], roads = [], cities = [], grid = null } = {}) {
+export function resolveCity(city, context = {}) {
+  const hexes = context.hexes ?? [];
   const hex = hexes.find((h) => h.id === city.hex) ?? null;
-  return resolveProps(cityStats(), city, { city, hex, hexes, buildings, roads, cities, grid });
+  return resolveProps(cityStats(), city, { buildings: [], roads: [], cities: [], townships: [], grid: null, ...context, city, hex, hexes });
 }
 
 /** Every city on the map, resolved (resolveCity): a Map of its id → its stats. */

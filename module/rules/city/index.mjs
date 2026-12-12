@@ -8,24 +8,32 @@
  * buildings, laid with the GM's road tool through the hexes clicked, drawn dashed; a property's rule sees each road with
  * the cells it crosses. Phase 5: cities (buildings of a city type) with stats, Pop and food first, set and pinned in the
  * inspector like a hex's properties; with Augur: Nexus, each may stand for one of its Locations (locations.mjs), whose
- * dossier then shows the city on its map. It's all off until the world setting turns it on (the GM's scene control
- * appears then).
+ * dossier then shows the city on its map. Phase 6: townships, regions an organization runs, each a record of its own with
+ * its own window (township-window.mjs): its hexes are seeded from the ones the organization holds, then the GM paints more
+ * or takes some out; its stats are Prosperity and complexity first. It's all off until the world setting turns it on (the
+ * GM's scene control appears then).
  *
  * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })`, city
- * stats with `registerCityStat` (the same shape), and building types with `registerBuildingType(key, { label, icon,
- * city })`. A hex rule's `derive` gets `{ hex, base, hexes, buildings, roads, cities, grid }`, a city stat's `{ city,
- * base, hex, hexes, buildings, roads, cities, grid }` (helpers/hexmap.mjs and helpers/hex-cities.mjs say what each is).
+ * stats with `registerCityStat` and township stats with `registerTownshipStat` (the same shape), and building types with
+ * `registerBuildingType(key, { label, icon, city })`. A hex rule's `derive` gets `{ hex, base, hexes, buildings, roads,
+ * cities, townships, grid }`, a city stat's `{ city, base, hex, hexes, buildings, roads, cities, townships, grid }`, a
+ * township stat's `{ township, base, hexes, cities, buildings, roads, grid, map }` (helpers/hexmap.mjs, hex-cities.mjs and
+ * hex-townships.mjs say what each is).
  */
 import { hexProperties, registerHexProperty, resolveHexes, territories, unregisterHexProperty } from '../../helpers/hexmap.mjs';
 import { buildingList, buildingTypes, registerBuildingType, unregisterBuildingType } from '../../helpers/hex-buildings.mjs';
 import { roadList } from '../../helpers/hex-roads.mjs';
 import { citiesAt, cityList, cityStats, registerCityStat, unregisterCityStat } from '../../helpers/hex-cities.mjs';
-import { addBuilding, addRoad, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf, moveBuilding, pinCity, pinHex,
-  placeHex, removeBuilding, removeRoad, resolveMapOf, roadCoursesOf, setCityBase, setHexBase, unpinCity, unpinHex, updateBuilding } from './store.mjs';
-import { HexLayer, OWNER, buildingView, roadView, territoryView } from './hex-layer.mjs';
-import { faction, factions, loadFactions, nexusActive } from './factions.mjs';
+import { registerTownshipStat, townshipList, townshipStats, townshipsOf, unregisterTownshipStat } from '../../helpers/hex-townships.mjs';
+import { addBuilding, addRoad, addTownship, changeTownshipHexes, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf,
+  moveBuilding, pinCity, pinHex, pinTownship, placeHex, removeBuilding, removeRoad, removeTownship, resolveMapOf, roadCoursesOf, setCityBase,
+  setHexBase, setTownshipBase, unpinCity, unpinHex, unpinTownship, updateBuilding, updateTownship } from './store.mjs';
+import { HexLayer, buildingView, roadView, territoryView, townshipView } from './hex-layer.mjs';
+import { OWNER, faction, factions, loadFactions, nexusActive, registerTownshipAction } from './factions.mjs';
 import { loadLocations, location, locations, registerCityAction } from './locations.mjs';
 import { HexInspector } from './hex-inspector.mjs';
+import { TownshipWindow, seedTownship, townshipName } from './township-window.mjs';
+import { showOnMap } from './show.mjs';
 
 const loc = (k) => game.i18n.localize(k);
 
@@ -61,6 +69,12 @@ function registerFirstCityStats() {
   registerCityStat('food', { label: 'SACADIA.City.Stat.Food', hint: 'SACADIA.City.Stat.FoodHint' });
 }
 
+/** The township stats the designer named first. No rules yet: each is the GM's base until the designer's rules arrive. */
+function registerFirstTownshipStats() {
+  registerTownshipStat('prosperity', { label: 'SACADIA.City.Stat.Prosperity', hint: 'SACADIA.City.Stat.ProsperityHint' });
+  registerTownshipStat('complexity', { label: 'SACADIA.City.Stat.Complexity', hint: 'SACADIA.City.Stat.ComplexityHint', min: 0 });
+}
+
 /** Every city, on every scene, that stands for a Nexus Location (none while City Building is off). */
 function citiesFor(locationId) {
   if (!game.settings.get('sacadia', 'cityBuilding')) return [];
@@ -68,11 +82,17 @@ function citiesFor(locationId) {
     .flatMap((scene) => citiesAt(hexMapOf(scene), locationId).map((city) => ({ scene, city })));
 }
 
-/** A city's stats in a line ("Pop 1,200 · Food 40"). */
-function statsLine(scene, id) {
-  const stats = resolveMapOf(scene).cities.get(id) ?? {};
+/** Every township, on every scene, that an organization runs (none while City Building is off). */
+function townshipsFor(factionId) {
+  if (!game.settings.get('sacadia', 'cityBuilding')) return [];
+  return game.scenes.contents.filter((s) => s.flags?.sacadia?.hexMap?.townships)
+    .flatMap((scene) => townshipsOf(hexMapOf(scene), factionId).map((township) => ({ scene, township })));
+}
+
+/** Stats in a line ("Pop 1,200 · Food 40"): the registered ones, and their values as resolved. */
+function statsLine(defs, stats = {}) {
   const shown = (v) => (typeof v === 'number' ? v.toLocaleString(game.i18n.lang) : typeof v === 'boolean' ? (v ? '✓' : '—') : String(v ?? ''));
-  return cityStats().map((s) => `${loc(s.label)} ${shown(stats[s.key]?.value)}`).join(' · ');
+  return defs.map((s) => `${loc(s.label)} ${shown(stats[s.key]?.value)}`).join(' · ');
 }
 
 /** Show a city on its map, for the GM: its scene viewed, the hex control on, the inspector on its hex. */
@@ -81,17 +101,44 @@ async function showCity(id, scene = canvas.scene) {
   const city = cityList(hexMapOf(scene)).find((c) => c.id === id);
   const h = city && hexMapOf(scene).hexes[city.hex];
   if (h?.i == null || h?.j == null) return ui.notifications.warn(loc('SACADIA.City.NotOnMap'));
-  if (canvas.scene?.id !== scene.id) await scene.view();
-  await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
-  const c = hexGridOf(scene).getCenterPoint(h);
-  canvas.animatePan({ x: c.x, y: c.y });
+  await showOnMap(scene, hexGridOf(scene).getCenterPoint(h));
   return canvas.sacadiaHexes?.select({ i: h.i, j: h.j });
 }
 
-/** Draw the hex layer and the inspector again (the map, the setting or an organization changed). */
+/** Show a township on its map, for the GM, with its window open. */
+async function showTownship(id, scene = canvas.scene) {
+  if (!game.user.isGM || !game.settings.get('sacadia', 'cityBuilding')) return null;
+  return TownshipWindow.show(scene, id);
+}
+
+/** What an organization's dossier calls its townships: the one, with its stats, or their names when there are several. */
+function townshipsLabel(found) {
+  if (found.length > 1) return game.i18n.format('SACADIA.City.NexusTownships', { names: found.map((f) => townshipName(f.township)).join(', ') });
+  const [{ scene, township }] = found;
+  return game.i18n.format('SACADIA.City.NexusTownship',
+    { name: townshipName(township), stats: statsLine(townshipStats(), resolveMapOf(scene).townships.get(township.id)) });
+}
+
+/** Show the township an organization runs; when it runs several, the GM chooses which. */
+async function chooseTownship(found) {
+  let k = 0;
+  if (found.length > 1) {
+    const picked = await foundry.applications.api.DialogV2.wait({
+      window: { title: 'SACADIA.City.Townships' }, classes: ['sacadia-dialog'], rejectClose: false,
+      content: `<p>${loc('SACADIA.City.ChooseTownship')}</p>`,
+      buttons: found.map(({ scene, township }, n) => ({ action: `t${n}`, label: `${townshipName(township)} (${scene.name})`, icon: 'fa-solid fa-flag' })),
+    });
+    k = /^t\d+$/.test(picked ?? '') ? Number(picked.slice(1)) : -1;
+  }
+  const f = found[k];
+  return f ? showTownship(f.township.id, f.scene) : null;
+}
+
+/** Draw the hex layer, the inspector and the township window again (the map, the setting or an organization changed). */
 function redraw(scene) {
   if (!scene || scene === canvas.scene) canvas.sacadiaHexes?.refresh();
   HexInspector.refresh(scene);
+  TownshipWindow.refresh(scene);
 }
 
 /** Called from the system's init hook. */
@@ -116,6 +163,7 @@ export function registerCityBuilding() {
   registerFirstProperties();
   registerFirstBuildingTypes();
   registerFirstCityStats();
+  registerFirstTownshipStats();
 
   game.sacadia.city = {
     registerHexProperty,
@@ -178,6 +226,29 @@ export function registerCityBuilding() {
     locations: () => locations(),
     /** Show a city on its map (the GM's): the inspector on its hex. */
     showCity: (id, scene = canvas.scene) => showCity(id, scene),
+    registerTownshipStat,
+    unregisterTownshipStat,
+    townshipStats,
+    /** The map's townships as stored ({ id, name, faction, hexes, base, pins }; hexes as ids), in the order they were made. */
+    townships: (scene = canvas.scene) => townshipList(hexMapOf(scene)),
+    /** Every township's stats resolved (base, derived, pin, value): a Map of its id → its stats. */
+    resolveTownships: (scene = canvas.scene) => resolveMapOf(scene).townships,
+    /** Make a township ({ name, faction, hexes }: hexes as cells or ids). Returns its id. */
+    addTownship: (data, scene = canvas.scene) => addTownship(scene, data),
+    /** Make a township of the hexes an organization holds (its Nexus id). Returns its id. */
+    seedTownship: (factionId, data = {}, scene = canvas.scene) => seedTownship(scene, factionId, data),
+    updateTownship: (id, patch, scene = canvas.scene) => updateTownship(scene, id, patch),
+    /** Put hexes in a township and take some out ({ add, remove }: cells or ids). */
+    changeTownshipHexes: (id, changes, scene = canvas.scene) => changeTownshipHexes(scene, id, changes),
+    removeTownship: (id, scene = canvas.scene) => removeTownship(scene, id),
+    setTownshipBase: (id, values, scene = canvas.scene) => setTownshipBase(scene, id, values),
+    pinTownship: (id, key, value, scene = canvas.scene) => pinTownship(scene, id, key, value),
+    unpinTownship: (id, key, scene = canvas.scene) => unpinTownship(scene, id, key),
+    /** The townships as the GM's layer draws them (their colors, placed hexes and borders). */
+    townshipView: (scene = canvas.scene) => townshipView(scene),
+    /** Open a township's window, or show it on its map with its window open (the GM's). */
+    openTownship: (id, scene = canvas.scene) => TownshipWindow.open(scene, id),
+    showTownship: (id, scene = canvas.scene) => showTownship(id, scene),
   };
 
   // The map changed: draw the overlay and the inspector again.
@@ -190,7 +261,9 @@ export function registerCityBuilding() {
     const [orgs, places] = await Promise.all([loadFactions(), loadLocations()]);
     // A Location a city stands for: its dossier shows the GM the city, and its stats.
     if (places) registerCityAction(citiesFor, ({ scene, city }) => game.i18n.format('SACADIA.City.NexusAction',
-      { name: city.name || scene.name, stats: statsLine(scene, city.id) }), ({ scene, city }) => showCity(city.id, scene));
+      { name: city.name || scene.name, stats: statsLine(cityStats(), resolveMapOf(scene).cities.get(city.id)) }), ({ scene, city }) => showCity(city.id, scene));
+    // An organization that runs a township: its dossier opens it.
+    if (orgs) registerTownshipAction(townshipsFor, townshipsLabel, chooseTownship);
     if (orgs || places) redraw();
   });
   for (const hook of ['augurNexusCampaignEntitiesChanged', 'augurNexusCampaignEntityVisibilityChanged']) {

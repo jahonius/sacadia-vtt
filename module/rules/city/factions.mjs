@@ -4,11 +4,15 @@
  * Without Nexus there are no owners: the property isn't registered and no hex is colored (owners stored earlier stay).
  *
  * Nexus's API loads on `ready`; reading it is synchronous after that, so the canvas and the inspector can ask freely.
- * Reading needs nothing premium: only making organizations does, in Nexus 1.5.9 and later.
+ * Reading needs nothing premium: only making organizations does, in Nexus 1.5.9 and later. An organization's dossier gets
+ * an action, for the GM, that opens its township (phase 6), where Nexus takes such actions (1.1 doesn't).
  */
 const NEXUS = 'augur-nexus';
 /** Nexus's own color for an organization without a valid one (FactionEntityModel.getAccent). */
 const NEXUS_DEFAULT_COLOR = '#83c95f';
+
+/** The hex property whose value is the organization that holds the hex (registered when Nexus is active). */
+export const OWNER = 'owner';
 
 let api = null;
 
@@ -47,4 +51,25 @@ export function faction(id, user = game.user) {
   if (!api || !id) return null;
   const entity = api.getFaction?.(id);
   return entity ? summary(entity, user) : null;
+}
+
+/**
+ * Give Nexus's organization dossiers an action, for the GM, on an organization that runs a township: it opens the township
+ * on its map, its label naming the township's stats (or the townships, when there are several, to choose from).
+ * @param {(factionId: string) => Array<{scene: Scene, township: object}>} townshipsFor  The townships it runs.
+ * @param {(found: Array<{scene: Scene, township: object}>) => string} labelFor  The action's label for them.
+ * @param {(found: Array<{scene: Scene, township: object}>) => *} show  Show it (or let the GM choose).
+ */
+export function registerTownshipAction(townshipsFor, labelFor, show) {
+  if (!api?.registerFactionAction) return false;
+  api.registerFactionAction({
+    id: 'sacadia-township',
+    moduleId: 'sacadia',
+    icon: 'fa-solid fa-flag',
+    order: 50,
+    matches: ({ faction: entity, user }) => !!(user?.isGM && entity?.id && townshipsFor(entity.id).length),
+    label: ({ faction: entity }) => labelFor(townshipsFor(entity.id)),
+    onSelect: ({ faction: entity }) => { const found = townshipsFor(entity.id); return found.length ? show(found) : null; },
+  });
+  return true;
 }

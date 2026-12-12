@@ -1373,6 +1373,97 @@
 .application.sacadia-hexes .hx-road.hidden-road .hx-road-ends {
   opacity: 0.55;
 }
+.application.sacadia-hexes .hx-townships {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.application.sacadia-hexes .hx-townships h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .hx-township {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .hx-township > i {
+  flex: 0 0 1.6rem;
+  text-align: center;
+  color: var(--sac-gold);
+}
+.application.sacadia-hexes .hx-township .hx-township-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-township .hx-township-name small {
+  margin-left: 0.3rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-hexes .hx-township select {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.application.sacadia-hexes .hx-township .hx-icon-button {
+  flex: 0 0 auto;
+  width: 1.9rem;
+}
+.application.sacadia-hexes .hx-township button {
+  flex: 0 0 auto;
+  width: auto;
+}
+.application.sacadia-hexes .township .tw-who {
+  display: flex;
+  gap: 0.4rem;
+}
+.application.sacadia-hexes .township .tw-who input[type=text] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--sac-font-display);
+  font-size: 1rem;
+}
+.application.sacadia-hexes .township .tw-who select {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+.application.sacadia-hexes .township .tw-hexes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.application.sacadia-hexes .township .tw-hexes h4 {
+  margin: 0.2rem 0 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  border-bottom: 1px solid var(--sac-line-strong);
+  padding-bottom: 0.2rem;
+}
+.application.sacadia-hexes .township .tw-contents {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.application.sacadia-hexes .township .tw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.application.sacadia-hexes .township .tw-actions button {
+  flex: 0 0 auto;
+  width: auto;
+}
+.application.sacadia-hexes .township .tw-actions .active {
+  color: var(--sac-gold-hi);
+  border-color: var(--sac-gold);
+}
 
 /* Styles limited to sacadia sheets */
 .sacadia {

@@ -1,0 +1,16 @@
+{{!-- City Building: one property's row (a hex's, or a city's or township's stat): base, derived value and pin. Its fields are
+     named under `prefix` ("" for the window's own record). --}}
+<tr data-property="{{r.key}}" class="{{#if r.pinned}}pinned{{/if}}">
+  <th scope="row" {{#if r.hint}}data-tooltip="{{r.hint}}"{{/if}}>{{r.label}}</th>
+  <td class="hx-base">{{> "systems/sacadia/templates/apps/parts/city-value.hbs" row=r name=(concat prefix "base." r.key) value=r.base}}</td>
+  <td class="hx-derived {{#unless r.pinned}}counts{{/unless}}">
+    <span class="hx-value">{{#if r.swatch}}<span class="hx-swatch" style="background: {{r.swatch}}"></span>{{/if}}{{#if r.isBoolean}}{{#if r.derived}}✓{{else}}—{{/if}}{{else}}{{r.derivedLabel}}{{/if}}</span>
+    {{#if r.error}}<i class="fa-solid fa-triangle-exclamation warn" data-tooltip="{{r.error}}"></i>
+    {{else if r.ruled}}<i class="fa-solid fa-gears" data-tooltip="{{localize 'SACADIA.City.Ruled'}}"></i>{{/if}}
+  </td>
+  <td class="hx-pin {{#if r.pinned}}counts{{/if}}">
+    <input type="checkbox" class="hx-pin-toggle" name="{{prefix}}pinned.{{r.key}}" {{checked r.pinned}}
+           data-tooltip="{{localize 'SACADIA.City.PinHint'}}"/>
+    {{> "systems/sacadia/templates/apps/parts/city-value.hbs" row=r name=(concat prefix "pin." r.key) value=r.pinShown disabled=(not r.pinned)}}
+  </td>
+</tr>

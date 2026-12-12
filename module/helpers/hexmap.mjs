@@ -8,6 +8,7 @@
  *   grid:  { size, columns, even }  only when the scene's own grid isn't hexagonal (the overlay is then a grid of its own)
  *   buildings: { buildingId: { hex: hexId, type, name, hidden } }  (phase 3: helpers/hex-buildings.mjs)
  *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …] } }  (phase 4: helpers/hex-roads.mjs)
+ *   townships: { townshipId: { name, faction, hexes: [hexId, …], base, pins } }  (phase 6: helpers/hex-townships.mjs)
  * A hex's data keys on its minted id, never on its offset, so a re-sized or re-gridded map re-places the hexes
  * (remapHexes) without orphaning their data. A hex left without a cell keeps its data, with `i` and `j` null.
  *
@@ -94,8 +95,8 @@ const HEX = propertyRegistry('hex property');
 
 /**
  * Register a hex property (or replace one with the same key); see propertyRegistry for `def`. A hex property's rule is
- * given `{ hex, base, hexes, buildings, roads, cities, grid }` (mapContext): the hex, its base, every hex record on the
- * map, and the rest of the map.
+ * given `{ hex, base, hexes, buildings, roads, cities, townships, grid }` (mapContext): the hex, its base, every hex
+ * record on the map, and the rest of the map.
  */
 export const registerHexProperty = (key, def) => HEX.register(key, def);
 
@@ -124,28 +125,28 @@ export function parseOffsetKey(key) {
 }
 
 /** An empty hex map. */
-export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {}, roads: {} });
+export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {}, roads: {}, townships: {} });
 
 /**
  * What the rules see of the map besides its hexes, all given by the caller but the buildings (rules/city/store.mjs
  * mapContextOf gives the rest): the buildings (each with its id and its hex's id); the roads, which need the grid to know
  * the cells they cross (each road's course, helpers/hex-roads.mjs); the cities (helpers/hex-cities.mjs cityList: their
- * stored data, base and pins, never their derived stats, which are worked out from the hexes); and `grid`, the map's
- * grid for rules that look around a hex (`neighbors(offset)`, `distance(a, b)` in hexes; null when not given).
- * `extra` overrides any of them.
+ * stored data, base and pins, never their derived stats, which are worked out from the hexes); the townships, as stored
+ * too (helpers/hex-townships.mjs townshipList); and `grid`, the map's grid for rules that look around a hex
+ * (`neighbors(offset)`, `distance(a, b)` in hexes; null when not given). `extra` overrides any of them.
  */
 export const mapContext = (map, extra = {}) => ({
-  buildings: Object.entries(map?.buildings ?? {}).map(([id, b]) => ({ id, ...b })), roads: [], cities: [], grid: null, ...extra,
+  buildings: Object.entries(map?.buildings ?? {}).map(([id, b]) => ({ id, ...b })), roads: [], cities: [], townships: [], grid: null, ...extra,
 });
 
 /**
  * One hex's properties, resolved (resolveProps).
  * @param {object} hex  A record (`{ id, i, j, base, pins }`), or a blank one for a cell with no data yet.
  * @param {object[]} hexes  Every hex on the map (records with their ids), for rules that look around.
- * @param {object} [context]  The rest of the map (mapContext): buildings, roads, cities, grid.
+ * @param {object} [context]  The rest of the map (mapContext): buildings, roads, cities, townships, grid.
  */
-export function resolveHex(hex, hexes = [], { buildings = [], roads = [], cities = [], grid = null } = {}) {
-  return resolveProps(hexProperties(), hex, { hex, hexes, buildings, roads, cities, grid });
+export function resolveHex(hex, hexes = [], context = {}) {
+  return resolveProps(hexProperties(), hex, { buildings: [], roads: [], cities: [], townships: [], grid: null, ...context, hex, hexes });
 }
 
 /** The map's hex records as a list, each with its id. */
@@ -164,7 +165,7 @@ export function resolveHexes(map, context = {}) {
 /**
  * The placed hexes grouped by the value of one property that counts (its pin, else its derived value): a Map of value →
  * hex records, in map order. Hexes without a value ('' or null, false) and unplaced hexes are left out. Faction colors
- * group by `owner`; townships will seed from it.
+ * group by `owner`; townships are seeded from it.
  * @param {object} map  The scene's hex map.
  * @param {string} key  A registered property.
  */

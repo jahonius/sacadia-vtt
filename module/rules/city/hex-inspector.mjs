@@ -3,77 +3,27 @@
  * registered property it shows the base (the GM's to set), the value its rule derives, and a pin that overrides the derived
  * value. Below them, the hex's buildings (phase 3): each one's type, name and whether players see it, and a row to add
  * one. Under a city (phase 5), its stats (base, derived and pin, as for the hex) and, with Augur: Nexus, the Location it
- * stands for. Then the roads that cross the hex (phase 4), each to be removed (the road tool lays them). One inspector
- * follows the selected hex. Looking writes nothing: a cell gets its hex record (and stable id) the first time a value is
+ * stands for. Then the roads that cross the hex (phase 4), each to be removed (the road tool lays them), and the townships
+ * it's in (phase 6), to open or leave, with a way to put it in another or start one. One inspector follows the selected
+ * hex. Looking writes nothing: a cell gets its hex record (and stable id) the first time a value is
  * set or pinned, or a building is put in it.
  */
-import { coerce, hexList, hexProperties, resolveHex } from '../../helpers/hexmap.mjs';
+import { hexList, hexProperties, resolveHex } from '../../helpers/hexmap.mjs';
 import { buildingsInHex, buildingType, buildingTypes } from '../../helpers/hex-buildings.mjs';
 import { crosses, roadsOf } from '../../helpers/hex-roads.mjs';
 import { cityStats, isCity } from '../../helpers/hex-cities.mjs';
-import { addBuilding, hexMapOf, hexRecordAt, linkCity, pinCity, pinHex, removeBuilding, removeRoad, resolveMapOf, setCityBase, setHexBase,
-  unpinCity, unpinHex, updateBuilding } from './store.mjs';
+import { townshipList } from '../../helpers/hex-townships.mjs';
+import { addBuilding, addTownship, changeTownshipHexes, heldHexes, hexMapOf, hexRecordAt, linkCity, pinCity, pinHex, removeBuilding, removeRoad,
+  resolveMapOf, setCityBase, setHexBase, unpinCity, unpinHex, updateBuilding } from './store.mjs';
+import { OWNER, faction } from './factions.mjs';
+import { TownshipWindow, seedTownship, townshipName } from './township-window.mjs';
 import { createLocation, location, locations, locationsReady, openLocation } from './locations.mjs';
+import { PARTIALS, applyProps, fmt, loc, propRows, withUnknown } from './prop-form.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
-const loc = (k) => (k ? game.i18n.localize(k) : '');
-const fmt = (k, d) => game.i18n.format(k, d);
-
-/**
- * A property's choices for the form, with any value the hex holds that's no longer among them (an organization deleted
- * since) kept as "unknown", so the list shows it and saving another field doesn't clear it.
- */
-function choicesFor(prop, held) {
-  const list = prop.choices().map((c) => ({ value: String(c.value), label: c.label, color: c.color ?? '' }));
-  for (const v of held) {
-    if (v === '' || v == null || list.some((c) => c.value === v)) continue;
-    list.push({ value: v, label: fmt('SACADIA.City.UnknownChoice', { value: v }), color: '' });
-  }
-  return list;
-}
-
-/** The form's rows for registered properties (a hex's, or a city's stats), as resolved. */
-function propRows(props, resolved) {
-  return props.map((p) => {
-    const r = resolved[p.key];
-    const choices = p.choices ? choicesFor(p, [r.base, r.derived, r.pin]) : null;
-    const derivedChoice = choices?.find((c) => c.value === r.derived) ?? null;
-    return {
-      key: p.key, label: loc(p.label), hint: loc(p.hint), type: p.type, min: p.min, max: p.max, step: p.step ?? 'any',
-      isNumber: p.type === 'number', isBoolean: p.type === 'boolean', ruled: !!p.derive, ...r,
-      pinShown: r.pinned ? r.pin : r.derived,
-      choices, hasChoices: !!choices, derivedLabel: derivedChoice ? derivedChoice.label : (choices ? '—' : r.derived), swatch: derivedChoice?.color ?? '',
-    };
-  });
-}
 
 /** Nexus's Locations for a city's list, with the one it stands for kept (as unknown) if Nexus no longer has it. */
-function locationChoices(held) {
-  const list = locations().map((l) => ({ value: l.id, label: l.kind ? `${l.name} (${l.kind})` : l.name }));
-  if (held && !list.some((c) => c.value === held)) list.push({ value: held, label: fmt('SACADIA.City.UnknownChoice', { value: held }) });
-  return list;
-}
-
-/**
- * Apply a form's changes to registered properties (a hex's, or a city's stats): base values first, then pins on and off.
- * Nothing is written when nothing changed.
- */
-async function applyProps(props, resolved, data, { setBase, pin, unpin }) {
-  const base = {};
-  for (const p of props) {
-    if (data.base?.[p.key] === undefined) continue;
-    const v = coerce(p, data.base[p.key]);
-    if (v !== resolved[p.key].base) base[p.key] = v;
-  }
-  if (Object.keys(base).length) await setBase(base);
-  for (const p of props) {
-    const r = resolved[p.key];
-    const wantPin = !!data.pinned?.[p.key];
-    if (wantPin && !r.pinned) await pin(p.key, data.pin?.[p.key] ?? r.derived);
-    else if (wantPin && data.pin?.[p.key] !== undefined && coerce(p, data.pin[p.key]) !== r.pin) await pin(p.key, data.pin[p.key]);
-    else if (!wantPin && r.pinned) await unpin(p.key);
-  }
-}
+const locationChoices = (held) => withUnknown(locations().map((l) => ({ value: l.id, label: l.kind ? `${l.name} (${l.kind})` : l.name })), [held]);
 
 export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
   /** The one inspector. */
@@ -107,10 +57,12 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
     position: { width: 540, height: 'auto' },
     form: { handler: HexInspector.#onSubmit, submitOnChange: true, closeOnSubmit: false },
     actions: { addBuilding: HexInspector.#onAddBuilding, removeBuilding: HexInspector.#onRemoveBuilding, removeRoad: HexInspector.#onRemoveRoad,
-      openLocation: HexInspector.#onOpenLocation, newLocation: HexInspector.#onNewLocation },
+      openLocation: HexInspector.#onOpenLocation, newLocation: HexInspector.#onNewLocation, openTownship: HexInspector.#onOpenTownship,
+      leaveTownship: HexInspector.#onLeaveTownship, joinTownship: HexInspector.#onJoinTownship, newTownship: HexInspector.#onNewTownship,
+      seedTownship: HexInspector.#onSeedTownship },
   };
 
-  static PARTS = { body: { template: 'systems/sacadia/templates/apps/hex-inspector.hbs' } };
+  static PARTS = { body: { template: 'systems/sacadia/templates/apps/hex-inspector.hbs', templates: PARTIALS } };
 
   /**
    * The hex shown: its record (or a blank one), resolved against the whole map; its buildings, the cities' stats, and the
@@ -151,9 +103,18 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
         const [a, b] = [map.buildings[r.from], map.buildings[r.to]];
         return { id: r.id, from: HexInspector.#buildingName(a), to: HexInspector.#buildingName(b), hidden: !!(a?.hidden || b?.hidden) };
       }),
+      ...this.#townships(map, hex, props),
       cell: fmt('SACADIA.City.Cell', { i: hex.i, j: hex.j }),
       unplaced: hex.id && hex.i == null,
     };
+  }
+
+  /** The townships the hex is in, the others it could join, and the organization holding it, whose hexes could start one. */
+  #townships(map, hex, props) {
+    const all = townshipList(map).map((t) => ({ id: t.id, name: townshipName(t), org: faction(t.faction), in: !!hex.id && t.hexes.includes(hex.id) }));
+    const owner = faction(props[OWNER]?.value);
+    return { townships: all.filter((t) => t.in), joinable: all.filter((t) => !t.in),
+      seed: owner ? fmt('SACADIA.City.SeedTownship', { name: owner.name, n: heldHexes(this.scene, owner.id, OWNER).length }) : '' };
   }
 
   _onClose(options) {
@@ -260,5 +221,36 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
     } catch (err) {
       ui.notifications.error(fmt('SACADIA.City.NewLocationFailed', { error: err?.message ?? String(err) }));
     }
+  }
+
+  /** Open a township's window. */
+  static async #onOpenTownship(event, target) {
+    await TownshipWindow.open(this.scene, target.closest('[data-township-id]')?.dataset.townshipId);
+  }
+
+  /** Take the hex out of a township. */
+  static async #onLeaveTownship(event, target) {
+    const id = target.closest('[data-township-id]')?.dataset.townshipId;
+    const { hex } = this.#resolved();
+    if (id && hex.id) await changeTownshipHexes(this.scene, id, { remove: [hex.id] });
+  }
+
+  /** Put the hex in the township chosen. */
+  static async #onJoinTownship() {
+    const id = this.element.querySelector('[name="township.join"]')?.value;
+    if (id) await changeTownshipHexes(this.scene, id, { add: [this.offset] });
+  }
+
+  /** Make a township of this hex, run by the organization that holds it (if any), and open its window. */
+  static async #onNewTownship() {
+    const owner = faction(this.#resolved().props[OWNER]?.value);
+    const id = await addTownship(this.scene, { faction: owner?.id ?? '', hexes: [this.offset] });
+    await TownshipWindow.open(this.scene, id);
+  }
+
+  /** Make a township of all the hexes held by the organization that holds this one, and open its window. */
+  static async #onSeedTownship() {
+    const owner = faction(this.#resolved().props[OWNER]?.value);
+    if (owner) await TownshipWindow.open(this.scene, await seedTownship(this.scene, owner.id));
   }
 }
