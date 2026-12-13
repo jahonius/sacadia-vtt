@@ -16,6 +16,8 @@ City Building (still a preview): territories you can read, and the numbers on th
   The panel also says what each symbol and shade means. Everyone chooses for themselves, and the stats start out showing.
 - **Players see these stats too,** on every hex that has any, as soon as you update. To keep a hex's numbers to yourself,
   click it and tick **Hide its stats from players**; that covers the cities in it as well.
+- **Fixed:** the first value set on an empty hex saves in one step. It took two, and on a slow connection a quick second
+  edit between them could undo the first.
 
 ## 0.3.16
 

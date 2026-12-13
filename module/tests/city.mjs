@@ -124,6 +124,26 @@ export function registerCity(quench) {
         assert.deepEqual(map().hexes[id].base, { arableCap: 3, naturalDefense: 2 });
       });
 
+      it('a hex\'s first value, pin or hiding is written with the hex, so no one sees the hex without it', async () => {
+        const fresh = fx.track(await Scene.create({ name: `${PREFIX} First Values`, width: 1000, height: 1000,
+          grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
+        const seen = [];
+        const hook = Hooks.on('updateScene', (s) => {
+          if (s === fresh) seen.push(Object.values(map(fresh).hexes).map(({ base, pins, hidden }) => ({ base, pins, hidden: !!hidden })).at(-1));
+        });
+        try {
+          const hexId = await api().setHexBase({ i: 1, j: 1 }, { arableCap: 3, naturalDefense: 2 }, fresh);
+          assert.deepEqual(seen.splice(0), [{ base: { arableCap: 3, naturalDefense: 2 }, pins: {}, hidden: false }]);
+          assert.deepEqual(map(fresh).ids, { '1_1': hexId });
+          await api().pinHex({ i: 2, j: 2 }, 'tradeAccess', 4, fresh);
+          assert.equal(seen.length, 1, 'a pin');
+          await api().setHexHidden({ i: 3, j: 3 }, true, fresh);
+          assert.equal(seen.length, 2, 'a hiding');
+          const at = (o) => api().hexAt(o, fresh);
+          assert.deepEqual([at({ i: 2, j: 2 }).pins, at({ i: 3, j: 3 }).hidden], [{ tradeAccess: 4 }, true]);
+        } finally { Hooks.off('updateScene', hook); }
+      });
+
       it('a pin overrides the derived value, and unpinning takes the pin away', async () => {
         await until(() => field('base.naturalDefense')?.value === '2', { what: 'the inspector to catch up' });
         change('base.tradeAccess', 1);

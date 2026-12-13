@@ -133,6 +133,23 @@ export async function placeHex(scene, offset) {
 }
 
 /**
+ * Write to the record of the hex in a cell: values by their path in it (`base.arableCap`, `hidden`). A cell with no record
+ * gets one holding them in the same update, so no one ever sees the hex without them. Returns its id.
+ */
+async function writeHex(scene, offset, values) {
+  assertGM();
+  const held = hexIdAt(scene, offset);
+  const id = held ?? foundry.utils.randomID();
+  const patch = held ? {} : placeHexUpdate(hexMapOf(scene), offset, id);
+  for (const [k, v] of Object.entries(values)) {
+    if (held) patch[`hexes.${id}.${k}`] = v;
+    else foundry.utils.setProperty(patch[`hexes.${id}`], k, v);
+  }
+  await scene.update(Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${ROOT}.${k}`, v])));
+  return id;
+}
+
+/**
  * Set base values on the hex in a cell (`{ <property>: value }`), placing it first if need be. Returns its id (null when a
  * cell with no data was only given the values it has anyway: that records nothing).
  */
@@ -142,18 +159,14 @@ export async function setHexBase(scene, offset, values) {
   for (const [k, v] of Object.entries(values)) if (props.has(k)) update[k] = coerce(props.get(k), v);
   if (!Object.keys(update).length) return hexIdAt(scene, offset);
   if (!hexIdAt(scene, offset) && Object.entries(update).every(([k, v]) => v === props.get(k).base)) return null;
-  const id = await placeHex(scene, offset);
-  await scene.update(Object.fromEntries(Object.entries(update).map(([k, v]) => [`${ROOT}.hexes.${id}.base.${k}`, v])));
-  return id;
+  return writeHex(scene, offset, Object.fromEntries(Object.entries(update).map(([k, v]) => [`base.${k}`, v])));
 }
 
 /** Pin a property of the hex in a cell to a value (the GM's override of its derived value). Returns the hex's id. */
 export async function pinHex(scene, offset, key, value) {
   const prop = hexProperties().find((p) => p.key === key);
   if (!prop) throw new Error(`no hex property "${key}"`);
-  const id = await placeHex(scene, offset);
-  await scene.update({ [`${ROOT}.hexes.${id}.pins.${key}`]: coerce(prop, value) });
-  return id;
+  return writeHex(scene, offset, { [`pins.${key}`]: coerce(prop, value) });
 }
 
 /** Take a pin off: the property goes back to its derived value. */
@@ -172,9 +185,7 @@ export async function setHexHidden(scene, offset, hidden) {
   assertGM();
   const held = hexIdAt(scene, offset);
   if (!!(held && hexMapOf(scene).hexes[held]?.hidden) === !!hidden) return held;
-  const id = held ?? await placeHex(scene, offset);
-  await scene.update({ [`${ROOT}.hexes.${id}.hidden`]: !!hidden });
-  return id;
+  return writeHex(scene, offset, { hidden: !!hidden });
 }
 
 /**
