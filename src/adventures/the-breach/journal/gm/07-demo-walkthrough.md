@@ -65,7 +65,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 2. **Chunrudar fires it:** **Fire the Ballista**. Press **Apply** on your private note to deal the damage. Each crew member pays for their step on their own sheet: **Other** among the basic actions (1 AP), and both hands marked on the limb tiles.
 3. **Honnasusara:** use **Call of Fury** on Manchuthara and give her 2 AP.
 4. **Manchuthara**, now with 5 AP: on her Abilities tab, arm **Head Strike**, then use the **Crossbow Attack** on Wanabbul. In the prompt, click four of the AP bolts: one roll at 4X advantage, plus Height.
-5. **Wanabbul's turn:** drag him 20ft south. The first time he leaves the mist, everyone sees *"A shape looms out of the mist…"*.
+5. **Wanabbul's turn:** drag him 20ft south in one move. As he leaves the mist, everyone sees *"A shape looms out of the mist…"*. (Shorter moves don't show it.)
 6. **Skip ahead** a round or two, moving him 20ft each turn, until he's within 30ft of Chunrudar. Then **Chunrudar** targets him and uses **Lucky Break**: a check card appears in chat. Select Wanabbul's token and press **Roll Save** on it. If he fails, a Fumble icon with its level appears on his token. Chunrudar then starts **Targeted Foe** on him.
 
 **Point out:**
@@ -90,8 +90,8 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 **Do:**
 
 1. Walk Honnasusara down the **stairs** (east). At their foot Foundry asks whether to change level: yes. View the Ground level, or the player window if she's that player's hero: from the ground the wall hides Wanabbul.
-2. Select Wanabbul's token and run the **Breach Chuni's Wall** macro. A hole as wide as he is opens in the wall, the walkway is fenced off at both edges, and anyone on the ground in line with the hole can now see him.
-3. Set Selthimor's movement to **Jump** in the token HUD and move him off the wall over the **hay**. Confirm the level change, then toggle **Prone** on him (he lands unhurt).
+2. With Wanabbul at the foot of the wall, select his token and run the **Breach Chuni's Wall** macro. (It does nothing for any other token, or before he gets there.) A hole as wide as he is opens in the wall, the walkway is fenced off at both edges, and anyone on the ground in line with the hole can now see him.
+3. Set Selthimor's movement to **Jump** in the token HUD, walk him down from the tower to the walkway, then move him off the wall over the **tents**, on his side of the hole. (The hay is east of it, so he can't reach it now.) Confirm the level change, then toggle **Prone** on him (he lands unhurt).
 4. **Wanabbul:** use **Stomp** with the heroes beneath him targeted. Each player presses **Roll Save** in their own chat log (or select a hero's token and press it for them).
 5. **Selthimor:** punch Wanabbul with the **Fist Wraps Attack**, again and again. Each hit in a row adds +1 to hit and 1D4 to damage.
 6. **Chunrudar:** keep **Targeted Foe** going (it's a Focus: use it again each turn), and swing the greatsword.
@@ -107,7 +107,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 **Do:**
 
-1. On the Ground level, drag Wanabbul south onto the grate in the road. *"The ground gives way!"*: the pit trap deals 3D10 and posts a DC 18 Finesse Check against 5 Pin. Roll it for him.
+1. On the Ground level, drag Wanabbul south down the road and stop him just short of the grate. Then drag him 20ft onto it in one move. The pit trap springs: 3D10, and a DC 18 Finesse Check against 5 Pin. Roll it for him. *"The ground gives way!"* shows to anyone viewing the Ground level. (The trap springs as soon as he touches the grate, but the text shows only when a single move takes him from clear of it until the middle of his token is over it.)
 2. Fire the **Fixed Ballista** (12D10, once).
 3. Set a hero's Health below 0 and pass the turn back to them. At the start of their turn a private note reports their **Battle Fatigue**, and their AP drops.
 

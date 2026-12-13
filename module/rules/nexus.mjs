@@ -220,11 +220,16 @@ async function makeRoot(world) {
   await world.setFlag(NEXUS, 'nexusRoot', true);
 }
 
-/** The battle map as a site on the world map: filed inside it, and clicking the site opens it. Returns the site's id. */
+/**
+ * The battle map as a site on the world map: filed inside it, and clicking the site opens it. Returns the site's id.
+ * Nexus writes the site's record first, then its marker, then files the map. A world closed in between keeps a record with no
+ * marker: make the site again under the same id, so what's connected to it stays connected.
+ */
 async function makeSite(nexus, world, battle, site) {
   const held = Object.values(world.getFlag(NEXUS, 'sites')?.records ?? {}).find((s) => s.linkedSceneId === battle.id);
-  if (held) return held.siteId;
+  if (held && world.tiles.some((t) => t.flags?.[NEXUS]?.marker?.target?.siteId === held.siteId)) return held.siteId;
   const made = await nexus.createLinkedSceneSite(world, battle, {
+    ...(held && { siteId: held.siteId }),
     siteName: site.name, x: site.x, y: site.y, iconSize: site.iconSize, showLabel: false, // the map names the wall
     siteGenre: 'fantasy', siteGenreLabel: 'Fantasy', siteSceneType: 'existing', siteSceneTypeLabel: 'Existing Scene',
     siteTheme: 'castle', siteThemeLabel: 'Castle', siteIconRole: 'landmark', siteIconRoleLabel: 'Landmark',

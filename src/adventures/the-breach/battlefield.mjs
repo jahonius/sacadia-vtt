@@ -124,5 +124,8 @@ export const LIGHT_KINDS = {
 
 /** Where the fog lifts: everything south of the wall's north face (the wall holds the mist of the Upper Heibrim back). */
 export const CLEAR_OF_FOG = [0, WALL.north, 2000, 4800];
-/** The fog line north of the wall where Wanabbul first looms into view (rows 5–6). */
-export const FOG_LINE = [0, 500, 2000, 700];
+/**
+ * The fog line north of the wall where Wanabbul first looms into view (rows 5–6). It goes around the tower, which starts at
+ * row 6: a defender walking on the tower top mustn't set it off.
+ */
+export const FOG_LINE = [[0, 500, 2000, 600], [700, 600, 2000, 700]];

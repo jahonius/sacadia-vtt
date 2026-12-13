@@ -35,6 +35,17 @@ export function isStale(owned, entry) {
 }
 
 /**
+ * The compendium entry an owned item came from. Two professions can have an ability with the same catalog id (the Oracle's and
+ * the Sentinel's Basic Combat Prowess): it's the one the item matches, else the one of its profession, else the first.
+ * @param {{type: string, buildHash: string, profession?: string}[]} entries  the entries with the item's catalog id
+ * @param {{type: string, system?: object, flags?: object}} owned
+ */
+export function sourceEntry(entries, owned) {
+  const same = (entries ?? []).filter((e) => e.type === owned.type);
+  return same.find((e) => !isStale(owned, e)) ?? same.find((e) => e.profession && e.profession === owned.system?.meta?.profession) ?? same[0];
+}
+
+/**
  * The update that brings an owned item in line with its compendium source: the source's system data with the player's
  * state kept, the source's catalog flags (stale ones removed), its image, and — for abilities, which players don't
  * rename — its name. Equipment keeps the owned name.
@@ -69,8 +80,8 @@ export function weaponCopyChanged(beforeSystem, afterSystem) {
 let indexPromise = null;
 
 /**
- * catalogId → `{uuid, buildHash, type}` across this system's Item compendiums. Built once per session (the packs don't
- * change while the world runs).
+ * catalogId → `{uuid, buildHash, type, profession, all}` across this system's Item compendiums; `all` lists every entry with
+ * that id, this first one included. Built once per session (the packs don't change while the world runs).
  */
 export function catalogIndex() {
   indexPromise ??= (async () => {
@@ -78,10 +89,14 @@ export function catalogIndex() {
     const packs = game.packs.filter((p) => p.metadata.packageType === 'system' && p.metadata.packageName === game.system.id
       && p.documentName === 'Item');
     for (const pack of packs) {
-      const index = await pack.getIndex({ fields: ['flags.sacadia.catalogId', 'flags.sacadia.buildHash', 'type'] });
+      const index = await pack.getIndex({ fields: ['flags.sacadia.catalogId', 'flags.sacadia.buildHash', 'type', 'system.meta.profession'] });
       for (const e of index) {
         const id = e.flags?.sacadia?.catalogId;
-        if (id && !out.has(id)) out.set(id, { uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, buildHash: e.flags?.sacadia?.buildHash ?? '', type: e.type });
+        if (!id) continue;
+        const entry = { uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, buildHash: e.flags?.sacadia?.buildHash ?? '', type: e.type,
+          profession: e.system?.meta?.profession ?? '' };
+        if (out.has(id)) out.get(id).all.push(entry);
+        else out.set(id, Object.assign(entry, { all: [entry] }));
       }
     }
     return out;
@@ -93,8 +108,8 @@ export function catalogIndex() {
 export async function staleItems(actor) {
   const index = await catalogIndex();
   return actor.items.filter((i) => {
-    const e = index.get(i.flags?.sacadia?.catalogId);
-    return e && e.type === i.type && isStale(i, e);
+    const e = sourceEntry(index.get(i.flags?.sacadia?.catalogId)?.all, i);
+    return !!e && isStale(i, e);
   });
 }
 
@@ -111,7 +126,7 @@ export async function refreshItems(actor, { items = null, rebuildWeapon = null }
   const updates = [];
   const weapons = [];
   for (const item of list) {
-    const entry = index.get(item.flags?.sacadia?.catalogId);
+    const entry = sourceEntry(index.get(item.flags?.sacadia?.catalogId)?.all, item);
     const source = entry ? await fromUuid(entry.uuid) : null;
     if (!source) continue;
     const before = item.toObject();

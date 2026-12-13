@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.18
+
+Fixes for The Breach, from a run through its demo walkthrough. Import The Breach again after updating to get them.
+
+- **The wall only breaks for Wanabbul.** The **Breach Chuni's Wall** macro opened the wall for whichever token was selected,
+  wherever it stood. It now works only with Wanabbul selected and within 5ft of the wall, and says why when it won't.
+- **Players keep their heroes when you import again.** Importing The Breach over an earlier copy took away the ownership you
+  had given them.
+- **"A shape looms out of the mist…" shows on the wall top.** Only someone viewing the Ground level saw it, so the defenders
+  never did.
+- **No more false "items the compendiums have updated since" notice** about Manchuthara. The Oracle and the Sentinel both have
+  a *Basic Combat Prowess*, and hers was compared with the wrong one. Refreshing an ability like that now takes the version
+  from the character's own profession.
+- **A missing marker at Chuni's Wall comes back.** A world closed while The Breach was being filed in Augur: Nexus could keep
+  the site without its marker on the map. Importing again, or running the **Prologue** macro, now puts it right.
+- **The demo walkthrough:** Selthimor jumps onto the tents, because the breach cuts him off from the hay; and *"The ground
+  gives way!"* shows only when one move takes Wanabbul from clear of the grate until his middle is over it, though the trap
+  springs as soon as he touches it.
+
 ## 0.3.17
 
 City Building (still a preview): territories you can read, and the numbers on the map.
