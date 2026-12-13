@@ -22,21 +22,23 @@ import { TownshipWindow } from './township-window.mjs';
 const OUTLINE = { width: 2, color: 0xf2e6c9, alpha: 0.5 };
 const FILLED = { color: 0xd4a53c, alpha: 0.2 };
 const SELECTED = { width: 4, color: 0xd4a53c, alpha: 1 };
-const TERRITORY = { fill: 0.3, border: 4, borderAlpha: 0.9 };
+/** Territories: a band of the organization's color just inside its border, a dark line on the border itself, in a hex of 100px. */
+const TERRITORY = { fill: 0.42, band: 8, bandAlpha: 0.95, line: 2.5, lineColor: 0x14100a, lineAlpha: 0.9 };
 const BUILDING = { backdrop: 0x1a1208, backdropAlpha: 0.8, ring: 0xd4a53c, hiddenAlpha: 0.45, unknownIcon: 'icons/svg/hazard.svg' };
 /** Roads: dark dashes on a pale halo, in a hex of 100px (they scale with the grid). The road being laid is gold. */
 const ROAD = { width: 4, halo: 8, color: 0x3a2412, haloColor: 0xf2e6c9, haloAlpha: 0.6, dash: 14, gap: 10, hiddenAlpha: 0.45 };
 const DRAFT = { color: 0xd4a53c, alpha: 0.95, cell: { width: 3, color: 0xd4a53c, alpha: 0.8 } };
-/** Townships (the GM's, while the layer is active): a dashed border in the organization's color (gold for none). */
-const TOWNSHIP = { width: 3, alpha: 0.95, dash: 10, gap: 6, color: '#d4a53c', open: 0.22, painting: 0.35 };
+/** Townships (the GM's, while the layer is active): a border dashed in the organization's color (gold for none) on a pale line, so it reads over a territory's. */
+const TOWNSHIP = { width: 3, alpha: 0.95, under: 0xf2e6c9, dash: 10, gap: 6, color: '#d4a53c', open: 0.22, painting: 0.35 };
 /** Points as the flat list PIXI's polygons take. */
 const flat = (points) => points.flatMap((p) => [p.x, p.y]);
 const enabled = () => game.settings.get('sacadia', 'cityBuilding');
 
 /**
  * What a user sees of the scene's territories: for each organization they may see, its color, its hexes and the edges
- * of its territory (each a pair of points: a hex's side whose neighbour has another owner, or none).
- * @returns {Array<{id: string, name: string, color: string, hexes: object[], edges: Array<[{x, y}, {x, y}]>}>}
+ * of its territory (each a pair of points: a hex's side whose neighbour has another owner, or none), with the band inside
+ * each edge (four points).
+ * @returns {Array<{id: string, name: string, color: string, hexes: object[], edges: Array<[{x, y}, {x, y}]>, bands: Array<Array<{x, y}>>}>}
  */
 export function territoryView(scene, user = game.user) {
   const grid = hexGridOf(scene);
@@ -48,23 +50,34 @@ export function territoryView(scene, user = game.user) {
   for (const [id, hexes] of groups) {
     const f = faction(id, user);
     if (!f?.visible) continue;
-    out.push({ ...f, hexes, edges: borderOf(grid, hexes, (n) => ownerOf.get(offsetKey(n)) !== id) });
+    const bands = [];
+    const edges = borderOf(grid, hexes, (n) => ownerOf.get(offsetKey(n)) !== id, bands);
+    out.push({ ...f, hexes, edges, bands });
   }
   return out;
 }
 
-/** The sides of some hexes whose neighbour isn't one of them (each a pair of points): the border around them. */
-function borderOf(grid, hexes, outside) {
+/**
+ * The sides of some hexes whose neighbour isn't one of them (each a pair of points): the border around them. Given
+ * `bands`, it's filled with the strip just inside each side (four points), each meeting the next one's without a gap: at a
+ * corner the border turns at, both end on the line to the hex's centre; where it goes on along the next hex, on the side
+ * the two hexes share.
+ */
+function borderOf(grid, hexes, outside, bands = null) {
   const edges = [];
+  const depth = TERRITORY.band / 100 * Math.min(grid.sizeX, grid.sizeY) / Math.sin(Math.PI / 3);
+  const toward = (p, q) => { const d = Math.hypot(q.x - p.x, q.y - p.y) || 1; return { x: p.x + (q.x - p.x) * depth / d, y: p.y + (q.y - p.y) * depth / d }; };
   for (const h of hexes) {
     const c = grid.getCenterPoint(h);
     const v = grid.getVertices(h);
+    // Whether each side is on the border. The neighbour across a side: the centre mirrored through the side's midpoint.
+    const open = v.map((a, k) => { const b = v[(k + 1) % v.length]; return outside(grid.getOffset({ x: a.x + b.x - c.x, y: a.y + b.y - c.y })); });
     for (let k = 0; k < v.length; k++) {
-      const a = v[k];
-      const b = v[(k + 1) % v.length];
-      // The neighbour across this side: the centre mirrored through the side's midpoint.
-      const n = grid.getOffset({ x: a.x + b.x - c.x, y: a.y + b.y - c.y });
-      if (outside(n)) edges.push([a, b]);
+      if (!open[k]) continue;
+      const [before, after] = [(k + v.length - 1) % v.length, (k + 1) % v.length];
+      const [a, b] = [v[k], v[after]];
+      edges.push([a, b]);
+      bands?.push([a, b, toward(b, open[after] ? c : v[(k + 2) % v.length]), toward(a, open[before] ? c : v[before])]);
     }
   }
   return edges;
@@ -189,11 +202,12 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   painting = null;
 
   /**
-   * The graphics: the territories (everyone's), the grid and the hexes with data (the GM's), the roads and buildings
-   * (everyone's), the road being laid and the selection on top.
+   * The graphics: the territories (everyone's), the grid and the hexes with data (the GM's), the territories' borders over
+   * those, the roads and buildings (everyone's), the road being laid and the selection on top.
    */
   #territory = null;
   #grid = null;
+  #borders = null;
   #townships = null;
   #roads = null;
   #buildings = null;
@@ -206,6 +220,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   async _draw() {
     this.#territory = this.addChild(new PIXI.Graphics());
     this.#grid = this.addChild(new PIXI.Graphics());
+    this.#borders = this.addChild(new PIXI.Graphics()); // over the grid's outlines, which would hide them
     this.#townships = this.addChild(new PIXI.Graphics());
     this.#roads = this.addChild(new PIXI.Graphics());
     this.#buildings = this.addChild(new PIXI.Container());
@@ -219,7 +234,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   async _tearDown(options) {
     this.cancelRoad();
     this.painting = null;
-    this.#territory = this.#grid = this.#townships = this.#roads = this.#buildings = this.#names = this.#draft = this.#selection = null;
+    this.#territory = this.#grid = this.#borders = this.#townships = this.#roads = this.#buildings = this.#names = this.#draft = this.#selection = null;
     return super._tearDown(options);
   }
 
@@ -250,7 +265,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   refresh() {
     const t = this.#territory;
     if (!t || t.destroyed) return;
-    for (const g of [t, this.#grid, this.#townships, this.#roads, this.#draft, this.#selection]) g.clear();
+    for (const g of [t, this.#grid, this.#borders, this.#townships, this.#roads, this.#draft, this.#selection]) g.clear();
     for (const c of [...this.#buildings.removeChildren(), ...this.#names.removeChildren()]) c.destroy({ children: true });
     this.drawnCells = 0;
     this.drawnTerritories = [];
@@ -265,10 +280,14 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       const c = foundry.utils.Color.from(color);
       for (const h of hexes) t.beginFill(c, TERRITORY.fill).drawPolygon(flat(grid.getVertices(h))).endFill();
     }
-    for (const { color, edges } of this.drawnTerritories) {
-      t.lineStyle({ width: TERRITORY.border, color: foundry.utils.Color.from(color), alpha: TERRITORY.borderAlpha });
-      for (const [a, b] of edges) t.moveTo(a.x, a.y).lineTo(b.x, b.y);
+    const borders = this.#borders;
+    for (const { color, bands } of this.drawnTerritories) {
+      const c = foundry.utils.Color.from(color);
+      for (const band of bands) borders.beginFill(c, TERRITORY.bandAlpha).drawPolygon(flat(band)).endFill();
     }
+    borders.lineStyle({ width: TERRITORY.line * HexLayer.#scale(grid), color: TERRITORY.lineColor, alpha: TERRITORY.lineAlpha,
+      cap: PIXI.LINE_CAP.ROUND, join: PIXI.LINE_JOIN.ROUND });
+    for (const { edges } of this.drawnTerritories) for (const [a, b] of edges) borders.moveTo(a.x, a.y).lineTo(b.x, b.y);
 
     this.drawnBuildings = buildingView(canvas.scene);
     this.drawnRoads = roadView(canvas.scene, game.user, this.drawnBuildings);
@@ -281,9 +300,11 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     if (!this.active) return;
     const g = this.#grid;
     const map = hexMapOf(canvas.scene);
+    // A hex in a territory is marked by its color already: gold over that would only muddy it.
+    const held = new Set(this.drawnTerritories.flatMap((x) => x.hexes.map(offsetKey)));
     for (const id of Object.values(map.ids)) {
       const h = map.hexes[id];
-      if (h?.i == null) continue;
+      if (h?.i == null || held.has(offsetKey(h))) continue;
       g.beginFill(FILLED.color, FILLED.alpha).drawPolygon(flat(grid.getVertices(h))).endFill();
     }
     g.lineStyle(OUTLINE);
@@ -326,6 +347,8 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       const color = foundry.utils.Color.from(t.color);
       const fill = this.painting === t.id ? TOWNSHIP.painting : open === t.id ? TOWNSHIP.open : 0;
       if (fill) for (const h of t.hexes) g.beginFill(color, fill).drawPolygon(flat(grid.getVertices(h))).endFill();
+      g.lineStyle({ width: TOWNSHIP.width * k, color: TOWNSHIP.under, alpha: TOWNSHIP.alpha });
+      for (const [a, b] of t.edges) g.moveTo(a.x, a.y).lineTo(b.x, b.y);
       g.lineStyle({ width: TOWNSHIP.width * k, color, alpha: TOWNSHIP.alpha });
       for (const e of t.edges) drawDashes(g, e, TOWNSHIP.dash * k, TOWNSHIP.gap * k);
       g.lineStyle(0);

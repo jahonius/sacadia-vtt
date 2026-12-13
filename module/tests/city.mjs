@@ -309,6 +309,47 @@ export function registerCity(quench) {
         }
       });
 
+      it('the borders show over the GM\'s hex grid too, and a held hex isn\'t tinted as one with data', async () => {
+        const mid = api().hexGrid(scene).getCenterPoint({ i: 5, j: 6 });
+        await canvas.pan({ x: mid.x, y: mid.y, scale: 1 });
+        // The color the layer paints at a point of the canvas, as it stands on the screen: [r, g, b, a] out of 255 (alpha multiplied in).
+        const painted = (p) => {
+          const { renderer } = canvas.app;
+          const texture = PIXI.RenderTexture.create({ width: renderer.screen.width, height: renderer.screen.height });
+          canvas.app.render(); // so everything stands where the map is now
+          renderer.render(layer(), { renderTexture: texture, clear: true, skipUpdateTransform: true });
+          const at = canvas.stage.worldTransform.apply(p);
+          const pixel = [...renderer.extract.pixels(texture, new PIXI.Rectangle(Math.floor(at.x), Math.floor(at.y), 1, 1))];
+          texture.destroy(true);
+          return pixel;
+        };
+        const near = (actual, expected, what) => expected.forEach((v, k) => assert.closeTo(actual[k], v, 14, `${what}: painted ${actual}`));
+        // Beside the middle of the hex's left side, which is border: `by` pixels into the hex.
+        const beside = (offset, by) => {
+          const left = api().hexGrid(scene).getVertices(offset).sort((a, b) => a.x - b.x).slice(0, 2);
+          return { x: left[0].x + by, y: (left[0].y + left[1].y) / 2 };
+        };
+        const check = (how) => {
+          near(painted(beside(A, 5)), [192, 48, 48, 255], `the Red Hand's border, ${how}`);
+          near(painted(beside(B, 5)), [48, 80, 192, 255], `the Blue Lantern's border, ${how}`);
+          const line = painted(beside(A, 0));
+          assert.isBelow(Math.max(...line.slice(0, 3)), 90, `a dark line on the border itself, ${how}: painted ${line}`);
+        };
+        const inside = () => painted(beside(A, 30));
+        canvas.tokens.activate();
+        await until(() => !layer().active, { what: 'the tokens\' control' });
+        check('as everyone sees it');
+        const fill = inside();
+        assert.isAbove(fill[3], 90, `the fill shows: painted ${fill}`);
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+        await until(() => layer().active && layer().drawnCells > 0, { what: 'the hex grid' });
+        check('with the hex control on');
+        near(inside(), fill, 'the same fill with the hex control on');
+        if (window.__quenchScreenshot) await shot('city-territory-grid');
+        canvas.tokens.activate();
+        await until(() => !layer().active, { what: 'the tokens\' control' });
+      });
+
       it('changing the organization\'s color in Nexus recolors its hexes', async () => {
         await nexus.updateFaction(red.id, { display: { color: '#20a040' } });
         await until(() => drawn(red.id)?.color === '#20a040', { what: 'the new color' });
