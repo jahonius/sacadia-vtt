@@ -794,8 +794,9 @@ export default function build(kit) {
     // The wall holds back the mist of the Upper Heibrim: no fog south of it.
     region('clear-of-fog', 'Clear of the Mist', '#7fa6d9', [pxRect(CLEAR_OF_FOG)],
       [{ _id: id('behavior', 'clear-of-fog'), type: 'suppressWeather', name: 'Clear of the Mist', disabled: false, system: {} }], [GROUND, TOP]),
-    region('fog-line', 'The Fog Line', '#7fa6d9', [pxRect(FOG_LINE)],
-      [scrolling('fog-line', 'A shape looms out of the mist…', '#cfd8ff'), onceOnly('fog-line', 'fog-line')], [GROUND]),
+    // On both levels: Foundry plays a Region's text only for those viewing one of its levels, and the defenders view the Wall Top.
+    region('fog-line', 'The Fog Line', '#7fa6d9', FOG_LINE.map(pxRect),
+      [scrolling('fog-line', 'A shape looms out of the mist…', '#cfd8ff'), onceOnly('fog-line', 'fog-line')], [GROUND, TOP]),
     region('pit-pin', 'Pit Trap (pinned)', '#8c1d18', [rect(9, 39, 3, 3)],
       [zone('Pit Trap (Pin)', { check: { trait: 'finesse', inflict: [{ condition: 'pinned', level: 5 }] }, affects: 'enemies', onTurnStart: false }, pit, pitToken)], [GROUND]),
     // Core Change Level behaviors: the stairs for any movement; the hay and the tents only when jumping down.
@@ -863,7 +864,7 @@ export default function build(kit) {
     ownership: { default: NONE },
     flags: { sacadia: { adventure: 'the-breach',
       // Read by the Breach Chuni's Wall macro.
-      breach: { ground: GROUND, top: TOP, north: Y(WALL.north), south: Y(WALL.south), topNorth: Y(WALL.topNorth), topSouth: Y(WALL.topSouth), kinds: KINDS } } },
+      breach: { demon: wanabbul._id, ground: GROUND, top: TOP, north: Y(WALL.north), south: Y(WALL.south), topNorth: Y(WALL.topNorth), topSouth: Y(WALL.topSouth), kinds: KINDS } } },
   };
 
   /* ---------------------------------------------------------------------------------------------------------- */

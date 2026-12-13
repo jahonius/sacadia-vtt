@@ -10,6 +10,7 @@ import { SACADIA } from './helpers/config.mjs';
 import { rendPreUpdate, rendPostUpdate } from './helpers/rend.mjs';
 import { isWeaponItem, isVersatile, grantWeaponAttack, removeWeaponAttack } from './helpers/weapon-attacks.mjs';
 import { staleItems } from './helpers/refresh.mjs';
+import { keepOwnership } from './helpers/adventure-import.mjs';
 import { deleteKey, replaceWith } from './helpers/update-ops.mjs';
 import { syncFocus } from './helpers/focus.mjs';
 import { prestigePreUpdate, prestigePostUpdate, temperedAuraSweep, onAnchorEnded } from './helpers/prestige.mjs';
@@ -533,6 +534,8 @@ Hooks.on('deleteItem', (item, options, userId) => { if (item.type === 'gear') go
 // Augur: Nexus (rules/nexus.mjs): an imported adventure is filed there; importing over an earlier copy keeps what Nexus has on
 // it; and a world that had the adventure before Nexus is offered it, once.
 Hooks.on('preImportAdventure', (adventure, options, toCreate, toUpdate) => keepNexusData(adventure, toUpdate));
+// Importing over an earlier copy: the players keep the heroes they were given (helpers/adventure-import.mjs).
+Hooks.on('preImportAdventure', (adventure, options, toCreate, toUpdate) => keepOwnership(adventure, toUpdate, (id) => game.actors.get(id)));
 Hooks.on('importAdventure', (adventure, options, created, updated) => { adventureImported(adventure, created, updated); });
 Hooks.once('ready', () => { if (game.users.activeGM === game.user) offerNexus().catch((e) => reportError('offering Augur: Nexus', e)); });
 // Augur: Nexus's shops trade in Sacadia's goods and coin (rules/nexus-shops.mjs), on every client: players trade too.

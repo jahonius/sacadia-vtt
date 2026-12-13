@@ -1,5 +1,5 @@
-// Breach Chuni's Wall — run as the GM with the demon's token selected, once it reaches the wall.
-// The demon smashes a hole as wide as its token. On the Ground level the wall's faces there come out (and the hole's
+// Breach Chuni's Wall — run as the GM with Wanabbul's token selected, once he reaches the wall (within 5ft of it).
+// He smashes a hole as wide as his token. On the Ground level the wall's faces there come out (and the hole's
 // sides are walled, so the rest of the wall stays solid). On the Wall Top level the hole is fenced off: nobody can cross
 // the walkway east–west past it. It can't be undone; re-importing the adventure restores the scene.
 const scene = canvas.scene;
@@ -7,9 +7,13 @@ const cfg = scene?.getFlag('sacadia', 'breach');
 if (!game.user.isGM) return ui.notifications.warn('Only the GM can breach the wall.');
 if (!cfg) return ui.notifications.warn("This scene has no breachable wall (open Chuni's Wall).");
 const tok = canvas.tokens.controlled[0]?.document;
-if (!tok) return ui.notifications.warn("Select the demon's token first.");
+if (tok?.actorId !== cfg.demon) return ui.notifications.warn("Select Wanabbul's token first: only he can breach the wall.");
 
 const size = scene.grid.size;
+// At the wall: no more than one square between his token and either face.
+if (tok.y + tok.height * size < cfg.north - size || tok.y > cfg.south + size) {
+  return ui.notifications.warn("Wanabbul isn't at the wall yet: move him within 5ft of it, then run this again.");
+}
 const { sceneRect } = scene.dimensions;
 const x0 = Math.max(sceneRect.left, Math.round(tok.x / size) * size);
 const x1 = Math.min(sceneRect.right, x0 + Math.round(tok.width) * size);

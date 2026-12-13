@@ -1,12 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isStale, refreshUpdate, weaponCopyChanged } from "../module/helpers/refresh.mjs";
+import { isStale, refreshUpdate, sourceEntry, weaponCopyChanged } from "../module/helpers/refresh.mjs";
 
 test("refresh: an owned copy is stale when its build hash differs or predates the hash", () => {
   assert.equal(isStale({ flags: { sacadia: { buildHash: "abc" } } }, { buildHash: "abc" }), false);
   assert.equal(isStale({ flags: { sacadia: { buildHash: "abc" } } }, { buildHash: "def" }), true);
   assert.equal(isStale({ flags: { sacadia: {} } }, { buildHash: "def" }), true);
   assert.equal(isStale({ flags: { sacadia: {} } }, { buildHash: "" }), false);
+});
+
+test("refresh: an ability two professions share is compared with its own profession's, not the first one found", () => {
+  const oracle = { type: "ability", buildHash: "o1", profession: "oracle" };
+  const sentinel = { type: "ability", buildHash: "s1", profession: "sentinel" };
+  const owned = (buildHash, profession) => ({ type: "ability", system: { meta: { profession } }, flags: { sacadia: { buildHash } } });
+  assert.equal(sourceEntry([oracle, sentinel], owned("s1", "sentinel")), sentinel); // current
+  assert.equal(sourceEntry([oracle, sentinel], owned("o1", "oracle")), oracle);
+  const old = owned("s0", "sentinel");
+  assert.equal(sourceEntry([oracle, sentinel], old), sentinel); // out of date: refreshed from its own
+  assert.equal(isStale(old, sourceEntry([oracle, sentinel], old)), true);
+  assert.equal(sourceEntry([oracle], owned("x", "")), oracle);
+  assert.equal(sourceEntry([{ type: "gear", buildHash: "g" }], owned("x", "")), undefined);
+  assert.equal(sourceEntry(undefined, owned("x", "")), undefined);
 });
 
 test("refresh: armor takes the compendium's stats but keeps equipped, storage, rend, its name and the player's flags", () => {

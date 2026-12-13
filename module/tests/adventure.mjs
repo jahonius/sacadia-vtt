@@ -5,6 +5,7 @@
  */
 import { until, settle, stubDialogs, autoAnswer, fixture, target, recordErrors, sleep, scrollingTextDone } from './support.mjs';
 import { staleItems } from '../helpers/refresh.mjs';
+import { reconcileProfessionGrants } from '../rules/world.mjs';
 import { reconcileIdentityGrants } from '../rules/identity.mjs';
 import { conditionImmune } from '../helpers/conditions.mjs';
 import { resetActionEconomy } from '../rules/turn.mjs';
@@ -335,8 +336,7 @@ export function registerAdventure(quench) {
           { timeout: 10000, what: 'his line of sight: the camp in view, the wall hiding the north, Wanabbul, and Honnasusara on top of it' });
         await shot('breach-3-ground-vision');
         canvas.tokens.releaseAll();
-        // Back to the tower top, viewed from the Wall Top: viewed from the Ground, his move up would play the
-        // ground-only fog-line text over the tower.
+        // Back to the tower top, viewed from the Wall Top.
         await viewLevel(top);
         await moveTo(selthimor, 200, 600, { level: top.id, elevation: 40 });
       });
@@ -450,16 +450,32 @@ export function registerAdventure(quench) {
         assert.equal(flat(r.toHit), 6, 'fist to-hit');
       });
 
-      it('"A shape looms out of the mist…" shows when Wanabbul first walks through the fog line, then switches itself off', async () => {
-        const ground = scene.levels.find((l) => l.name === 'Ground');
-        await viewLevel(ground);
+      it('"A shape looms out of the mist…" shows when Wanabbul first walks through the fog line, from the wall top and from the ground, then switches itself off', async () => {
+        const w = tokenOf('Wanabbul the Vast');
         const fogLine = scene.regions.find((r) => r.name === 'The Fog Line');
         const text = fogLine.behaviors.find((b) => b.type === 'displayScrollingText');
         assert.notOk(text.disabled, 'armed before');
+        assert.deepEqual([...fogLine.tokens].map((t) => t.name), [], 'no one on the tower stands in it');
         errors.clear();
-        await moveTo(tokenOf('Wanabbul the Vast'), 800, 800); // south through the fog line (map rows 5–6)
-        await until(() => text.disabled, { timeout: 15000, what: 'the text to switch off after he leaves the fog line' });
-        await textPlayed(tokenOf('Wanabbul the Vast'));
+        for (const name of ['Wall Top', 'Ground']) {
+          await viewLevel(scene.levels.find((l) => l.name === name));
+          const shown = [];
+          const draw = canvas.interface.createScrollingText;
+          canvas.interface.createScrollingText = function(origin, content, ...rest) { shown.push(content); return draw.call(this, origin, content, ...rest); };
+          try {
+            await moveTo(w, 800, 800); // south through the fog line (map rows 5–6)
+            await until(() => text.disabled, { timeout: 15000, what: 'the text to switch off after he leaves the fog line' });
+            await textPlayed(w);
+          } finally { delete canvas.interface.createScrollingText; }
+          assert.equal(shown.filter((t) => t === text.system.text).length, 1, `seen from the ${name}`);
+          await moveTo(w, 800, 0); // back to the start: switched off, so nothing plays
+          await textPlayed(w);
+          await text.update({ disabled: false });
+        }
+        // As the rest of the run expects: south of the mist, the text spent.
+        await moveTo(w, 800, 800);
+        await until(() => text.disabled, { timeout: 15000, what: 'the text to switch off again' });
+        await textPlayed(w);
         assert.deepEqual(errors.errors.filter((e) => /includedInLevel/.test(e)), [], 'no core "once" error');
       });
 
@@ -467,15 +483,40 @@ export function registerAdventure(quench) {
         const ground = scene.levels.find((l) => l.name === 'Ground');
         const top = scene.levels.find((l) => l.name === 'Wall Top');
         const w = tokenOf('Wanabbul the Vast');
-        await moveTo(w, 800, 1300);
         await viewLevel(ground);
-        canvas.tokens.get(w.id).control({ releaseOthers: true });
+        const macro = game.macros.find((x) => x.name === "Breach Chuni's Wall");
+        // Only Wanabbul, and only at the wall.
+        const before = scene.walls.size;
+        // (With a hero selected the canvas shows only what they see, and what they can't see can't be selected: let go first.)
+        const select = async (t) => {
+          canvas.tokens.releaseAll();
+          await until(() => canvas.tokens.get(t.id)?.control({ releaseOthers: true }) && canvas.tokens.controlled[0]?.document === t, { what: `${t.name} to be selected` });
+        };
+        const refuses = async (t, why) => {
+          await select(t);
+          const n = game.messages.size;
+          const warned = [];
+          const warn = ui.notifications.warn;
+          ui.notifications.warn = function(text, ...rest) { warned.push(text); return warn.call(this, text, ...rest); };
+          try { await macro.execute(); } finally { delete ui.notifications.warn; }
+          await sleep(300);
+          assert.deepEqual([scene.walls.size, game.messages.size], [before, n], `${t.name}: nothing happens`);
+          assert.match(warned[0] ?? '', why);
+        };
+        await refuses(tokenOf('Manchuthara'), /only he can breach/);
+        const arrive = (y) => until(() => w.y === at(0, y).y, { timeout: 10000, what: `Wanabbul to reach row ${y / 100}` });
+        await moveTo(w, 800, 800); // 14ft short of it
+        await arrive(800);
+        await refuses(w, /isn't at the wall yet/);
+        await moveTo(w, 800, 1000); // at its foot
+        await arrive(1000);
+        await select(w);
         const [x0, x1] = [at(800, 0).x, at(1300, 0).x];
         const [north, south] = [at(0, 1585).y, at(0, 1915).y];
         const span = (wall) => Math.min(wall.c[0], wall.c[2]) >= x0 && Math.max(wall.c[0], wall.c[2]) <= x1;
         const faces = () => scene.walls.filter((x) => x.levels.has(ground.id) && span(x) && x.c[1] === x.c[3]);
         assert.ok(faces().length > 0, 'the faces are there before');
-        await game.macros.find((x) => x.name === "Breach Chuni's Wall").execute();
+        await macro.execute();
         await until(() => !faces().some((x) => [north, south].includes(x.c[1])), { what: 'the faces in the hole to go' });
         assert.notOk(scene.walls.some((x) => x.door), 'the gate in the hole is smashed');
         for (const x of [x0, x1]) {
@@ -537,7 +578,17 @@ export function registerAdventure(quench) {
         await bite.update({ 'system.modifiers': old('toHit', '4', 'breach_wanabbul_bite'),
           'system.activities': bite.system.toObject().activities.map((a) => ({ ...a, attack: { ...a.attack, toHit: null } })) });
         await expertise.update({ 'system.modifiers': old('resistAdvantage', '3') });
+        // A hero given to a player, as the GM does before the game.
+        const hero = actor('Manchuthara');
+        const player = fx.track(await User.create({ name: 'Breach Player', role: CONST.USER_ROLES.PLAYER }));
+        await hero.update({ [`ownership.${player.id}`]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER });
         await adventure.import({ dialog: false });
+        assert.isTrue(hero.testUserPermission(player, 'OWNER'), 'the player keeps her');
+        assert.equal(hero.ownership.default, adventure.actors.find((a) => a.id === hero.id).ownership.default, 'everyone else as the adventure has it');
+        // Importing over a sheet that's been used grants her the Sentinel's starting abilities, one of which the Oracle has too.
+        await reconcileProfessionGrants(hero);
+        assert.isTrue(hero.items.some((i) => i.flags?.sacadia?.catalogId === 'basic_combat_prowess'), 'her starting abilities');
+        assert.deepEqual((await staleItems(hero)).map((i) => i.name), [], 'nothing out of date');
         await until(() => scene.levels.get(ground.id)?.elevation.top === 5, { what: 'the Ground level to end at 5ft again' });
         assert.deepEqual([w.items.getName('Bite').system.modifiers.length, w.items.getName('Bite').system.activities[0].attack.toHit], [0, 12], 'Bite: the printed +12 alone');
         assert.deepEqual([w.items.getName('Trait Expertise').system.modifiers.length, w.system.checkAdvantage.power], [0, 3], '3X, once');
@@ -627,6 +678,22 @@ export function registerAdventure(quench) {
           assert.deepEqual((await theWar()).map((o) => o.adjustments.length), [1, 1], 'the war\'s reasons once');
           assert.lengthOf(await between('The Tianqi', 'The Redwardens'), 1, 'one connection to each of their own');
         }
+        // A world closed while it was being filed: the site's record, with no marker and the battle map not inside. Importing again mends it.
+        const [site] = sitesTo();
+        const half = foundry.utils.deepClone(world.getFlag('augur-nexus', 'sites'));
+        half.records[site.siteId].markerRefs = [];
+        const mark = world.tiles.find((t) => t.flags['augur-nexus']?.marker?.target?.siteId === site.siteId);
+        await mark.delete();
+        await world.update({ 'flags.augur-nexus.sites': half });
+        await scene.unsetFlag('augur-nexus', 'lineage');
+        assert.deepEqual([sitesTo().length, marks()], [1, markers - 1], 'half filed');
+        await adventure.import({ dialog: false });
+        await game.sacadia.fileInNexus();
+        assert.deepEqual(sitesTo().map((s) => s.siteId), [site.siteId], 'the same site');
+        assert.equal(marks(), markers, 'its marker is back');
+        assert.isTrue(world.tiles.some((t) => t.flags['augur-nexus']?.marker?.target?.siteId === site.siteId), 'and leads to it');
+        assert.equal(scene.getFlag('augur-nexus', 'lineage')?.parentSceneId, world.id, 'the battle map inside the world map again');
+        assert.equal(game.journal.size, journals, 'and nothing else twice');
         assert.deepEqual(errors.errors, []);
       });
 
