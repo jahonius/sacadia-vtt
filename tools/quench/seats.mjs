@@ -140,6 +140,8 @@ export async function runSeats({ chromium, openGame }) {
       await scene.view();
       for (const t0 = Date.now(); !(canvas.ready && !canvas.loading && canvas.scene?.id === scene.id);) {
         if (Date.now() - t0 > 60000) throw new Error('the battle map never drew for the GM');
+        // A new world draws a starter scene of Foundry's own about now, and Foundry won't switch scenes during a draw: ask again.
+        if (canvas.ready && !canvas.loading && canvas.scene?.id !== scene.id) await scene.view();
         await new Promise((r) => setTimeout(r, 200));
       }
       const byName = (docs) => Object.fromEntries(docs.map((d) => [d.name, d.id]));

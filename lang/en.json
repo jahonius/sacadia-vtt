@@ -868,7 +868,7 @@
       },
       "CityBuilding": {
         "Name": "City Building (preview)",
-        "Hint": "Hex maps for building settlements: the GM's City Building control puts a hex overlay on the scene, and clicking a hex shows and changes its properties. Still being built; the designer's rules aren't final."
+        "Hint": "Hex maps for building settlements: the GM's City Building control puts a hex overlay on the scene, and clicking a hex shows and changes its properties. The hexes' stats show on the map, for players too. Still being built; the designer's rules aren't final."
       },
       "ConditionStacking": {
         "Name": "Condition stacking",
@@ -1251,6 +1251,15 @@
       "Control": "City Building",
       "Inspect": "Inspect a hex",
       "Inspector": "Hex Inspector",
+      "Stats": "Map Stats",
+      "StatsTool": "Show the hexes' stats on the map",
+      "StatsAll": "All stats",
+      "StatsAllHint": "Every hex's stats as numbers, and the cities' under their names.",
+      "StatsCities": "Cities",
+      "StatsNone": "Nothing on this map has stats to show yet.",
+      "StatsNoneGM": "Nothing on this map has stats yet. Set them with the City Building control: click a hex, then set its base values.",
+      "HideStats": "Hide its stats from players",
+      "HideStatsHint": "Players don't see this hex's stats on the map, nor those of the cities in it. They still see its owner, its buildings and its roads.",
       "GMOnly": "Only the GM inspects the hex map.",
       "Cell": "Hex {i}, {j}",
       "UnknownChoice": "Unknown ({value})",

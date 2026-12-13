@@ -1,0 +1,18 @@
+{{!-- City Building: the stats panel (rules/city/stats-panel.mjs): which stats the map shows, and what their symbols mean. --}}
+<div class="city-stats">
+  <div class="cs-views" role="radiogroup" aria-label="{{localize 'SACADIA.City.Stats'}}">
+    {{#each views as |v|}}
+    <button type="button" class="cs-view {{#if v.active}}active{{/if}}" role="radio" aria-checked="{{#if v.active}}true{{else}}false{{/if}}"
+            data-action="view" data-view="{{v.key}}" {{#if v.hint}}data-tooltip="{{v.hint}}" data-tooltip-direction="RIGHT"{{/if}}>
+      <i class="fa-solid {{v.icon}}" {{#if v.color}}style="color: {{v.color}}"{{/if}}></i><span>{{v.label}}</span>
+    </button>
+    {{/each}}
+  </div>
+  {{#if shade}}
+  <div class="cs-shade"><span>{{shade.min}}</span><span class="cs-ramp" style="background: linear-gradient(to right, {{shade.pale}}, {{shade.deep}})"></span><span>{{shade.max}}</span></div>
+  {{/if}}
+  {{#each others as |o|}}
+  <p class="cs-others"><b>{{o.label}}</b>{{#each o.stats as |s|}}<span {{#if s.hint}}data-tooltip="{{s.hint}}"{{/if}}><i class="fa-solid {{s.icon}}" style="color: {{s.color}}"></i> {{s.label}}</span>{{/each}}</p>
+  {{/each}}
+  {{#if empty}}<p class="cs-empty">{{#if isGM}}{{localize 'SACADIA.City.StatsNoneGM'}}{{else}}{{localize 'SACADIA.City.StatsNone'}}{{/if}}</p>{{/if}}
+</div>

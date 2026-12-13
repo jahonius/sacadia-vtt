@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.17
+
+City Building (still a preview): territories you can read, and the numbers on the map.
+
+- **Faction borders show in City Building mode.** An organization's territory has a border in its color, with a dark line
+  on the edge and a stronger fill, drawn over the hex grid. Where two territories meet, each keeps its own. A township's
+  dashed outline still reads over them. (Territories need Augur: Nexus.)
+- **Stats on the map.** A chart button, with the token tools and with the GM's City Building tools, shows what each hex is
+  worth. The **Map Stats** panel it opens has two views:
+  - **All stats:** a symbol and a number for arable cap, natural defense and trade access in the hex, and a city's Pop and
+    food under its name. The GM also sees a township's Prosperity and complexity by its name.
+  - **One stat:** pick it in the panel, and each hex is shaded by it, with its number large.
+
+  The panel also says what each symbol and shade means. Everyone chooses for themselves, and the stats start out showing.
+- **Players see these stats too,** on every hex that has any, as soon as you update. To keep a hex's numbers to yourself,
+  click it and tick **Hide its stats from players**; that covers the cities in it as well.
+- **Fixed:** the first value set on an empty hex saves in one step. It took two, and on a slow connection a quick second
+  edit between them could undo the first.
+
 ## 0.3.16
 
 A Prep Check for the GM, and a first look at City Building.
