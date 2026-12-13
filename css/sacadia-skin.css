@@ -1238,6 +1238,16 @@
 .application.sacadia-hexes .hx-props .warn {
   color: var(--sac-blood);
 }
+.application.sacadia-hexes .hx-hide-stats {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  font-size: 0.8rem;
+}
+.application.sacadia-hexes .hx-hide-stats i {
+  color: var(--sac-dim);
+}
 .application.sacadia-hexes .hx-empty, .application.sacadia-hexes .hx-hint {
   margin: 0;
   font-size: 0.75rem;
@@ -1463,6 +1473,86 @@
 .application.sacadia-hexes .township .tw-actions .active {
   color: var(--sac-gold-hi);
   border-color: var(--sac-gold);
+}
+
+.application.sacadia-city-stats .window-content {
+  padding: 0.5rem 0.6rem 0.6rem;
+}
+.application.sacadia-city-stats .city-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-city-stats .cs-views {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.application.sacadia-city-stats .cs-view {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 1.8rem;
+  padding: 0.1rem 0.5rem;
+  background: var(--sac-panel);
+  border: 1px solid var(--sac-line-strong);
+  border-radius: 4px;
+  color: var(--sac-text);
+  font-size: 0.85rem;
+}
+.application.sacadia-city-stats .cs-view i {
+  flex: 0 0 1.2rem;
+  margin: 0;
+  text-align: center;
+  color: var(--sac-dim);
+}
+.application.sacadia-city-stats .cs-view:hover, .application.sacadia-city-stats .cs-view:focus-visible {
+  border-color: var(--sac-gold-lo);
+  background: rgba(212, 165, 60, 0.1);
+  box-shadow: none;
+}
+.application.sacadia-city-stats .cs-view.active {
+  border-color: var(--sac-gold);
+  background: rgba(212, 165, 60, 0.16);
+  color: var(--sac-gold-hi);
+  font-weight: 700;
+  box-shadow: none;
+  outline: none;
+}
+.application.sacadia-city-stats .cs-shade {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.application.sacadia-city-stats .cs-shade .cs-ramp {
+  flex: 1 1 auto;
+  height: 0.7rem;
+  border: 1px solid var(--sac-line-strong);
+  border-radius: 3px;
+}
+.application.sacadia-city-stats .cs-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.7rem;
+  margin: 0;
+  font-size: 0.8rem;
+}
+.application.sacadia-city-stats .cs-others b {
+  flex: 1 0 100%;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+}
+.application.sacadia-city-stats .cs-empty {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
 }
 
 /* Styles limited to sacadia sheets */

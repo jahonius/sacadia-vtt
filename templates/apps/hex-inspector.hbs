@@ -27,6 +27,9 @@
       {{/each}}
     </tbody>
   </table>
+  <label class="hx-hide-stats" data-tooltip="{{localize 'SACADIA.City.HideStatsHint'}}">
+    <input type="checkbox" name="hidden" {{checked hex.hidden}}/><i class="fa-solid fa-eye-slash"></i> {{localize 'SACADIA.City.HideStats'}}
+  </label>
   {{else}}
   <p class="hx-empty">{{localize 'SACADIA.City.NoProperties'}}</p>
   {{/if}}

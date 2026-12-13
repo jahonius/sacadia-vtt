@@ -2,7 +2,8 @@
  * City Building: the hex layer. For everyone, while City Building is on, it colors each hex an organization holds (phase 2)
  * and draws the border of each one's territory, showing a player only the organizations Augur: Nexus lets them see; and it
  * draws each building's symbol and name in its hex (phase 3), a hidden one for the GM only, and the roads between them,
- * dashed (phase 4), a road to a hidden building for the GM only. For the GM (scene control "City Building"), while it's
+ * dashed (phase 4), a road to a hidden building for the GM only; and, while a user has them on, the stats of the hexes,
+ * cities and townships (map-stats.mjs). For the GM (scene control "City Building"), while it's
  * active, it also draws the scene's hex grid, marks the hexes that have data, and outlines each township in dashes with
  * its name (phase 6), the one whose window is open filled. With the control's inspect tool a click on a hex selects it
  * and opens the hex inspector; with its road tool, clicks lay a road: on a building to start, on hexes for the road to
@@ -12,12 +13,16 @@
  */
 import { territories, offsetKey } from '../../helpers/hexmap.mjs';
 import { buildingList, buildingSlots, buildingType } from '../../helpers/hex-buildings.mjs';
+import { makeRoom, mapStats } from '../../helpers/hex-stats.mjs';
+import { cityStats } from '../../helpers/hex-cities.mjs';
 import { dashes } from '../../helpers/hex-roads.mjs';
-import { townshipList } from '../../helpers/hex-townships.mjs';
+import { townshipList, townshipStats } from '../../helpers/hex-townships.mjs';
 import { addRoad, changeTownshipHexes, hexGridOf, hexIdAt, hexMapOf, mapContextOf, roadCoursesOf } from './store.mjs';
 import { OWNER, faction } from './factions.mjs';
+import { STATS_TOOL, StatPainter, statView, statsShown, statsTool } from './map-stats.mjs';
 import { HexInspector } from './hex-inspector.mjs';
 import { TownshipWindow } from './township-window.mjs';
+import { StatsPanel } from './stats-panel.mjs';
 
 const OUTLINE = { width: 2, color: 0xf2e6c9, alpha: 0.5 };
 const FILLED = { color: 0xd4a53c, alpha: 0.2 };
@@ -107,7 +112,7 @@ export function townshipView(scene) {
  * What a user sees of the scene's buildings: each in a placed hex (a hidden one for the GM only), where it's drawn (its
  * hex's centre and its slot among the hex's buildings), its symbol and its name.
  * @returns {Array<{id: string, hex: string, type: string, name: string, hidden: boolean, icon: string, known: boolean,
- *   x: number, y: number, above: boolean, slots: number}>}
+ *   x: number, y: number, cx: number, cy: number, above: boolean, slots: number}>}  (cx, cy: its hex's centre)
  */
 export function buildingView(scene, user = game.user) {
   const grid = hexGridOf(scene);
@@ -127,7 +132,7 @@ export function buildingView(scene, user = game.user) {
     list.forEach((b, k) => {
       const type = buildingType(b.type);
       out.push({ id: b.id, hex: b.hex, type: b.type, name: b.name ?? '', hidden: !!b.hidden, icon: type?.icon ?? BUILDING.unknownIcon,
-        known: !!type, x: c.x + slots[k].x, y: c.y + slots[k].y, above: slots[k].above, slots: list.length });
+        known: !!type, x: c.x + slots[k].x, y: c.y + slots[k].y, cx: c.x, cy: c.y, above: slots[k].above, slots: list.length });
     });
   }
   return out;
@@ -184,6 +189,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
           onChange: (event, active) => { if (!active) canvas.sacadiaHexes?.cancelRoad(); } },
         township: { name: 'township', order: 3, title: 'SACADIA.City.TownshipTool', icon: 'fa-solid fa-paintbrush',
           onChange: (event, active) => canvas.sacadiaHexes?._onTownshipTool(active) },
+        [STATS_TOOL]: statsTool(4),
       },
     };
   }
@@ -203,7 +209,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
 
   /**
    * The graphics: the territories (everyone's), the grid and the hexes with data (the GM's), the territories' borders over
-   * those, the roads and buildings (everyone's), the road being laid and the selection on top.
+   * those, the roads, buildings and stats (everyone's), the road being laid and the selection on top.
    */
   #territory = null;
   #grid = null;
@@ -212,6 +218,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   #roads = null;
   #buildings = null;
   #names = null;
+  #stats = null;
   #draft = null;
   #selection = null;
   /** Symbols asked for, each once: the layer is drawn again when one's in (one that fails is left out, not retried). */
@@ -225,6 +232,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     this.#roads = this.addChild(new PIXI.Graphics());
     this.#buildings = this.addChild(new PIXI.Container());
     this.#names = this.addChild(new PIXI.Container()); // over every symbol, so none hides a name
+    this.#stats = this.addChild(new PIXI.Container());
     this.#draft = this.addChild(new PIXI.Graphics());
     this.#selection = this.addChild(new PIXI.Graphics());
     this.selected = null;
@@ -234,16 +242,20 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   async _tearDown(options) {
     this.cancelRoad();
     this.painting = null;
-    this.#territory = this.#grid = this.#borders = this.#townships = this.#roads = this.#buildings = this.#names = this.#draft = this.#selection = null;
+    this.#territory = this.#grid = this.#borders = this.#townships = this.#roads = this.#buildings = this.#names = this.#stats = this.#draft = this.#selection = null;
     return super._tearDown(options);
   }
 
-  _activate() { this.refresh(); }
+  _activate() {
+    this.refresh();
+    StatsPanel.sync();
+  }
 
   _deactivate() {
     this.cancelRoad();
     this.stopPainting();
     this.refresh();
+    StatsPanel.sync();
   }
 
   /** How many hex outlines the overlay last drew (for tests and the curious). */
@@ -258,6 +270,9 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   /** The roads last drawn, as roadView gave them (for tests and the curious). */
   drawnRoads = [];
 
+  /** The stats last drawn, as map-stats.mjs statView gave them (null while they're off). */
+  drawnStats = null;
+
   /** The townships last drawn, as townshipView gave them (none while the layer isn't active). */
   drawnTownships = [];
 
@@ -266,17 +281,24 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     const t = this.#territory;
     if (!t || t.destroyed) return;
     for (const g of [t, this.#grid, this.#borders, this.#townships, this.#roads, this.#draft, this.#selection]) g.clear();
-    for (const c of [...this.#buildings.removeChildren(), ...this.#names.removeChildren()]) c.destroy({ children: true });
+    for (const c of [...this.#buildings.removeChildren(), ...this.#names.removeChildren(), ...this.#stats.removeChildren()]) c.destroy({ children: true });
     this.drawnCells = 0;
     this.drawnTerritories = [];
     this.drawnBuildings = [];
     this.drawnRoads = [];
     this.drawnTownships = [];
+    this.drawnStats = null;
     if (!canvas.scene || !enabled()) { this.cancelRoad(); return; }
     const grid = hexGridOf(canvas.scene);
 
+    const stats = this.drawnStats = statsShown() ? statView(canvas.scene) : null;
+    const painter = stats ? new StatPainter(this.#stats, stats, HexLayer.#scale(grid), () => this.refresh()) : null;
+    // Shaded by one stat, the hexes are that stat's: the territories keep their borders only.
+    const shaded = !!stats?.range;
+    painter?.shade(t, grid);
+
     this.drawnTerritories = territoryView(canvas.scene);
-    for (const { color, hexes } of this.drawnTerritories) {
+    if (!shaded) for (const { color, hexes } of this.drawnTerritories) {
       const c = foundry.utils.Color.from(color);
       for (const h of hexes) t.beginFill(c, TERRITORY.fill).drawPolygon(flat(grid.getVertices(h))).endFill();
     }
@@ -292,7 +314,8 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     this.drawnBuildings = buildingView(canvas.scene);
     this.drawnRoads = roadView(canvas.scene, game.user, this.drawnBuildings);
     this.#drawRoads(grid);
-    this.#drawBuildings(grid);
+    this.#drawBuildings(grid, painter);
+    painter?.hexes(new Set(this.drawnBuildings.map((b) => b.hex)));
     // A road being laid to a building that's gone (removed meanwhile) is dropped.
     if (this.roadDraft && !this.drawnBuildings.some((b) => b.id === this.roadDraft.from)) this.cancelRoad();
     this.#drawDraft();
@@ -302,7 +325,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     const map = hexMapOf(canvas.scene);
     // A hex in a territory is marked by its color already: gold over that would only muddy it.
     const held = new Set(this.drawnTerritories.flatMap((x) => x.hexes.map(offsetKey)));
-    for (const id of Object.values(map.ids)) {
+    if (!shaded) for (const id of Object.values(map.ids)) {
       const h = map.hexes[id];
       if (h?.i == null || held.has(offsetKey(h))) continue;
       g.beginFill(FILLED.color, FILLED.alpha).drawPolygon(flat(grid.getVertices(h))).endFill();
@@ -312,7 +335,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     for (let i = i0; i < i1; i++) {
       for (let j = j0; j < j1; j++) { g.drawPolygon(flat(grid.getVertices({ i, j }))); this.drawnCells++; }
     }
-    this.#drawTownships(grid);
+    this.#drawTownships(grid, painter);
     if (this.selected) this.#selection.lineStyle(SELECTED).drawPolygon(flat(grid.getVertices(this.selected)));
   }
 
@@ -335,7 +358,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   }
 
   /** Each township's border in dashes of its color, and its name; the one whose window is open (or being painted) filled. */
-  #drawTownships(grid) {
+  #drawTownships(grid, painter) {
     if (!game.user.isGM) return;
     const g = this.#townships;
     const k = HexLayer.#scale(grid);
@@ -356,10 +379,18 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       const style = CONFIG.canvasTextStyle.clone();
       style.fontSize = Math.max(12, Math.round(20 * k));
       style.fontStyle = 'italic';
-      style.fill = t.color;
+      style.fill = color.mix(foundry.utils.Color.from('#ffffff'), 0.55).css; // paler: it's over its organization's own color
       const label = this.#names.addChild(new foundry.canvas.containers.PreciseText(t.name, style));
       label.anchor.set(0.5, 1);
       label.position.set(t.label.x, t.label.y - 0.36 * Math.min(grid.sizeX, grid.sizeY));
+      const stats = painter?.view.townships.get(t.id);
+      if (!stats) continue;
+      // Its stats follow its name, the two together in the middle.
+      const line = painter.line(mapStats(townshipStats()), stats, 1.25);
+      const gap = 6 * k;
+      const width = line.width;
+      label.position.x -= (width + gap) / 2;
+      line.position.set(label.x + label.width / 2 + gap, label.y - label.height / 2);
     }
   }
 
@@ -380,13 +411,22 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     drawDashes(g, points, ROAD.dash * k, ROAD.gap * k);
   }
 
-  /** Each building's symbol on a dark disc, its name beneath it or above (buildingSlots). */
-  #drawBuildings(grid) {
+  /**
+   * Each building's symbol on a dark disc, its name beneath it or above (buildingSlots), and a city's stats under its name
+   * (after it, where the hex has other buildings too). In a hex whose stats show, the buildings make room for them (hex-stats.mjs makeRoom).
+   */
+  #drawBuildings(grid, painter) {
     const r = Math.min(grid.sizeX, grid.sizeY) / 2;
+    const stats = painter?.view;
+    const crowded = new Set(stats ? [...stats.hexes.map((h) => h.id), ...this.drawnBuildings.filter((b) => stats.cities.has(b.id)).map((b) => b.hex)] : []);
     for (const b of this.drawnBuildings) {
-      const size = Math.round(r * (b.slots === 1 ? 0.8 : 0.5));
+      const room = crowded.has(b.hex) ? makeRoom(b.slots) : { scale: 1, down: 0 };
+      const x = b.cx + (b.x - b.cx) * room.scale;
+      const y = b.cy + (b.y - b.cy) * room.scale + (room.down * r) / 50;
+      const small = b.slots === 1 ? 1 : room.scale; // one building's name keeps its size
+      const size = Math.round(r * (b.slots === 1 ? 0.8 : 0.5) * room.scale);
       const mark = this.#buildings.addChild(new PIXI.Container());
-      mark.position.set(b.x, b.y);
+      mark.position.set(x, y);
       mark.alpha = b.hidden ? BUILDING.hiddenAlpha : 1;
       mark.addChild(new PIXI.Graphics()).beginFill(BUILDING.backdrop, BUILDING.backdropAlpha)
         .lineStyle({ width: 2, color: BUILDING.ring, alpha: 0.9 }).drawCircle(0, 0, size / 2 + 4).endFill();
@@ -399,13 +439,29 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
         this.#requested.add(b.icon);
         foundry.canvas.loadTexture(b.icon).then((tex) => { if (tex) this.refresh(); }, () => null);
       }
-      if (!b.name) continue;
-      const style = CONFIG.canvasTextStyle.clone();
-      style.fontSize = Math.max(12, Math.round(r * (b.slots === 1 ? 0.3 : 0.22)));
-      const label = this.#names.addChild(new foundry.canvas.containers.PreciseText(b.name, style));
-      label.alpha = mark.alpha;
-      label.anchor.set(0.5, b.above ? 1 : 0);
-      label.position.set(b.x, b.above ? b.y - size / 2 - 6 : b.y + size / 2 + 6);
+      const line = stats?.cities.has(b.id) ? painter.line(mapStats(cityStats()), stats.cities.get(b.id), small) : null;
+      const width = line?.width ?? 0;
+      const gap = 4 * (r / 50);
+      const alone = b.slots === 1;
+      const way = b.above ? -1 : 1;
+      let edge = y + way * (size / 2 + 6); // the name's side nearest the disc
+      let end = x - width / 2; // where the stats start
+      if (line) line.alpha = b.hidden || stats.hexes.some((h) => h.id === b.hex && h.hidden) ? BUILDING.hiddenAlpha : 1;
+      if (b.name) {
+        const style = CONFIG.canvasTextStyle.clone();
+        style.fontSize = Math.max(12 * small, Math.round(r * (b.slots === 1 ? 0.3 : 0.22) * small));
+        const label = this.#names.addChild(new foundry.canvas.containers.PreciseText(b.name, style));
+        label.alpha = mark.alpha;
+        label.anchor.set(0.5, b.above ? 1 : 0);
+        label.position.set(x, edge);
+        if (line && alone) edge += label.height * 0.85 + line.height / 2; // under its text, without the room around it
+        else if (line) {
+          label.position.x -= (width + gap) / 2;
+          end = label.x + label.width / 2 + gap;
+          edge += (way * label.height) / 2;
+        }
+      } else if (line) edge += (way * line.height) / 2;
+      line?.position.set(end, edge);
     }
   }
 

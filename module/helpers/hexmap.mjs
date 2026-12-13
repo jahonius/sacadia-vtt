@@ -4,7 +4,8 @@
  *
  * A scene's hex map lives in `flags.sacadia.hexMap`:
  *   ids:   { "<i>_<j>": hexId }  which hex sits in which cell now (grid offset → stable id)
- *   hexes: { hexId: { i, j, base: { <property>: value }, pins: { <property>: value } } }
+ *   hexes: { hexId: { i, j, base: { <property>: value }, pins: { <property>: value }, hidden } }  (hidden: players don't see
+ *     the hex's stats on the map)
  *   grid:  { size, columns, even }  only when the scene's own grid isn't hexagonal (the overlay is then a grid of its own)
  *   buildings: { buildingId: { hex: hexId, type, name, hidden } }  (phase 3: helpers/hex-buildings.mjs)
  *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …] } }  (phase 4: helpers/hex-roads.mjs)
@@ -39,6 +40,9 @@ export function propertyRegistry(kind) {
      *   the map (what it's given is the registry's to say). Returning undefined keeps the base.
      * @param {() => Array<{value: string, label: string, color?: string}>} [def.choices]  For strings: what the value
      *   may be (the inspector offers a list). Asked each time, so the list can follow the world.
+     * @param {{icon: string, color?: string, shade?: string}} [def.map]  For numbers: shows the stat on the map (hex-stats.mjs)
+     *   by a Font Awesome symbol (`icon`, its class) in a color; `shade` is the color of its highest value where the map is
+     *   shaded by it (a hex's only; a dark `color` by default).
      * @param {number} [def.order]  Its place in the inspector (registration order by default).
      */
     register(key, def = {}) {
@@ -49,6 +53,7 @@ export function propertyRegistry(kind) {
       const prop = { key, label: def.label ?? key, hint: def.hint ?? '', type, base, min: def.min, max: def.max, step: def.step,
         derive: typeof def.derive === 'function' ? def.derive : null,
         choices: type === 'string' && typeof def.choices === 'function' ? def.choices : null,
+        map: type === 'number' && def.map?.icon ? { icon: def.map.icon, color: def.map.color ?? '#ffffff', shade: def.map.shade ?? null } : null,
         order: def.order ?? (defs.get(key)?.order ?? defs.size) };
       defs.set(key, prop);
       return prop;

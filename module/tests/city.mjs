@@ -10,7 +10,8 @@
  * the hexes around a city (and hexes' rules that see the cities), and with Nexus each city standing for a Location, made
  * or picked in the inspector, whose dossier shows the city. Phase 6: townships, made from the inspector (of one hex, or with
  * Nexus of every hex an organization holds), painted with the real mouse, edited in their window, and opened from the
- * organization's dossier. Everything it makes is deleted afterwards, its organizations and Locations too, and the setting is
+ * organization's dossier. The stats on the map: every hex's as numbers or one stat shading the hexes, chosen in the panel,
+ * turned on and off with the button, and hidden from players hex by hex. Everything it makes is deleted afterwards, its organizations and Locations too, and the setting is
  * put back as it was.
  */
 import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
@@ -1064,6 +1065,223 @@ export function registerCity(quench) {
       });
     });
 
+    describe('City Building: stats on the map', function () {
+      this.timeout(60000);
+      const fx = fixture();
+      let errors, stub, wasOn, was, scene, plain, player, city;
+      const api = () => game.sacadia.city;
+      const layer = () => canvas.sacadiaHexes;
+      const panel = () => document.getElementById('sacadia-city-stats');
+      const app = () => foundry.applications.instances.get('sacadia-city-stats');
+      const inspector = () => document.getElementById('sacadia-hex-inspector');
+      const choose = (view) => panel().querySelector(`[data-view="${view}"]`).click();
+      const button = () => ui.controls.element.querySelector('button.tool[data-tool="sacadiaStats"]');
+      const id = (offset) => api().hexAt(offset, scene).id;
+      const on = (offset, view = layer().drawnStats) => view?.hexes.find((h) => h.i === offset.i && h.j === offset.j);
+      const values = (h) => h && Object.fromEntries(h.stats.map((s) => [s.key, s.value]));
+      const A = { i: 3, j: 3 };
+      const B = { i: 3, j: 5 }; // the city's
+      const C = { i: 5, j: 4 };
+      const BARE = { i: 6, j: 7 };
+      // The color the layer paints at a point of the canvas: [r, g, b, a] out of 255 (alpha multiplied in).
+      const painted = (point) => {
+        const { renderer } = canvas.app;
+        const texture = PIXI.RenderTexture.create({ width: renderer.screen.width, height: renderer.screen.height });
+        canvas.app.render();
+        renderer.render(layer(), { renderTexture: texture, clear: true, skipUpdateTransform: true });
+        const at = canvas.stage.worldTransform.apply(point);
+        const pixel = [...renderer.extract.pixels(texture, new PIXI.Rectangle(Math.floor(at.x), Math.floor(at.y), 1, 1))];
+        texture.destroy(true);
+        return pixel;
+      };
+
+      before(async () => {
+        fx.start();
+        errors = recordErrors();
+        stub = stubDialogs(autoAnswer);
+        wasOn = game.settings.get('sacadia', 'cityBuilding');
+        was = { shown: game.settings.get('sacadia', 'cityStatsShown'), view: game.settings.get('sacadia', 'cityStatsView') };
+        if (!wasOn) await game.settings.set('sacadia', 'cityBuilding', true);
+        await api().showStats(true);
+        await api().chooseStats('tiles');
+        const grid = { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 };
+        scene = fx.track(await Scene.create({ name: `${PREFIX} Map Stats`, width: 1200, height: 1000, grid }));
+        plain = fx.track(await Scene.create({ name: `${PREFIX} No Stats`, width: 1000, height: 1000 }));
+        player = fx.track(await User.create({ name: `${PREFIX} Stats Player`, role: CONST.USER_ROLES.PLAYER }));
+        await scrollingTextDone();
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 20000, what: 'the canvas' });
+        canvas.tokens.activate();
+        await until(() => ui.controls.control?.name === 'tokens', { what: 'the tokens\' control' });
+      });
+      after(async () => {
+        await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
+        api().unregisterHexProperty('quenchOre');
+        canvas.tokens?.activate();
+        if (was) {
+          await api().chooseStats(was.view);
+          await api().showStats(was.shown);
+        }
+        stub?.restore();
+        if (wasOn !== undefined && game.settings.get('sacadia', 'cityBuilding') !== wasOn) await game.settings.set('sacadia', 'cityBuilding', wasOn);
+        await until(() => !app()?.rendered || canvas.scene !== scene, { what: 'the panel to settle' }).catch(() => null);
+        errors?.stop();
+        await fx.cleanup();
+      });
+
+      it('the button is with the tokens\' tools, for everyone, and with the GM\'s; the panel waits for a map with stats', async () => {
+        const { controls } = ui.controls;
+        assert.isTrue(controls.tokens.tools.sacadiaStats.toggle);
+        assert.notStrictEqual(controls.tokens.tools.sacadiaStats.visible, false);
+        assert.exists(controls.sacadiaHexes.tools.sacadiaStats);
+        assert.equal((await until(button, { what: 'the button' })).getAttribute('aria-pressed'), 'true');
+        assert.lengthOf(layer().drawnStats.hexes, 0);
+        assert.notExists(panel(), 'no stats here yet');
+        await api().setHexBase(A, { arableCap: 4, naturalDefense: 1 }, scene);
+        await until(panel, { what: 'the panel to open with the first stats' });
+      });
+
+      it('every hex with stats shows them all as numbers; one with none shows nothing', async () => {
+        await api().setHexBase(C, { tradeAccess: 1200 }, scene);
+        await api().placeHex(BARE, scene);
+        await until(() => on(C), { what: 'the hexes\' stats' });
+        assert.deepEqual(values(on(A)), { arableCap: 4, naturalDefense: 1, tradeAccess: 0 });
+        assert.deepEqual(values(on(C)), { arableCap: 0, naturalDefense: 0, tradeAccess: 1200 });
+        assert.notExists(on(BARE), 'recorded, but nothing set');
+        assert.isNull(layer().drawnStats.range);
+        assert.deepEqual(api().statView(scene, player).hexes.map((h) => h.id).sort(), [id(A), id(C)].sort(), 'a player sees them too');
+      });
+
+      it('a stat counts as the rules make it and the GM pins it, and a registered stat joins the rest', async () => {
+        await api().pinHex(A, 'naturalDefense', 3, scene);
+        api().registerHexProperty('quenchOre', { label: 'Ore', map: { icon: 'fa-gem', color: '#c0c0ff' }, derive: ({ hex, base }) => (hex.i === BARE.i ? 2 : base) });
+        layer().refresh();
+        assert.deepEqual(values(on(A)), { arableCap: 4, naturalDefense: 3, tradeAccess: 0, quenchOre: 0 });
+        assert.equal(values(on(BARE)).quenchOre, 2, 'a rule gave it one');
+        api().unregisterHexProperty('quenchOre');
+        layer().refresh();
+        assert.notExists(on(BARE));
+      });
+
+      it('a city\'s stats show under its name, and the panel says what their symbols mean', async () => {
+        city = await api().addBuilding(B, { type: 'city', name: `${PREFIX} Kish` }, scene);
+        await api().setHexBase(B, { arableCap: 2 }, scene);
+        assert.isFalse(layer().drawnStats.cities.has(city), 'none set');
+        await api().setCityBase(city, { pop: 1200, food: 40 }, scene);
+        await until(() => layer().drawnStats.cities.has(city), { what: 'the city\'s stats' });
+        assert.deepEqual(layer().drawnStats.cities.get(city), [{ key: 'pop', value: 1200 }, { key: 'food', value: 40 }]);
+        await until(() => panel().querySelector('.cs-others')?.textContent.includes(game.i18n.localize('SACADIA.City.Stat.Pop')), { what: 'the panel to name them' });
+        if (window.__quenchScreenshot) {
+          const c = canvas.grid.getCenterPoint({ i: 4, j: 4 });
+          await canvas.pan({ x: c.x, y: c.y, scale: 1.6 });
+          await shot('city-stats-tiles');
+        }
+      });
+
+      it('one stat chosen in the panel shades every hex that has stats by it', async () => {
+        choose('arableCap');
+        await until(() => layer().drawnStats.view === 'arableCap', { what: 'the view' });
+        assert.deepEqual(layer().drawnStats.range, { min: 0, max: 4 });
+        assert.deepEqual([A, B, C].map((o) => values(on(o))), [{ arableCap: 4 }, { arableCap: 2 }, { arableCap: 0 }]);
+        assert.equal(layer().drawnStats.cities.size, 0);
+        await until(() => panel().querySelector('.cs-shade'), { what: 'the panel\'s scale' });
+        assert.deepEqual([...panel().querySelectorAll('.cs-shade > span:not(.cs-ramp)')].map((e) => e.textContent), ['0', '4']);
+        assert.equal(panel().querySelector('[data-view="arableCap"]').getAttribute('aria-checked'), 'true');
+        // Off the number, near the hex's lower corner: the richest hex is the darkest.
+        const c = canvas.grid.getCenterPoint({ i: 4, j: 4 });
+        await canvas.pan({ x: c.x, y: c.y, scale: 1 });
+        const below = (o) => { const p = canvas.grid.getCenterPoint(o); return painted({ x: p.x, y: p.y + 36 }); };
+        const light = ([r, g, b]) => r + g + b;
+        const [rich, poor] = [below(A), below(C)];
+        assert.isAbove(rich[3], 180, `shaded: painted ${rich}`);
+        assert.isBelow(light(rich), light(poor) - 150, `painted ${rich} and ${poor}`);
+        assert.equal(below(BARE)[3], 0, 'a hex without stats isn\'t shaded');
+        await shot('city-stats-one');
+        choose('tiles');
+        await until(() => layer().drawnStats.view === 'tiles', { what: 'the tiles again' });
+      });
+
+      it('the inspector hides a hex\'s stats, and its city\'s, from players; the GM still sees them', async () => {
+        await api().inspect(B, scene);
+        const box = await until(() => inspector()?.querySelector('[name="hidden"]'), { what: 'the box' });
+        assert.isFalse(box.checked);
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        await until(() => on(B)?.hidden, { what: 'the hex to be hidden' });
+        await shot('city-stats-hidden');
+        const seen = api().statView(scene, player);
+        assert.notExists(on(B, seen));
+        assert.isFalse(seen.cities.has(city));
+        assert.exists(on(A, seen), 'the others stay');
+        assert.notExists(on(B, api().statView(scene, player, 'arableCap')), 'in either view');
+        assert.include(api().buildingView(scene, player).map((b) => b.id), city, 'the city itself still shows');
+        assert.isTrue(layer().drawnStats.cities.has(city), 'the GM\'s');
+        await foundry.applications.instances.get('sacadia-hex-inspector').close();
+        assert.isNull(await api().setHexHidden({ i: 8, j: 8 }, false, scene), 'showing a hex with no data records nothing');
+        await api().setHexHidden(B, false, scene);
+        await until(() => on(B) && !on(B).hidden, { what: 'it to show again' });
+        assert.exists(on(B, api().statView(scene, player)));
+        // A city hidden as a building keeps its stats to the GM as well.
+        await api().updateBuilding(city, { hidden: true }, scene);
+        assert.isFalse(api().statView(scene, player).cities.has(city));
+        await api().updateBuilding(city, { hidden: false }, scene);
+      });
+
+      it('a township\'s stats show by its name, for the GM only', async () => {
+        const t = await api().addTownship({ name: `${PREFIX} March`, hexes: [A, C] }, scene);
+        await api().setTownshipBase(t, { prosperity: 4, complexity: 2 }, scene);
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+        await until(() => layer().drawnStats?.townships.has(t) && layer().drawnTownships.length, { what: 'the township\'s stats' });
+        assert.deepEqual(layer().drawnStats.townships.get(t), [{ key: 'prosperity', value: 4 }, { key: 'complexity', value: 2 }]);
+        assert.equal(api().statView(scene, player).townships.size, 0);
+        const named = () => panel()?.querySelector('.city-stats')?.textContent.includes(game.i18n.localize('SACADIA.City.Stat.Prosperity'));
+        await until(named, { what: 'the panel to name their symbols' });
+        await shot('city-stats-gm');
+        canvas.tokens.activate();
+        await until(() => ui.controls.control?.name === 'tokens' && panel() && !named(), { what: 'the symbols to go with the townships' });
+        await api().removeTownship(t, scene);
+      });
+
+      it('the button turns them off and on; closing the panel does too, and Escape leaves it', async () => {
+        (await until(button, { what: 'the button' })).click();
+        await until(() => layer().drawnStats === null && !panel(), { what: 'the stats to go' });
+        assert.equal(button().getAttribute('aria-pressed'), 'false');
+        button().click();
+        await until(() => layer().drawnStats?.hexes.length && panel(), { what: 'them to come back' });
+        await app().close({ closeKey: true });
+        assert.isTrue(app().rendered, 'Escape leaves it');
+        await app().close();
+        await until(() => layer().drawnStats === null, { what: 'the stats to go with the panel' });
+        assert.equal(button().getAttribute('aria-pressed'), 'false', 'the button follows');
+        assert.isFalse(ui.controls.controls.sacadiaHexes.tools.sacadiaStats.active, 'in every control');
+        await api().showStats(true);
+        await until(panel, { what: 'the panel' });
+      });
+
+      it('on a map without stats the panel goes and they stay on; asked for there, it says there are none', async () => {
+        await plain.view();
+        await until(() => canvas.ready && canvas.scene?.id === plain.id && !panel(), { timeout: 20000, what: 'the panel to go' });
+        assert.isTrue(game.settings.get('sacadia', 'cityStatsShown'));
+        await api().showStats(false);
+        await api().showStats(true);
+        const said = await until(() => panel()?.querySelector('.cs-empty'), { what: 'the panel to say so' });
+        assert.equal(said.textContent, game.i18n.localize('SACADIA.City.StatsNoneGM'));
+        await scene.view();
+        await until(() => canvas.ready && canvas.scene?.id === scene.id && panel() && !panel().querySelector('.cs-empty'), { timeout: 20000, what: 'the panel on the map' });
+      });
+
+      it('with City Building off, the stats, the panel and the button go', async () => {
+        await game.settings.set('sacadia', 'cityBuilding', false);
+        await until(() => layer().drawnStats === null && !panel() && !ui.controls.controls.tokens.tools.sacadiaStats, { what: 'them to go' });
+        assert.isTrue(game.settings.get('sacadia', 'cityStatsShown'), 'still the user\'s choice');
+        await game.settings.set('sacadia', 'cityBuilding', true);
+        await until(() => layer().drawnStats?.hexes.length && panel() && button(), { what: 'them to come back' });
+      });
+
+      it('nothing errored', () => {
+        assert.deepEqual(errors.errors, []);
+      });
+    });
     describe('City Building: townships', function () {
       this.timeout(60000);
       const fx = fixture();

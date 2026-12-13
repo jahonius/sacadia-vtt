@@ -10,12 +10,14 @@
  * inspector like a hex's properties; with Augur: Nexus, each may stand for one of its Locations (locations.mjs), whose
  * dossier then shows the city on its map. Phase 6: townships, regions an organization runs, each a record of its own with
  * its own window (township-window.mjs): its hexes are seeded from the ones the organization holds, then the GM paints more
- * or takes some out; its stats are Prosperity and complexity first. It's all off until the world setting turns it on (the
+ * or takes some out; its stats are Prosperity and complexity first. The stats show on the map (map-stats.mjs), for players
+ * too, all of them or one at a time, as each user chooses. It's all off until the world setting turns it on (the
  * GM's scene control appears then).
  *
  * Code adds properties with `game.sacadia.city.registerHexProperty(key, { label, type, base, derive, choices })`, city
  * stats with `registerCityStat` and township stats with `registerTownshipStat` (the same shape), and building types with
- * `registerBuildingType(key, { label, icon, city })`. A hex rule's `derive` gets `{ hex, base, hexes, buildings, roads,
+ * `registerBuildingType(key, { label, icon, city })`. A stat shows on the map when its definition has a `map`
+ * (`{ icon, color, shade }`). A hex rule's `derive` gets `{ hex, base, hexes, buildings, roads,
  * cities, townships, grid }`, a city stat's `{ city, base, hex, hexes, buildings, roads, cities, townships, grid }`, a
  * township stat's `{ township, base, hexes, cities, buildings, roads, grid, map }` (helpers/hexmap.mjs, hex-cities.mjs and
  * hex-townships.mjs say what each is).
@@ -27,25 +29,30 @@ import { citiesAt, cityList, cityStats, registerCityStat, unregisterCityStat } f
 import { registerTownshipStat, townshipList, townshipStats, townshipsOf, unregisterTownshipStat } from '../../helpers/hex-townships.mjs';
 import { addBuilding, addRoad, addTownship, changeTownshipHexes, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf,
   moveBuilding, pinCity, pinHex, pinTownship, placeHex, removeBuilding, removeRoad, removeTownship, resolveMapOf, roadCoursesOf, setCityBase,
-  setHexBase, setTownshipBase, unpinCity, unpinHex, unpinTownship, updateBuilding, updateTownship } from './store.mjs';
+  setHexBase, setHexHidden, setTownshipBase, unpinCity, unpinHex, unpinTownship, updateBuilding, updateTownship } from './store.mjs';
 import { HexLayer, buildingView, roadView, territoryView, townshipView } from './hex-layer.mjs';
 import { OWNER, faction, factions, loadFactions, nexusActive, registerTownshipAction } from './factions.mjs';
 import { loadLocations, location, locations, registerCityAction } from './locations.mjs';
 import { HexInspector } from './hex-inspector.mjs';
 import { TownshipWindow, seedTownship, townshipName } from './township-window.mjs';
 import { showOnMap } from './show.mjs';
+import { STATS_TOOL, chooseStats, registerStatChoices, showStats, statView, statsChoice, statsShown, statsTool, syncStatsTool } from './map-stats.mjs';
+import { StatsPanel } from './stats-panel.mjs';
 
 const loc = (k) => game.i18n.localize(k);
 
 /** The properties the designer named first. Their rules are stubs until the designer's rules arrive; the pipeline is the real one. */
 function registerFirstProperties() {
-  registerHexProperty('arableCap', { label: 'SACADIA.City.Prop.ArableCap', hint: 'SACADIA.City.Prop.ArableCapHint', min: 0 });
-  registerHexProperty('naturalDefense', { label: 'SACADIA.City.Prop.NaturalDefense', hint: 'SACADIA.City.Prop.NaturalDefenseHint', min: 0 });
+  registerHexProperty('arableCap', { label: 'SACADIA.City.Prop.ArableCap', hint: 'SACADIA.City.Prop.ArableCapHint', min: 0,
+    map: { icon: 'fa-wheat-awn', color: '#a8e05f', shade: '#2f7d1f' } });
+  registerHexProperty('naturalDefense', { label: 'SACADIA.City.Prop.NaturalDefense', hint: 'SACADIA.City.Prop.NaturalDefenseHint', min: 0,
+    map: { icon: 'fa-shield-halved', color: '#9fd0ff', shade: '#1f4f9a' } });
   // Trade access may grow with the roads through the hex (each rule sees them, with the cells they cross), but the
   // designer hasn't said how; until then the rule passes the base through.
   registerHexProperty('tradeAccess', {
     label: 'SACADIA.City.Prop.TradeAccess', hint: 'SACADIA.City.Prop.TradeAccessHint', min: 0,
     derive: ({ base }) => base,
+    map: { icon: 'fa-scale-balanced', color: '#ffd75e', shade: '#b06a00' },
   });
   // Who holds the hex: one of Augur: Nexus's organizations (its id). The GM's to set; no rule decides it yet.
   if (nexusActive()) {
@@ -65,14 +72,16 @@ function registerFirstBuildingTypes() {
 
 /** The city stats the designer named first. No rules yet: each is the GM's base until the designer's rules arrive. */
 function registerFirstCityStats() {
-  registerCityStat('pop', { label: 'SACADIA.City.Stat.Pop', hint: 'SACADIA.City.Stat.PopHint', min: 0, step: 1 });
-  registerCityStat('food', { label: 'SACADIA.City.Stat.Food', hint: 'SACADIA.City.Stat.FoodHint' });
+  registerCityStat('pop', { label: 'SACADIA.City.Stat.Pop', hint: 'SACADIA.City.Stat.PopHint', min: 0, step: 1, map: { icon: 'fa-users' } });
+  registerCityStat('food', { label: 'SACADIA.City.Stat.Food', hint: 'SACADIA.City.Stat.FoodHint', map: { icon: 'fa-utensils', color: '#ffb870' } });
 }
 
 /** The township stats the designer named first. No rules yet: each is the GM's base until the designer's rules arrive. */
 function registerFirstTownshipStats() {
-  registerTownshipStat('prosperity', { label: 'SACADIA.City.Stat.Prosperity', hint: 'SACADIA.City.Stat.ProsperityHint' });
-  registerTownshipStat('complexity', { label: 'SACADIA.City.Stat.Complexity', hint: 'SACADIA.City.Stat.ComplexityHint', min: 0 });
+  registerTownshipStat('prosperity', { label: 'SACADIA.City.Stat.Prosperity', hint: 'SACADIA.City.Stat.ProsperityHint',
+    map: { icon: 'fa-gem', color: '#ffd75e' } });
+  registerTownshipStat('complexity', { label: 'SACADIA.City.Stat.Complexity', hint: 'SACADIA.City.Stat.ComplexityHint', min: 0,
+    map: { icon: 'fa-sitemap', color: '#d8c4ff' } });
 }
 
 /** Every city, on every scene, that stands for a Nexus Location (none while City Building is off). */
@@ -134,9 +143,12 @@ async function chooseTownship(found) {
   return f ? showTownship(f.township.id, f.scene) : null;
 }
 
-/** Draw the hex layer, the inspector and the township window again (the map, the setting or an organization changed). */
+/** Draw the hex layer, the stats panel, the inspector and the township window again (the map, the setting or an organization changed). */
 function redraw(scene) {
-  if (!scene || scene === canvas.scene) canvas.sacadiaHexes?.refresh();
+  if (!scene || scene === canvas.scene) {
+    canvas.sacadiaHexes?.refresh();
+    StatsPanel.sync();
+  }
   HexInspector.refresh(scene);
   TownshipWindow.refresh(scene);
 }
@@ -159,6 +171,17 @@ export function registerCityBuilding() {
       redraw();
     },
   });
+  // The stats went on or off, or another view was chosen: this user's map, panel and button follow.
+  registerStatChoices(() => {
+    syncStatsTool();
+    canvas.sacadiaHexes?.refresh();
+    StatsPanel.sync({ asked: statsShown() });
+  });
+  // Everyone's button, with the tokens' tools (the GM's City Building control has it too).
+  Hooks.on('getSceneControlButtons', (controls) => {
+    if (controls.tokens?.tools && game.settings.get('sacadia', 'cityBuilding')) controls.tokens.tools[STATS_TOOL] = statsTool(20);
+  });
+  Hooks.on('canvasReady', () => { StatsPanel.sync(); });
   CONFIG.Canvas.layers.sacadiaHexes = { layerClass: HexLayer, group: 'interface' };
   registerFirstProperties();
   registerFirstBuildingTypes();
@@ -178,6 +201,13 @@ export function registerCityBuilding() {
     setHexBase: (offset, values, scene = canvas.scene) => setHexBase(scene, offset, values),
     pinHex: (offset, key, value, scene = canvas.scene) => pinHex(scene, offset, key, value),
     unpinHex: (offset, key, scene = canvas.scene) => unpinHex(scene, offset, key),
+    /** Hide a hex's stats from players on the map (and those of the cities in it), or show them. */
+    setHexHidden: (offset, hidden, scene = canvas.scene) => setHexHidden(scene, offset, hidden),
+    /** What a user sees of the stats on the map, in a view: 'tiles' for all of them, or one hex stat's key. */
+    statView: (scene = canvas.scene, user = game.user, view = statsChoice()) => statView(scene, user, view),
+    /** Turn this user's stats on the map on or off, and choose the view. */
+    showStats: (on = true) => showStats(on),
+    chooseStats: (view) => chooseStats(view),
     configureHexGrid: (config, scene = canvas.scene) => configureHexGrid(scene, config),
     inspect: (offset, scene = canvas.scene) => HexInspector.open(scene, offset),
     /** Augur: Nexus's organizations ({ id, name, color, visible }), and one by id. */

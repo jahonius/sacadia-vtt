@@ -1,7 +1,7 @@
 /**
  * City Building: the hex inspector, the GM's window on one hex (opened by clicking a hex on the hex layer). For each
  * registered property it shows the base (the GM's to set), the value its rule derives, and a pin that overrides the derived
- * value. Below them, the hex's buildings (phase 3): each one's type, name and whether players see it, and a row to add
+ * value. A box hides the hex's stats from players on the map. Below them, the hex's buildings (phase 3): each one's type, name and whether players see it, and a row to add
  * one. Under a city (phase 5), its stats (base, derived and pin, as for the hex) and, with Augur: Nexus, the Location it
  * stands for. Then the roads that cross the hex (phase 4), each to be removed (the road tool lays them), and the townships
  * it's in (phase 6), to open or leave, with a way to put it in another or start one. One inspector follows the selected
@@ -14,7 +14,7 @@ import { crosses, roadsOf } from '../../helpers/hex-roads.mjs';
 import { cityStats, isCity } from '../../helpers/hex-cities.mjs';
 import { townshipList } from '../../helpers/hex-townships.mjs';
 import { addBuilding, addTownship, changeTownshipHexes, heldHexes, hexMapOf, hexRecordAt, linkCity, pinCity, pinHex, removeBuilding, removeRoad,
-  resolveMapOf, setCityBase, setHexBase, unpinCity, unpinHex, updateBuilding } from './store.mjs';
+  resolveMapOf, setCityBase, setHexBase, setHexHidden, unpinCity, unpinHex, updateBuilding } from './store.mjs';
 import { OWNER, faction } from './factions.mjs';
 import { TownshipWindow, seedTownship, townshipName } from './township-window.mjs';
 import { createLocation, location, locations, locationsReady, openLocation } from './locations.mjs';
@@ -136,6 +136,7 @@ export class HexInspector extends HandlebarsApplicationMixin(ApplicationV2) {
       pin: (key, value) => pinHex(scene, offset, key, value),
       unpin: (key) => unpinHex(scene, offset, key),
     });
+    if (data.hidden !== undefined) await setHexHidden(scene, offset, data.hidden);
     for (const b of buildings) {
       const d = data.buildings?.[b.id];
       if (!d) continue;

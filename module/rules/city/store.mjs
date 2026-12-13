@@ -165,6 +165,19 @@ export async function unpinHex(scene, offset, key) {
 }
 
 /**
+ * Hide the stats of the hex in a cell from players on the map (and those of the cities in it), or show them; hiding places
+ * the hex if need be. Returns its id (null for a cell with no data that's left as it is).
+ */
+export async function setHexHidden(scene, offset, hidden) {
+  assertGM();
+  const held = hexIdAt(scene, offset);
+  if (!!(held && hexMapOf(scene).hexes[held]?.hidden) === !!hidden) return held;
+  const id = held ?? await placeHex(scene, offset);
+  await scene.update({ [`${ROOT}.hexes.${id}.hidden`]: !!hidden });
+  return id;
+}
+
+/**
  * Change the overlay grid of a scene whose own grid isn't hexagonal (`{ size, columns, even }`), re-placing every hex in
  * the cell under its old centre (helpers/hexmap.mjs remapHexes). Returns the ids left without a cell; their data is kept.
  */
