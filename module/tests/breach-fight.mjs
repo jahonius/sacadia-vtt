@@ -238,12 +238,15 @@ export function registerBreachFight(quench) {
         assert.deepEqual(combat.turns.map((c) => c.actor.name), ['Selthimor', 'Chunrudar', 'Honnasusara', 'Manchuthara', 'Wanabbul the Vast'], 'the turn order');
         assert.equal(sel.system.ap.value, 3);
         for (const a of [sel, chu, hon, man]) assert.ok(a.statuses.has('height'), `${a.name} has Height`);
+        for (const a of [sel, chu, hon, man]) assert.equal(a.effects.find((e) => e.statuses.has('height'))?.showIcon, CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS, `${a.name}'s token shows Height`);
         assert.equal(hp(wan), 600);
       });
 
-      it("the Wall Ballista hits at its own +8 for 8D10, and the damage waits for the GM's button", async () => {
+      it("the Wall Ballista hits at its own +8 with the wall's Height for 8D10, and the damage waits for the GM's button", async () => {
+        assert.ok(ballista.statuses.has('height'), 'the engine on the wall has Height from the start');
+        assert.equal(ballista.effects.find((e) => e.statuses.has('height'))?.showIcon, CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS, 'and its token shows it');
         const r = await attack(ballista, 'Fire the Ballista', ['Wanabbul the Vast'], { d20: 15 });
-        assert.equal(r.toHit.dice[0].number, 1, `one d20: the engine has no Height of its own (${r.toHit.formula})`);
+        assert.equal(r.toHit.dice[0].number, 2, `two d20s, the higher kept: Height's 1X advantage (${r.toHit.formula})`);
         assert.equal(r.toHit.total, 23, `1D20 (15) + 8 (${r.toHit.formula})`);
         assert.deepEqual(r.damage.dice, { 10: 8 }, `8D10 (${r.damage.formula})`);
         assert.equal(r.damage.total, 40, 'eight 5s');
@@ -463,15 +466,24 @@ export function registerBreachFight(quench) {
         assert.equal(hon.system.reaction.value, 0, 'her reaction is spent');
       });
 
-      it("Stomp and Grab against Medium heroes: three sizes bigger, his Prone and Pin can't be resisted (3X disadvantage fails every check)", async () => {
-        // Stomp: a Power Check or Prone.
+      it('Stomp and Grab against Medium heroes: three sizes bigger is 3X disadvantage, so three more checks are rolled and the highest three removed (p.258)', async () => {
+        // Stomp: a Power Check or Prone, for the two heroes it was used on.
         let since = await use(wan, 'Stomp', ['Selthimor', 'Chunrudar']);
-        const stomp = await rollsCheck(since, 'Selthimor', 20);
+        const stomp = await rollsCheck(since, 'Selthimor', 2);
         assert.equal(Number(stomp.button.dataset.dc), 17, "Wanabbul's Check DC");
-        await until(() => sel.statuses.has('prone'), { what: `Selthimor Prone, even on a 20 (${text(stomp.card.content).slice(0, 200)})` });
-        // Grab: Finesse Checks against 3 Pin, once a combat.
+        assert.equal(stomp.button.dataset.targets.split(',').length, 2, 'the card names the two heroes it is for');
+        assert.equal(stomp.card.rolls[0].dice[0].number, 4, `one check, and three more for his size (${text(stomp.card.content).slice(0, 200)})`);
+        await until(() => sel.statuses.has('prone'), { what: `Selthimor Prone on four 2s (${text(stomp.card.content).slice(0, 200)})` });
+        assert.equal(stomp.card.flags.sacadia?.saveOf?.saver ?? sel.uuid, sel.uuid, 'the roll is recorded as his');
+        // It can be resisted: the lowest of the four counts, so four 20s pass.
+        const stood = await rollsCheck(since, 'Chunrudar', 20);
+        assert.equal(stood.card.rolls[0].dice[0].number, 4);
+        await sleep(300);
+        assert.notOk(chu.statuses.has('prone'), `Chunrudar stays up on four 20s (${text(stood.card.content).slice(0, 200)})`);
+        // Grab: Finesse Checks against 3 Pin, once a combat. Six dice, and the worst three count.
         since = await use(wan, 'Grab', ['Chunrudar']);
-        await rollsCheck(since, 'Chunrudar', 20);
+        const grab = await rollsCheck(since, 'Chunrudar', 2);
+        assert.equal(grab.card.rolls[0].dice[0].number, 6, `three checks, and three more (${text(grab.card.content).slice(0, 200)})`);
         await until(() => cond(chu, 'pinned') === 3, { what: `Pin 3 on Chunrudar (has ${cond(chu, 'pinned')})` });
         assert.equal(wan.getFlag('sacadia', 'uses')?.combat?.breach_wanabbul_grab, 1, 'Grab is counted: once a combat');
       });

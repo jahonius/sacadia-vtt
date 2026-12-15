@@ -44,6 +44,8 @@ For each day:
    - **Supply:** the party eats 1 food and 1 water a day, each set of mounts as much again, one more each when pushing it, and no water along fresh water (p.287).
 3. **Watch the day.** With Indy Route, the day's leg draws in red and the party token rides it. The leg stays on the map as a tile, so the journey so far shows. The day posts to chat: the hexes, the supply eaten and left, the sightlines, the Check DC, and the hexes still to go. The world's clock moves on a day too, for anything that keeps time by it (a calendar module, say).
 
+**The last day.** When the party reaches the end of the route, the day's card is followed by an **Arrived** card: the days on the road, that the journey is over, and the scene that comes next ({{scene:chunis-wall}}), with a button for you that activates it. The ledger then shows the journey as over and **Travel Day** is switched off, so a stray press costs no food and no day.
+
 **Undo** takes back the last day: its line, the token's move, the supply and the day on the clock. **Start Over** takes back the whole journey.
 
 **Supply runs short on foot.** A traveller on foot carries only 5 supply, and the walk takes about nine days. Buy more at Valli Falls or Low Ballom (25 sc a supply, p.287): raise Food and Water in the ledger. Or let the players feel the road.
@@ -52,7 +54,7 @@ For each day:
 
 **Other journeys.** Draw a route with Indy Route's Route Manager (in the Drawing tools), then pick it in the ledger with a party token on the map. The ledger keeps its journey on the scene, so it picks up where it left off.
 
-When the party arrives, click the **Chuni's Wall** site (or activate {{scene:chunis-wall}} without Nexus), then carry on with **Setting up** on the {{page:gm/overview}} page.
+When the party arrives, press **Activate Chuni's Wall** on the Arrived card (or click the **Chuni's Wall** site in Nexus), then carry on with **Setting up** on the {{page:gm/overview}} page.
 
 ## In the Nexus
 

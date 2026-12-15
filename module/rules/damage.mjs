@@ -163,7 +163,7 @@ export function stripDamage(content) {
 /**
  * GM-only HP controls for a resolved hit: three buttons that *set* the target's Health to an
  * absolute value (snapshotted from the pre-damage HP, so clicking is idempotent and switching
- * between them is safe) — soak DR, ignore DR (for attacks that bypass it), or undo. The DR outcome
+ * between them is safe) — Apply (after DR), No DR (for attacks that bypass it), or Undo. The DR outcome
  * is flagged `applied` when auto-apply already used it.
  * @returns {string} HTML
  */
@@ -174,12 +174,12 @@ export function hpControls(targetUuid, { applied, raw, drPools, fullPools, hpBef
   // Each button sets both real HP and temp HP absolutely (idempotent). A "→ hp (t:temp)" suffix shows the
   // remaining temp buffer only when there was one, so non-temp targets read exactly as before.
   const show = (p) => `${p.value}${tempBefore ? ` (${t('Temp')}:${p.temp})` : ''}`;
-  const btn = (p, label, cls = '') =>
-    `<button type="button" data-action="applyHp" data-target="${targetUuid}"${atk} data-hp="${p.value}" data-temp="${p.temp}" class="${cls}">${label}</button>`;
+  const btn = (p, label, cls = '', tip = '') =>
+    `<button type="button" data-action="applyHp" data-target="${targetUuid}"${atk} data-hp="${p.value}" data-temp="${p.temp}" class="${cls}"${tip ? ` data-tooltip="${foundry.utils.escapeHTML(t(tip))}"` : ''}>${label}</button>`;
   return '<div class="hp-controls">'
-    + btn(drPools, `${t('ApplyDr')} ${applied} → ${show(drPools)}`, autoApply ? 'applied' : '')
-    + btn(fullPools, `${t('ApplyNoDr')} ${raw} → ${show(fullPools)}`)
-    + btn({ value: hpBefore, temp: tempBefore }, `${t('Undo')} → ${show({ value: hpBefore, temp: tempBefore })}`, 'undo')
+    + btn(drPools, `${t('ApplyDr')} ${applied} → ${show(drPools)}`, autoApply ? 'applied' : '', 'ApplyDrTip')
+    + btn(fullPools, `${t('ApplyNoDr')} ${raw} → ${show(fullPools)}`, '', 'ApplyNoDrTip')
+    + btn({ value: hpBefore, temp: tempBefore }, `${t('Undo')} → ${show({ value: hpBefore, temp: tempBefore })}`, 'undo', 'UndoHpTip')
     + (canMarkDead ? `<button type="button" data-action="markDead" data-target="${targetUuid}"${atk} class="mark-dead">${t('MarkDead')}</button>` : '')
     + '</div>';
 }

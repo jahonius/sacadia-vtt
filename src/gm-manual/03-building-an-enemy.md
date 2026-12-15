@@ -58,8 +58,9 @@ Pasting again updates the numbers and **adds** the abilities again. Delete the o
 | **AP** (Abilities tab) | The number after the slash is its AP each turn. |
 
 **Size is worth a second look.** A creature three sizes above the heroes gives them 3X disadvantage against its physical
-effects, so three levels of Pin or a Prone can't be resisted at all, even on a 20. Give a Gigantic creature those
-abilities sparingly, or limit them.
+effects: they roll three extra checks and the three highest are removed (p.258). A Prone from it is resisted only when
+all four dice pass, and most of three levels of Pin will land. Give a Gigantic creature those abilities sparingly, or
+limit them.
 
 ## How strong should it be?
 

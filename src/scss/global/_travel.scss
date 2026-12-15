@@ -21,6 +21,9 @@
     &.check { flex-direction: row; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0; font-size: 0.85rem; font-weight: 400; color: var(--sac-text); }
   }
   .tl-hint { margin: 0.4rem 0 0; font-size: 0.75rem; color: var(--sac-dim); &.warn { color: var(--sac-blood); } }
+  // The journey is over: said above the buttons, where Travel Day is now switched off.
+  .tl-arrived { margin: 0; padding: 0.35rem 0.55rem; border: 1px solid var(--sac-gold); border-radius: 0.3rem; background: rgba(212, 165, 60, 0.12);
+    font-size: 0.85rem; color: var(--sac-gold-hi); i { margin-right: 0.3rem; color: var(--sac-gold); } }
   .warn { color: var(--sac-blood); }
 
   .tl-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.8rem; margin-top: 0.55rem; padding: 0.4rem 0.55rem;

@@ -556,6 +556,8 @@ function basicToItem(b) {
       meta: { profession: '', subpath: 'basic', prerequisite: '' },
       activities: b.activities ?? [],
       modifiers: MODIFIER_OVERRIDES[b.id] ?? [],
+      // A reaction that answers a move (its window in flags.moveWindow) is offered when one fits (sacadia.mjs).
+      ...(b.flags?.moveWindow ? { reactionTrigger: 'move' } : {}),
       ...(b.grant ? { grant: b.grant } : {}),
       // Rend Armor: "rend 1 armor (PD, MD, or TD — your choice)".
       ...(CHOICE_OVERRIDES[b.id] ? { choice: CHOICE_OVERRIDES[b.id] } : {}),

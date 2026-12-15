@@ -1149,15 +1149,20 @@ export function registerCity(quench) {
         await fx.cleanup();
       });
 
-      it('the button is with the tokens\' tools, for everyone, and with the GM\'s; the panel waits for a map with stats', async () => {
-        const { controls } = ui.controls;
-        assert.isTrue(controls.tokens.tools.sacadiaStats.toggle);
-        assert.notStrictEqual(controls.tokens.tools.sacadiaStats.visible, false);
-        assert.exists(controls.sacadiaHexes.tools.sacadiaStats);
-        assert.equal((await until(button, { what: 'the button' })).getAttribute('aria-pressed'), 'true');
+      it('the button comes with the map\'s first hex: with the tokens\' tools, for everyone, and with the GM\'s; the panel waits for stats', async () => {
+        // No hex here yet: only Inspect, which starts a map. The road and township tools and the button need one.
+        assert.notExists(ui.controls.controls.tokens.tools.sacadiaStats, 'no map, no button');
+        assert.sameMembers(Object.keys(ui.controls.controls.sacadiaHexes.tools), ['inspect']);
+        assert.notExists(button());
         assert.lengthOf(layer().drawnStats.hexes, 0);
         assert.notExists(panel(), 'no stats here yet');
         await api().setHexBase(A, { arableCap: 4, naturalDefense: 1 }, scene);
+        assert.equal((await until(button, { what: 'the button, with the first hex' })).getAttribute('aria-pressed'), 'true');
+        const { controls } = ui.controls;
+        assert.isTrue(controls.tokens.tools.sacadiaStats.toggle);
+        assert.notStrictEqual(controls.tokens.tools.sacadiaStats.visible, false);
+        assert.sameMembers(Object.keys(controls.sacadiaHexes.tools), ['inspect', 'road', 'township', 'sacadiaStats']);
+        assert.equal(ui.controls.control?.name, 'tokens', 'and the GM stays on the tool they had');
         await until(panel, { what: 'the panel to open with the first stats' });
       });
 
@@ -1282,6 +1287,7 @@ export function registerCity(quench) {
         await plain.view();
         await until(() => canvas.ready && canvas.scene?.id === plain.id && !panel(), { timeout: 20000, what: 'the panel to go' });
         assert.isTrue(game.settings.get('sacadia', 'cityStatsShown'));
+        assert.notExists(button(), 'and no button where there is no map');
         await api().showStats(false);
         await api().showStats(true);
         const said = await until(() => panel()?.querySelector('.cs-empty'), { what: 'the panel to say so' });

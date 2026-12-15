@@ -251,6 +251,32 @@ export function registerFlows(quench) {
         assert.deepEqual([...fighter.system.armedBoosts], []);
       });
 
+      it('an attack with nothing targeted says so, to the roller and on the card, and asks the GM for nothing', async () => {
+        target();
+        const said = [];
+        const warn = ui.notifications.warn;
+        ui.notifications.warn = (message, options) => { said.push(String(message)); return warn.call(ui.notifications, message, options); };
+        const since = Date.now();
+        try { await fighter.sheet.useAbility(attack); } finally { ui.notifications.warn = warn; }
+        const card = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /card-notarget/.test(m.content)),
+          { what: 'the card with its no-target line' });
+        assert.ok(said.some((s) => /nothing is targeted/.test(s)), `the roller is warned (${said.join(' | ') || 'nothing said'})`);
+        assert.equal(card.flags?.sacadia?.attack, undefined, 'no attack is sent to the GM to resolve');
+        assert.ok(card.rolls.length > 0, 'the roll is still posted');
+      });
+
+      it("a Boost's hotbar macro arms it as a click on its card does, posts no card, and a second press disarms it", async () => {
+        const glide = fighter.items.find((i) => i.flags?.sacadia?.catalogId === 'bd_whisperglide') ?? (await give(fighter, 'bd_whisperglide'))[0];
+        await fighter.update({ 'system.armedBoosts': [], 'system.boostsUsed': [] });
+        const since = Date.now();
+        game.sacadia.rollItemMacro(glide.uuid);
+        await until(() => fighter.system.armedBoosts.includes('bd_whisperglide'), { what: 'the macro to arm the Boost' });
+        await sleep(300);
+        assert.equal(game.messages.contents.filter((m) => (m.timestamp ?? 0) >= since).length, 0, 'no card is posted');
+        game.sacadia.rollItemMacro(glide.uuid);
+        await until(() => !fighter.system.armedBoosts.includes('bd_whisperglide'), { what: 'a second press to disarm it' });
+      });
+
       it('a no-roll effect gives the target its condition through the GM', async () => {
         const [sluggish] = await give(fighter, 'that_sluggish_feeling');
         await fighter.update({ 'system.reaction.value': 1 });
@@ -274,6 +300,53 @@ export function registerFlows(quench) {
         await until(() => oracle.statuses.has('insane'), { what: 'Insanity' });
         await oracle.update({ 'system.conditions.madness.value': 0 });
         await until(() => !oracle.statuses.has('insane') && oracle.system.conditions.fatigue.value > 0, { what: 'Insanity to end with Fatigue' });
+      });
+
+      // Last in the batch: it starts a combat and walks the Blocker about.
+      it("an enemy's move is counted in feet, undone with Foundry's undo, and reminds the creature beside it of the basic reactions it opens, and of none when it opens none", async () => {
+        if (!fighter.items.some((i) => i.flags?.sacadia?.catalogId === 'basic_reaction_attack')) await give(fighter, 'basic_dont_leave', 'basic_reaction_attack', 'basic_ticket_to_enter');
+        const basics = fighter.items.filter((i) => ['basic_dont_leave', 'basic_reaction_attack', 'basic_ticket_to_enter'].includes(i.flags?.sacadia?.catalogId));
+        assert.deepEqual(basics.map((i) => [i.system.reactionTrigger, i.flags.sacadia.moveWindow]).sort(), [['move', 'enter10'], ['move', 'leave'], ['move', 'within']],
+          'the basic reactions carry the move they answer');
+        const combat = fx.track(await Combat.create({ scene: canvas.scene.id, active: true }));
+        await combat.createEmbeddedDocuments('Combatant', [{ tokenId: tok.fighter.id, sceneId: canvas.scene.id, actorId: fighter.id }]);
+        await combat.startCombat();
+        await until(() => game.combat?.started, { what: 'the combat' });
+        await fighter.update({ 'system.reaction.value': 1 });
+        const home = { x: tok.blocker.x, y: tok.blocker.y };
+        const size = canvas.grid.size;
+        /** Move the Blocker to a square (in squares from the Fighter) and return the reactions the Fighter is reminded of. */
+        const step = async (dx, dy) => {
+          const since = Date.now();
+          await tok.blocker.update({ x: tok.fighter.x + dx * size, y: tok.fighter.y + dy * size });
+          await sleep(700);
+          // Only the basic reactions: one a profession gave the Fighter earlier in this batch is offered on any move nearby.
+          const basic = new Set(fighter.items.filter((i) => i.flags?.sacadia?.moveWindow).map((i) => i.name));
+          return game.messages.contents.filter((m) => (m.timestamp ?? 0) >= since && /reaction-prompt/.test(m.content))
+            .flatMap((m) => [...m.content.matchAll(/class="reaction-opt">([^<]+)</g)].map((x) => x[1])).filter((n) => basic.has(n)).sort();
+        };
+        const counted = () => actors.blocker.system.combatState?.movedFeet ?? 0;
+        try {
+          await tok.blocker.update({ x: tok.fighter.x + size, y: tok.fighter.y });
+          await sleep(300);
+          const feet = counted();
+          assert.deepEqual(await step(1, 1), ["Don't Leave"], 'a step that stays beside the Fighter: a move within a short weapon\'s range');
+          assert.deepEqual(await step(3, 1), ["Don't Leave", 'Reaction Attack'], 'out of reach');
+          assert.deepEqual(await step(2, 1), [], 'from 15ft to 10ft: a dagger has no Ticket to Enter');
+          assert.deepEqual(await step(3, 1), [], 'and away again, from outside reach');
+          // Four moves of 5, 10, 5 and 5ft, each counted from Foundry's own measure of it; its undo gives the last one back.
+          await until(() => counted() === feet + 25, { what: `the Blocker's 25ft to be counted (${counted() - feet})` });
+          await canvas.tokens.undoHistory();
+          await until(() => tok.blocker._source.x === tok.fighter.x + 2 * size && counted() === feet + 20, { what: `the undone 5ft to come off (${counted() - feet})` });
+          await sleep(700);
+          // An ally of the Fighter's walking off is no one's opportunity.
+          await tok.blocker.update({ disposition: 1, x: tok.fighter.x + size, y: tok.fighter.y });
+          await sleep(300);
+          assert.deepEqual(await step(3, 0), [], 'an ally leaving');
+        } finally {
+          await tok.blocker.update({ disposition: -1, ...home });
+          await combat.delete();
+        }
       });
     });
   }, { displayName: 'Sacadia: reactions, Boosts, effects, kills, Insanity' });

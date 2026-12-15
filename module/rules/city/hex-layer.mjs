@@ -17,7 +17,7 @@ import { makeRoom, mapStats } from '../../helpers/hex-stats.mjs';
 import { cityStats } from '../../helpers/hex-cities.mjs';
 import { dashes } from '../../helpers/hex-roads.mjs';
 import { townshipList, townshipStats } from '../../helpers/hex-townships.mjs';
-import { addRoad, changeTownshipHexes, hexGridOf, hexIdAt, hexMapOf, mapContextOf, roadCoursesOf } from './store.mjs';
+import { addRoad, changeTownshipHexes, hasHexMap, hexGridOf, hexIdAt, hexMapOf, mapContextOf, roadCoursesOf } from './store.mjs';
 import { OWNER, faction } from './factions.mjs';
 import { STATS_TOOL, StatPainter, statView, statsShown, statsTool } from './map-stats.mjs';
 import { HexInspector } from './hex-inspector.mjs';
@@ -172,9 +172,13 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     return foundry.utils.mergeObject(super.layerOptions, { name: 'sacadiaHexes', zIndex: 150 });
   }
 
-  /** The GM's control, when City Building is on in this world. */
+  /**
+   * The GM's control, when City Building is on in this world. Inspect is always there: clicking a cell with it starts a
+   * map. The road and township tools and the stats button need a map, and show once the scene has one.
+   */
   static prepareSceneControls() {
     if (!game.user.isGM || !game.settings.get('sacadia', 'cityBuilding')) return null;
+    const mapped = hasHexMap(canvas?.scene);
     return {
       name: 'sacadiaHexes',
       order: 20,
@@ -185,11 +189,13 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       activeTool: 'inspect',
       tools: {
         inspect: { name: 'inspect', order: 1, title: 'SACADIA.City.Inspect', icon: 'fa-solid fa-magnifying-glass-location' },
-        road: { name: 'road', order: 2, title: 'SACADIA.City.RoadTool', icon: 'fa-solid fa-route',
-          onChange: (event, active) => { if (!active) canvas.sacadiaHexes?.cancelRoad(); } },
-        township: { name: 'township', order: 3, title: 'SACADIA.City.TownshipTool', icon: 'fa-solid fa-paintbrush',
-          onChange: (event, active) => canvas.sacadiaHexes?._onTownshipTool(active) },
-        [STATS_TOOL]: statsTool(4),
+        ...(mapped ? {
+          road: { name: 'road', order: 2, title: 'SACADIA.City.RoadTool', icon: 'fa-solid fa-route',
+            onChange: (event, active) => { if (!active) canvas.sacadiaHexes?.cancelRoad(); } },
+          township: { name: 'township', order: 3, title: 'SACADIA.City.TownshipTool', icon: 'fa-solid fa-paintbrush',
+            onChange: (event, active) => canvas.sacadiaHexes?._onTownshipTool(active) },
+          [STATS_TOOL]: statsTool(4),
+        } : {}),
       },
     };
   }

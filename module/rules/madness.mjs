@@ -4,6 +4,7 @@
 import { actorCheckDc } from './damage.mjs';
 import { applyConditionDeltas } from '../helpers/conditions.mjs';
 import { confirmWarn, ownsAbility } from '../helpers/actor-utils.mjs';
+import { forCreatures } from '../helpers/save-targets.mjs';
 import { postRollCard } from '../helpers/chat-cards.mjs';
 import { replaceWith } from '../helpers/update-ops.mjs';
 import { syncFocus } from '../helpers/focus.mjs';
@@ -33,7 +34,7 @@ export async function soulbindingBreak(actor) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), rolls: [r],
       content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Madness.SoulbindingBreak', { name: t.name })}`
         + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="wiles" data-dc="${dc}" data-damage="${r.total}" data-onsuccess="none"`
-        + ` data-casterpc="${actor.type === 'character' ? 1 : 0}" data-caster="${actor.uuid}">`
+        + ` data-casterpc="${actor.type === 'character' ? 1 : 0}" data-caster="${actor.uuid}"${forCreatures(u)}>`
         + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · Wiles)</button></div></div>` });
   }
 }

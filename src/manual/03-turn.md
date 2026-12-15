@@ -33,6 +33,10 @@ Make Trait Check, and so on) spend AP and limbs for actions that aren't abilitie
 **Kick**, **Rend Armor**, **Help**) uses your own ability of that name, the same as clicking its card: it rolls and
 pays once. With more than one weapon at hand, Attack asks which attack to make.
 
+Each button exhausts the limb the rulebook prints beside the action (pp.237–239): **Move** and **Kick** use Legs;
+**Climb**, **Drop**, **Disengage**, **Switch Item**, **Steady**, **Hide**, **Help** and **Make Trait Check** use Body,
+so a second one of those in a turn costs +1 AP; the two Boosts, **5ft Adjust** and **Hurdle**, exhaust nothing.
+
 The abilities are listed in the order you reach for them: **Active**, **Reactions & Boosts**, **Lore**, **Basic
 Actions & Reactions**, then **Passive**. Click a heading (or the Basic Actions heading) to fold that section away;
 the sheet remembers it for that character in your browser.
@@ -70,12 +74,22 @@ Close Quarter allow one on certain reactions, and Boosted Attack / Boost Stack a
 divine-weapon attack. If more Boosts are armed than the action allows, you choose which to spend. A
 Boost whose condition isn't met stays armed.
 
+A Boost dragged to your macro bar arms the same way: press its macro to arm it, and again to disarm it. A
+note says which, and nothing is posted to chat until the action it rides.
+
 ## Reactions
 
 You have one reaction per round, shown as pips in the header. Some abilities give you more. When a
 reaction becomes possible (an ally is hit, an enemy moves next to you, an attack is about to land on
 you), the system whispers you a reminder or shows buttons on the GM's resolution card.
 Reaction-tagged abilities spend your reaction when you use them.
+
+When an enemy moves in combat, the basic reactions are offered to whoever could take them, from where the
+move started and ended: **Don't Leave** when the enemy was within 5ft of you, **Reaction Attack** when it left
+your melee weapon's reach, **Ticket to Enter** when it came within 10ft of your long weapon, **Base Clobber**
+when it closed to 5ft of your ranged weapon, and **Grab** when it moved off from 5ft while you're Steadied. Your allies' moves offer none.
+The reminder reads only where the move began and ended, so a path that dips in and out of reach is yours to
+call.
 
 ## Focus
 

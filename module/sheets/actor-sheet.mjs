@@ -21,7 +21,7 @@ import { promptCheckSpends } from '../helpers/conditions.mjs';
 import { gearId, confirmWarn } from '../helpers/actor-utils.mjs';
 import { REND_KEYS } from '../helpers/rend.mjs';
 import { advantageText, cardHead, postRollCard, signed, traitEmblem } from '../helpers/chat-cards.mjs';
-import { standingAdvantage, traitBonusParts } from '../helpers/roll-breakdown.mjs';
+import { mergeReceipts, standingAdvantage, traitBonusParts } from '../helpers/roll-breakdown.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
 import { ancestryOf, cultureOf, originChoices, setOrigin } from '../rules/identity.mjs';
 
@@ -1252,9 +1252,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     event.preventDefault();
     const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
     if (!item) return;
-    // A boost isn't rolled — clicking it arms/disarms it for the next matching action.
-    if (item.system.boost?.appliesTo?.kind) return this.#toggleBoost(item);
-    return this.#use.useAbility(item);
+    return this.activate(item);
   }
 
   /** Arm/disarm a boost ability (toggle its catalogId in `system.armedBoosts`). */
@@ -1264,26 +1262,47 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     if (item) return this.#toggleBoost(item);
   }
 
-  /** Toggle a boost's armed state. */
-  async #toggleBoost(item) {
+  /**
+   * Toggle a boost's armed state. `say`: tell the user which way it went (a hotbar macro, where no sheet shows it).
+   * @returns {Promise<boolean|undefined>} whether it is armed now; undefined when nothing changed.
+   */
+  async #toggleBoost(item, { say = false } = {}) {
     const cid = item.flags?.sacadia?.catalogId;
-    if (!cid) return;
+    if (!cid) return undefined;
     const armed = new Set(this.actor.system.armedBoosts ?? []);
-    if (armed.has(cid)) armed.delete(cid);
+    const arming = !armed.has(cid);
+    if (!arming) armed.delete(cid);
     else {
       // A `once`-per-turn boost can't be re-armed after it's been consumed this turn.
       if (item.system.boost?.once && (this.actor.system.boostsUsed ?? []).includes(cid)) {
-        return ui.notifications.warn(game.i18n.format('SACADIA.Boost.AlreadyUsed', { name: item.name }));
+        ui.notifications.warn(game.i18n.format('SACADIA.Boost.AlreadyUsed', { name: item.name }));
+        return undefined;
       }
       armed.add(cid);
     }
     await this.actor.update({ 'system.armedBoosts': Array.from(armed) });
+    if (say) ui.notifications.info(game.i18n.format(arming ? 'SACADIA.Boost.ArmedNote' : 'SACADIA.Boost.DisarmedNote', { name: item.name, actor: this.actor.name }));
+    return arming;
   }
 
   /**
-   * Public entry point to activate an ability from outside the sheet — e.g. a hotbar macro. Runs the
-   * full flow (AP/limb costs, advantage prompt, attack + damage rolls, the rich chat card) and does
-   * NOT require the sheet to be open. Prompts surface as their own dialogs.
+   * What clicking an ability's card does, from outside the sheet (a hotbar macro): a Boost that rides another action is
+   * armed or disarmed for the next matching one, with a note saying which, since no sheet may be open to show it;
+   * anything else is used in full ({@link useAbility}).
+   * @param {Item} item  An `ability` Item owned by this sheet's actor.
+   * @param {object} [o]
+   * @param {boolean} [o.say]  Say which way a Boost went (the sheet's own click doesn't: its card shows it).
+   */
+  async activate(item, { say = false } = {}) {
+    // A boost isn't rolled — clicking it arms/disarms it for the next matching action.
+    if (item.system.boost?.appliesTo?.kind) return this.#toggleBoost(item, { say });
+    return this.#use.useAbility(item);
+  }
+
+  /**
+   * Use an ability from outside the sheet. Runs the full flow (AP/limb costs, advantage prompt, attack + damage
+   * rolls, the rich chat card) and does NOT require the sheet to be open. Prompts surface as their own dialogs.
+   * A Boost used this way posts its card and arms nothing: a hotbar macro goes through {@link activate}.
    * @param {Item} item  An `ability` Item owned by this sheet's actor.
    */
   async useAbility(item) {
@@ -1475,8 +1494,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * Roll-preview tooltip (HTML for `data-tooltip-html`) for an ability's Use button: the to-hit and
    * damage formulas exactly as the chat card will roll them — `@refs` and formula counts folded to
    * concrete numbers (so `ceil(@proficiency/2)d8` reads `1d8`), the target defense, any standing
-   * advantage/disadvantage, and the self-scoped conditional modifiers that ride along. Self-only:
-   * target-contextual modifiers need a target, so they surface on the card at roll time, not here.
+   * advantage/disadvantage, and the self-scoped conditional modifiers that ride along, with those that read only the
+   * weapon the attack uses (Bigger Stones). Self-only: target-contextual modifiers need a target, so they surface on
+   * the card at roll time, not here.
    * @returns {string} tooltip HTML, or '' when the ability makes no roll.
    */
   #abilityRollTip(item, weapon) {
@@ -1500,15 +1520,19 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     // Resolve @refs to their numeric value for display, leaving dice untouched.
     const disp = (f) => esc(String(f).replace(/@([\w.]+)/g, (_, r) => String(Number(numbers[r] ?? 0))));
     const rows = [];
+    const weaponNotes = []; // what the attack's weapon adds (a die-step for a picked weapon type …)
 
     for (const act of activities) {
       const category = act.type === 'attack' ? act.attack.category : '';
-      const flatToHit = (bonuses.toHit?.all ?? 0) + (category ? (bonuses.toHit?.[category] ?? 0) : 0) + abilityToHit;
-      const flatDamage = (bonuses.damage?.all ?? 0) + (category ? (bonuses.damage?.[category] ?? 0) : 0) + abilityDamage;
+      const wmod = act.type === 'attack' && weapon ? this.#use.weaponBoundModifiers(weapon, numbers, category, catalogId) : null;
+      if (wmod) weaponNotes.push(...wmod.notes.filter((n) => ['toHit', 'damage', 'damageDice', 'dieStep'].includes(n.target)));
+      const flatToHit = (bonuses.toHit?.all ?? 0) + (category ? (bonuses.toHit?.[category] ?? 0) : 0) + abilityToHit + (wmod?.toHit ?? 0);
+      const flatDamage = (bonuses.damage?.all ?? 0) + (category ? (bonuses.damage?.[category] ?? 0) : 0) + abilityDamage + (wmod?.damage ?? 0);
       const dd = this.actor.system.damageDiceBonus ?? {};
       const diceBonus = [
         ...(dd.all ?? []), ...(category ? (dd[category] ?? []) : []),
         ...(this.actor.system.abilityDamageDice?.[catalogId] ?? []),
+        ...(wmod?.dice ?? []),
       ].map((d) => ({ label: d.label, formula: AbilityUse.resolveDiceLabel(d.formula, numbers) }));
 
       if (act.type === 'attack') {
@@ -1532,7 +1556,8 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       if (['attack', 'save', 'damage'].includes(act.type)) {
         const weaponPart = (weapon && act.type === 'attack' && weapon.system.weaponDamage?.denomination)
           ? weapon.system.weaponDamage : null;
-        const formula = this.#use.buildDamageFormula(act, bonuses, { ...damageOpts, flatDamage, diceBonus, weaponPart });
+        const formula = this.#use.buildDamageFormula(act, bonuses, { ...damageOpts, extraSteps: damageOpts.extraSteps + (wmod?.dieStep ?? 0),
+          flatDamage, diceBonus, weaponPart });
         if (formula != null) {
           rows.push(`<div class="tip-row"><span class="tip-k">${esc(game.i18n.localize('SACADIA.Card.Damage'))}</span><span class="tip-v">${disp(formula)}</span></div>`);
         }
@@ -1551,15 +1576,16 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     const applicable = (this.actor.system.activeModifiers ?? [])
       .filter((m) => ['all', 'melee', 'ranged', 'magic'].includes(m.scope) || m.scope === catalogId)
       .filter((m) => ['toHit', 'damage', 'damageDice', 'dieStep', 'advantage.toHit'].includes(m.target));
-    if (applicable.length) {
+    const fromWeapon = mergeReceipts(weaponNotes);
+    if (applicable.length || fromWeapon.length) {
       const fmt = (m) => {
         if (m.mode === 'dice') return `+${AbilityUse.resolveDiceLabel(m.value, numbers)} · ${m.label}`;
         const v = resolveModifierValue(m.value, numbers);
-        const step = m.mode === 'step' ? ` ${game.i18n.localize('SACADIA.Roll.Step')}` : '';
+        const step = m.mode === 'step' || m.target === 'dieStep' ? ` ${game.i18n.localize('SACADIA.Roll.Step')}` : '';
         return `${v >= 0 ? '+' : ''}${v}${step} · ${m.label}`;
       };
       rows.push(`<div class="tip-mods"><span class="tip-mods-label">${esc(game.i18n.localize('SACADIA.Roll.Modifiers'))}</span>${
-        applicable.map((m) => `<span class="tip-mod">${esc(fmt(m))}</span>`).join('')}</div>`);
+        [...applicable, ...fromWeapon].map((m) => `<span class="tip-mod">${esc(fmt(m))}</span>`).join('')}</div>`);
     }
 
     return `<div class="sac-tip sac-rolltip"><div class="tip-title">${esc(game.i18n.localize('SACADIA.Card.Preview'))}</div>${rows.join('')}</div>`;
@@ -1766,10 +1792,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * each die and the levels auto-apply; with **no target**, the dice are whispered to the GM to
    * assign failures manually.
    *
-   * Advantage handling (house rule): net advantage rolls that many *extra* dice and keeps the highest
-   * N (worst dice drop → fewer fails); net disadvantage becomes that many *automatic* failures (the
-   * rest are rolled normally). The actor's own `trait` advantage/disadvantage sinks (Frenzy, Panic, …)
-   * fold into the net before that split.
+   * Advantage handling (book p.258): net advantage rolls that many *extra* dice and keeps the highest
+   * N; net disadvantage rolls that many extra dice and keeps the lowest N. The actor's own `trait`
+   * advantage/disadvantage sinks (Frenzy, Panic, …) fold into the net before that split.
    * @this {SacadiaActorSheet}
    */
   static async #onResistCondition(event, target) {
@@ -1830,9 +1855,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     if (!form) return;
     const reduce = form.mode === 'reduce';
 
-    // Make Trait Check is an action: 1 AP, plus any extra AP spent to roll it consistently.
+    // Make Trait Check is an action: 1 AP and Body (p.239), plus any extra AP spent to roll it consistently.
     if (reduce) {
-      const spent = await this.#use.spendAction({ label: loc('SACADIA.BasicAction.MakeTraitCheck'), ap: 1 + form.extra, limbs: [], key: 'makeTraitCheck' });
+      const spent = await this.#use.spendAction({ label: loc('SACADIA.BasicAction.MakeTraitCheck'), ap: 1 + form.extra, limbs: CONFIG.SACADIA.basicActions.makeTraitCheck.limbs, key: 'makeTraitCheck' });
       if (!spent) return;
     }
     // Bolers Ban: a Make Trait Check against the picked (Drain Tolerant) condition doesn't roll — it simply
@@ -1868,15 +1893,11 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     const cloudDis = blackcloudDisadvantage(this.actor, grp);
     const witchAura = witchCheckAura(this.actor);
     const net = form.adv + own.adv + spend.adv - proneDis - cloudDis + witchAura + (this.actor.system.advantage?.trait ?? 0) - (this.actor.system.disadvantage?.trait ?? 0);
-    const { poolCount, autoFail } = planPool(L, net);
+    const { poolCount } = planPool(L, net);
     const fumble = this.actor.system.conditions?.fumbled?.value ?? 0;
 
-    let roll = null;
-    let raws = [];
-    if (poolCount > 0) {
-      roll = await new Roll(`${poolCount}d20`).evaluate();
-      raws = roll.dice[0].results.map((r) => r.result);
-    }
+    const roll = await new Roll(`${poolCount}d20`).evaluate();
+    const raws = roll.dice[0].results.map((r) => r.result);
     await this.#use.consumeRollGrants();
     if (fumble > 0) await this.actor.update({ 'system.conditions.fumbled.value': 0 });
     // Totals that count (the kept dice) — the GM compares them to the hidden DC; pass/fail isn't decided here.
@@ -1888,14 +1909,14 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     // --- chat card (dice shown; the outcome slot is filled GM-side) ---
     const traitLabel = loc(CONFIG.SACADIA.stats[form.trait]);
     const notes = [...own.notes, ...spend.notes, ...(proneDis ? [loc('SACADIA.Simple.Prone')] : []), ...(cloudDis ? ['Blackcloud'] : []), ...(fumble ? [`${loc('SACADIA.Condition.Fumbled')} −${fumble}`] : [])];
-    const content = AbilityUse.checkCardHtml({ ...traitEmblem(form.trait), entries: sc.entries, autoFail, notes, title: condLabel,
+    const content = AbilityUse.checkCardHtml({ ...traitEmblem(form.trait), entries: sc.entries, notes, title: condLabel,
       tag: loc(reduce ? 'SACADIA.Check.MakeTraitCheck' : 'SACADIA.Check.Resisting'),
       meta: [traitLabel, game.i18n.format(reduce ? 'SACADIA.Check.ChecksN' : 'SACADIA.Check.LevelsN', { n: L }), advantageText(net)] });
 
     await AbilityUse.postCard({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content,
-      rolls: roll ? [roll] : [],
+      rolls: [roll],
       sound: CONFIG.sounds.dice,
       flags: { sacadia: { resist: {
         resisterUuid: this.actor.uuid,
@@ -1903,7 +1924,6 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
         condition: form.condition,
         mode: form.mode,
         keptTotals,
-        autoFail,
       } } },
     });
   }

@@ -13,6 +13,8 @@ import { damageAfterDr, evaluatePredicate, poolsAfterDamage, resolveModifierValu
 import { deleteKey, replaceWith } from '../helpers/update-ops.mjs';
 import { grantsFrom } from '../helpers/prestige.mjs';
 import { jewelryCheckItems } from '../helpers/goods.mjs';
+import { chooseSaver, forCreatures, parseTargets } from '../helpers/save-targets.mjs';
+import { sacDialog } from '../helpers/dialogs.mjs';
 
 /**
  * A zone's Trait Check card for a creature in it (GM-side): DC = the caster's Check DC; damage (a dice formula,
@@ -29,7 +31,7 @@ export async function zoneSaveCard({ caster = null, target, trait, damage, damag
   await ChatMessage.create({ speaker: caster ? ChatMessage.getSpeaker({ actor: caster }) : { alias: label }, rolls,
     content: `<div class="sacadia chat-card note-card">${text}`
       + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="${trait ?? ''}" data-dc="${dc}" data-damage="${dmg}" data-onsuccess="${onSuccess}"`
-      + ` data-dtype="${damageType}" data-inflict="${infAttr}" data-casterpc="${caster?.type === 'character' ? 1 : 0}" data-caster="${caster?.uuid ?? ''}">`
+      + ` data-dtype="${damageType}" data-inflict="${infAttr}" data-casterpc="${caster?.type === 'character' ? 1 : 0}" data-caster="${caster?.uuid ?? ''}"${forCreatures(target)}>`
       + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc}${tl ? ` · ${tl}` : ''})</button></div></div>` });
 }
 
@@ -43,7 +45,7 @@ export async function zoneDamage({ caster = null, target, formula, damageType = 
 
 /**
  * Resolve a condition-resistance roll (book p258) GM-side. The player rolled the dice pool and
- * declared the condition + how many dice were auto-failed by disadvantage; the DC stays hidden here.
+ * declared the condition; the totals that count are on the card (`keptTotals`), and the DC stays hidden here.
  *   - **Targeted a source** with a readable Check DC → compare each kept die, auto-apply the failed
  *     levels to the resister, fill the card's outcome, and offer GM override buttons.
  *   - **No target / no DC** → whisper the dice to the GM with buttons to assign the failed levels.
@@ -80,18 +82,19 @@ export async function resolveResist(message, req) {
   const condLabel = game.i18n.localize(CONFIG.SACADIA.conditions[cond]?.label ?? cond);
   const cur = resister.system.conditions?.[cond]?.value ?? 0;
   const cap = CONFIG.SACADIA.conditionStoreMax;
-  const levels = req.autoFail + req.keptTotals.length;
+  const levels = req.keptTotals.length;
   const gm = ChatMessage.getWhisperRecipients('GM').map((u) => u.id);
   const fmt = (k, d) => game.i18n.format(`SACADIA.Resist.${k}`, d);
-  // Reaction hint: the source may impose 1× disadvantage on a Make Trait Check against Pin it gave
-  // (Dusted) — one success fewer. Its player spends the reaction from the Dusted item; the GM picks the value.
+  // Reaction hint: the source may impose 1× disadvantage on a Make Trait Check against Pin it gave (Dusted): one more
+  // check, and the highest is removed (p.258). That costs a success unless the extra check passes too, so the hint
+  // names the value if it fails. Its player spends the reaction from the Dusted item; the GM picks the value.
   const dusted = reduce && cond === 'pinned' && source && ownsAbility(source, 'thug_dusted')
     && (source.system.reaction?.value ?? 0) >= 1;
 
   if (dc != null) {
     // --- auto-resolve against the source's hidden Check DC ---
     const successes = req.keptTotals.filter((t) => t >= dc).length;
-    const fails = req.autoFail + req.keptTotals.length - successes;
+    const fails = req.keptTotals.length - successes;
     const after = reduce ? Math.max(0, cur - successes) : Math.min(cap, cur + fails);
     if (after !== cur) await resister.update({ [`system.conditions.${cond}.value`]: after });
     // Funnel Energy: each success gives the other target 1 more AP on their next turn.
@@ -111,7 +114,6 @@ export async function resolveResist(message, req) {
     fillResolution(message, `<span class="${(reduce ? successes > 0 : fails === 0) ? 'clean' : 'took'}">${outcome}</span>`);
     // GM whisper: the hidden comparison + override buttons (idempotent absolute sets).
     const detail = `${resister.name}: ${req.keptTotals.length} die(s) vs DC ${dc}`
-      + (req.autoFail ? ` + ${req.autoFail} ${game.i18n.localize('SACADIA.Resist.Auto')}` : '')
       + (reduce ? ` → −${successes}` : ` → ${fails} ${game.i18n.localize('SACADIA.Resist.LevelsShort')}`)
       + (dusted ? ` · ${fmt('DustedHint', { name: source.name, value: Math.max(0, cur - Math.max(0, successes - 1)) })}` : '');
     await ChatMessage.create({
@@ -121,8 +123,7 @@ export async function resolveResist(message, req) {
   } else {
     // --- no source DC: hand the dice to the GM to adjudicate ---
     fillResolution(message, `<span class="pending">${game.i18n.localize('SACADIA.Resist.ManualPending')}</span>`);
-    const dice = req.keptTotals.map((t) => `<span class="rc-total">${t}</span>`).join(' ')
-      + (req.autoFail ? ` <i>(+${req.autoFail} ${game.i18n.localize('SACADIA.Resist.Auto')})</i>` : '');
+    const dice = req.keptTotals.map((t) => `<span class="rc-total">${t}</span>`).join(' ');
     const header = fmt(reduce ? 'ManualHeaderReduce' : 'ManualHeader', { name: resister.name, condition: condLabel });
     await ChatMessage.create({
       whisper: gm,
@@ -157,22 +158,104 @@ export function conditionAssign(resisterUuid, cond, condLabel, cur, levels, comp
 }
 
 /**
- * Roll a save against an ability (book p.218/p.258). For each condition the ability attempts to give,
- * the saver rolls one Trait Check per level (d20 + Proficiency + Trait + flat Trait bonuses) against the
- * caster's Check DC and takes one level per failure — the same per-level pool as the Resist popup
- * (advantage = extra dice kept best, disadvantage = auto-failures). A save with nothing to inflict is a
- * single check. Net advantage folds the caster's `saveAdvantage` (carried on the button), the saver's
- * advantage/disadvantage sinks, Prone (vs physical), and the saver's own check modifiers. A Fumble spends
- * on the first die. Save damage applies full on a failed check, half (`onsuccess=half`) or none on success.
+ * A Roll Save button was clicked: settle who rolls it (the creatures the card names, or the clicker's selection), then
+ * roll. Returns the warning shown when nobody rolls.
  */
 export async function onSaveRoll(event) {
   event.preventDefault();
-  const ds = event.currentTarget.dataset;
+  const button = event.currentTarget;
+  const who = await resolveSaver(button);
+  if (!who?.actor) return who?.warned;
+  // One roll at a time for a creature's check on a card (a double click).
+  const lock = who.saveOf ? `${who.saveOf.card}:${who.saveOf.button}:${who.saveOf.saver}` : '';
+  if (lock && rolling.has(lock)) return;
+  if (lock) rolling.add(lock);
+  try {
+    await rollSave(who.actor, button.dataset, who.saveOf);
+  } finally {
+    rolling.delete(lock);
+  }
+}
+
+/** Checks being rolled right now on this client: `<card>:<button>:<creature>`. */
+const rolling = new Set();
+
+/** The creature behind a UUID a card carries (a token's or an actor's), with the name it goes by on the map. */
+async function creatureOf(uuid) {
+  const doc = await Promise.resolve(fromUuid(uuid)).catch(() => null);
+  const actor = doc?.documentName === 'Actor' ? doc : (doc?.actor ?? null);
+  return actor ? { key: actor.uuid, actor, name: doc.documentName === 'Token' ? doc.name : (actorToken(actor)?.document?.name ?? actor.name) } : null;
+}
+
+/**
+ * Who rolls a Roll Save button (see helpers/save-targets.mjs): the creatures the card names, else the clicker's selected
+ * token or own character. Asks when there is a choice, and says why when nobody rolls.
+ * @returns {Promise<{actor:Actor, saveOf:object|null}|{warned:object}|null>}  null when the user backs out of the choice
+ */
+async function resolveSaver(button) {
+  const ds = button.dataset;
+  const known = new Map();
+  const keyOf = (c) => { if (c && !known.has(c.key)) known.set(c.key, c); return c?.key ?? ''; };
+  const name = (key) => known.get(key)?.name ?? '';
+  const targets = [...new Set((await Promise.all(parseTargets(ds.targets).map(creatureOf))).map(keyOf).filter(Boolean))];
+  const selected = [...new Set((canvas.tokens?.controlled ?? []).filter((t) => t.actor)
+    .map((t) => keyOf({ key: t.actor.uuid, actor: t.actor, name: t.document.name })))];
+  const own = game.user.isGM ? null : game.user.character;
+  const character = own ? keyOf({ key: own.uuid, actor: own, name: actorToken(own)?.document?.name ?? own.name }) : '';
+  const caster = ds.caster ? keyOf(await creatureOf(ds.caster)) : '';
+  // Which check this is (a card can carry several), and who has rolled it: each roll's card records it (`saveOf`).
+  const li = button.closest?.('[data-message-id]');
+  const card = li?.dataset.messageId ?? '';
+  const index = li ? [...li.querySelectorAll('[data-action="rollSave"]')].indexOf(button) : 0;
+  const rolled = card ? game.messages.filter((m) => m.flags?.sacadia?.saveOf?.card === card && m.flags.sacadia.saveOf.button === index)
+    .map((m) => m.flags.sacadia.saveOf.saver) : [];
+  const choice = chooseSaver({ targets, owned: targets.filter((k) => known.get(k).actor.isOwner), selected, character, rolled, caster, isGM: game.user.isGM });
+  if (choice.refuse) {
+    const text = choice.refuse === 'nobody' ? game.i18n.localize('SACADIA.Card.NoSaveActor')
+      : game.i18n.format(choice.refuse === 'notYours' ? 'SACADIA.Save.NotYours' : 'SACADIA.Save.AlreadyRolled',
+        { names: (choice.refuse === 'notYours' ? targets : choice.who).map(name).join(', ') });
+    return { warned: ui.notifications.warn(text) };
+  }
+  let key = choice.roll;
+  if (!key) {
+    const options = [...choice.ask.map((k) => ({ key: k, label: name(k) })),
+      ...(choice.strays ?? []).map((k) => ({ key: k, label: game.i18n.format('SACADIA.Save.NotNamed', { name: name(k) }) }))];
+    const prompt = choice.again ? 'SACADIA.Save.AgainPrompt' : (choice.own ? 'SACADIA.Save.OwnPrompt' : 'SACADIA.Save.WhoPrompt');
+    const picked = await sacDialog.wait({ window: { title: game.i18n.localize('SACADIA.Card.RollSave') },
+      content: `<p>${game.i18n.format(prompt, { name: name(options[0].key) })}</p>`,
+      buttons: options.map((o, i) => ({ action: String(i), label: o.label, default: i === 0 })), rejectClose: false });
+    key = picked == null ? '' : (options[Number(picked)]?.key ?? '');
+    if (!key) return null;
+  }
+  return { actor: known.get(key).actor, saveOf: card ? { card, button: index, saver: key } : null };
+}
+
+/**
+ * Dim a Roll Save button for a player it isn't for (a card that names its targets, none of them theirs). It still
+ * answers a click, by saying who the check is for.
+ */
+export function markSaveButton(button) {
+  if (game.user.isGM) return;
+  const uuids = parseTargets(button.dataset.targets);
+  if (!uuids.length) return;
+  const mine = uuids.some((u) => { try { const d = fromUuidSync(u); return !!(d?.documentName === 'Actor' ? d : d?.actor)?.isOwner; } catch { return false; } });
+  button.classList.toggle('not-yours', !mine);
+}
+
+/**
+ * Roll `actor`'s save against an ability (book p.218/p.258), from a Roll Save button's data (`ds`). For each condition
+ * the ability attempts to give, the saver rolls one Trait Check per level (d20 + Proficiency + Trait + flat Trait
+ * bonuses) against the caster's Check DC and takes one level per failure — the same per-level pool as the Resist popup
+ * (advantage = extra dice, the best kept; disadvantage = extra dice, the worst kept). A save with nothing to inflict is
+ * a single check. Net advantage folds the caster's `saveAdvantage` (carried on the button), the saver's
+ * advantage/disadvantage sinks, Prone (vs physical), and the saver's own check modifiers. A Fumble spends
+ * on the first die. Save damage applies full on a failed check, half (`onsuccess=half`) or none on success. The card it
+ * posts records which check it answered and for whom (`saveOf`), which is how a card knows who has rolled.
+ */
+async function rollSave(actor, ds, saveOf = null) {
   const trait = ds.trait || '';
   const dc = Number(ds.dc);
   const casterAdv = Number(ds.adv) || 0;
-  const actor = canvas.tokens?.controlled[0]?.actor ?? game.user.character;
-  if (!actor) return ui.notifications.warn(game.i18n.localize('SACADIA.Card.NoSaveActor'));
   const loc = (k) => game.i18n.localize(k);
   // Save extensions (prestige abilities), resolved at cast — see `#saveExt` in the actor sheet:
   //  checks (a fixed number of checks), ignoreFumble, mode 'reduce' (successes remove levels), capAt, enduring,
@@ -240,7 +323,7 @@ export async function onSaveRoll(event) {
         const back = foundry.utils.escapeHTML(JSON.stringify([{ condition: 'pinned', level: inf.level, label: inf.label }]));
         await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }),
           content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Lore.Saptouched', { name: casterActor.name, n: inf.level })}`
-            + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="${trait}" data-dc="${sdc}" data-inflict="${back}" data-caster="${actor.uuid}">`
+            + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="${trait}" data-dc="${sdc}" data-inflict="${back}" data-caster="${actor.uuid}"${forCreatures(casterActor)}>`
             + `${loc('SACADIA.Card.RollSave')} (${loc('SACADIA.Defense.CheckDC')} ${sdc})</button></div></div>` });
       }
       continue;
@@ -262,13 +345,10 @@ export async function onSaveRoll(event) {
     // Aura of the Grotto (+1) / Aura of Bane (−1): Witch auras on checks against adversarial conditions.
     const witchAura = cond ? witchCheckAura(actor) : 0;
     const net = casterAdv + sinks + own.adv + spend.adv - proneDis - cloudDis + witchAura + sizeAdv;
-    const { poolCount, autoFail } = planPool(levels, net);
-    let raws = [];
-    if (poolCount > 0) {
-      const r = await new Roll(`${poolCount}d20`).evaluate();
-      rolls.push(r);
-      raws = r.dice[0].results.map((x) => x.result);
-    }
+    const { poolCount } = planPool(levels, net);
+    const r = await new Roll(`${poolCount}d20`).evaluate();
+    rolls.push(r);
+    const raws = r.dice[0].results.map((x) => x.result);
     // Guidance (Magus): add the guide's Fate to one die of the first Trait Check — a one-shot grant, spent here.
     const guided = actor.system.bonuses?.traitBonusOne ?? 0;
     const sc = scorePool(raws, { levels, net, mod: baseMod + own.bonus + spend.bonus, fumble, dc, bonusOne: (spend.bonusOne ?? 0) + guided,
@@ -335,7 +415,7 @@ export async function onSaveRoll(event) {
     const notes = [advantageText(net), ...own.notes, ...spend.notes, ...(proneDis ? [loc('SACADIA.Simple.Prone')] : []), ...(cloudDis ? ['Blackcloud'] : []),
       ...(sizeAdv ? [`${loc('SACADIA.Size.Label')} ${sizeAdv > 0 ? '+' : ''}${sizeAdv}×`] : [])].filter(Boolean);
     sections.push(`<h4 class="rc-section">${head}${notes.length ? ` <small>${notes.join(' · ')}</small>` : ''}</h4>`
-      + poolRows(sc.entries, { autoFail })
+      + poolRows(sc.entries)
       + `<div class="rc-outcome ${sc.fails > 0 ? 'fail' : 'pass'}">${cond ? (sc.fails > 0 ? `${loc('SACADIA.Card.SaveFailure')} → ${taken}` : loc('SACADIA.Card.SaveSuccess'))
         : loc(sc.fails > 0 ? 'SACADIA.Card.SaveFailure' : 'SACADIA.Card.SaveSuccess')}</div>`);
   }
@@ -419,7 +499,8 @@ export async function onSaveRoll(event) {
     meta: [`${loc('SACADIA.Defense.CheckDC')} ${dc}`, casterActor ? game.i18n.format('SACADIA.Check.SaveVs', { name: casterActor.name }) : '',
       hadFumble ? loc('SACADIA.Condition.Fumbled') : ''] });
   const content = `<div class="sacadia chat-card resist-card save-card">${head}${sections.join('')}${dmgNote}</div>`;
-  await ChatMessage.create(ChatMessage.applyMode({ speaker: ChatMessage.getSpeaker({ actor }), content, rolls, sound: CONFIG.sounds.dice }));
+  await ChatMessage.create(ChatMessage.applyMode({ speaker: ChatMessage.getSpeaker({ actor }), content, rolls, sound: CONFIG.sounds.dice,
+    flags: saveOf ? { sacadia: { saveOf } } : {} }));
 }
 
 /**

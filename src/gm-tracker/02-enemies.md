@@ -12,5 +12,5 @@
 
 - What does it want, and what does it do on its first turn?
 - What changes at half Health?
-- What can't the heroes resist? (Physical effects from something three sizes bigger.)
+- What will the heroes struggle to resist? (Physical effects from something three sizes bigger: 3X disadvantage.)
 - How does it lose: does it die, flee, or bargain?

@@ -72,16 +72,13 @@ export async function itemCardHtml(item) {
 }
 
 /**
- * The dice rows of a check pool (saves and condition checks): the auto-failures first, then each die as its natural
- * roll, what was added, and the total, marked passed or failed once a DC is known (else left for the GM), and struck
- * through when dropped (advantage keeps the best).
+ * The dice rows of a check pool (saves and condition checks): each die as its natural roll, what was added, and the
+ * total, marked passed or failed once a DC is known (else left for the GM), and struck through when it doesn't count
+ * (advantage keeps the best, disadvantage the worst).
  */
-export function poolRows(entries, { autoFail = 0 } = {}) {
+export function poolRows(entries) {
   const loc = (k) => game.i18n.localize(k);
   const rows = [];
-  for (let i = 0; i < autoFail; i++) {
-    rows.push(`<li class="rc-die fail auto"><span class="rc-d20">–</span><span class="rc-total">${loc('SACADIA.Resist.Auto')}</span><b class="rc-mark">✗</b></li>`);
-  }
   for (const e of entries) {
     const state = e.dropped ? 'dropped' : (e.pass === true ? 'pass' : (e.pass === false ? 'fail' : 'pending'));
     const mark = e.dropped ? `<small class="rc-mark">${loc('SACADIA.Resist.Dropped')}</small>`

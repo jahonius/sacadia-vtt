@@ -27,7 +27,7 @@ import { buildingList, buildingTypes, registerBuildingType, unregisterBuildingTy
 import { roadList } from '../../helpers/hex-roads.mjs';
 import { citiesAt, cityList, cityStats, registerCityStat, unregisterCityStat } from '../../helpers/hex-cities.mjs';
 import { registerTownshipStat, townshipList, townshipStats, townshipsOf, unregisterTownshipStat } from '../../helpers/hex-townships.mjs';
-import { addBuilding, addRoad, addTownship, changeTownshipHexes, configureHexGrid, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf,
+import { addBuilding, addRoad, addTownship, changeTownshipHexes, configureHexGrid, hasHexMap, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf,
   moveBuilding, pinCity, pinHex, pinTownship, placeHex, removeBuilding, removeRoad, removeTownship, resolveMapOf, roadCoursesOf, setCityBase,
   setHexBase, setHexHidden, setTownshipBase, unpinCity, unpinHex, unpinTownship, updateBuilding, updateTownship } from './store.mjs';
 import { HexLayer, buildingView, roadView, territoryView, townshipView } from './hex-layer.mjs';
@@ -177,9 +177,10 @@ export function registerCityBuilding() {
     canvas.sacadiaHexes?.refresh();
     StatsPanel.sync({ asked: statsShown() });
   });
-  // Everyone's button, with the tokens' tools (the GM's City Building control has it too).
+  // Everyone's button, with the tokens' tools (the GM's City Building control has it too), on a scene that has a hex
+  // map: on a battle map it was one more button that did nothing.
   Hooks.on('getSceneControlButtons', (controls) => {
-    if (controls.tokens?.tools && game.settings.get('sacadia', 'cityBuilding')) controls.tokens.tools[STATS_TOOL] = statsTool(20);
+    if (controls.tokens?.tools && game.settings.get('sacadia', 'cityBuilding') && hasHexMap(canvas?.scene)) controls.tokens.tools[STATS_TOOL] = statsTool(20);
   });
   Hooks.on('canvasReady', () => { StatsPanel.sync(); });
   CONFIG.Canvas.layers.sacadiaHexes = { layerClass: HexLayer, group: 'interface' };
@@ -283,7 +284,14 @@ export function registerCityBuilding() {
 
   // The map changed: draw the overlay and the inspector again.
   Hooks.on('updateScene', (scene, changes) => {
-    if (foundry.utils.hasProperty(changes, 'flags.sacadia.hexMap') || ('grid' in changes)) redraw(scene);
+    if (!foundry.utils.hasProperty(changes, 'flags.sacadia.hexMap') && !('grid' in changes)) return;
+    redraw(scene);
+    // The map's first hex, or its last one gone: the tools that need a map come and go with it (Foundry prepares the
+    // controls once per scene). A GM on a tool that's going moves to Inspect.
+    if (scene !== canvas.scene || !ui.controls?.controls || !game.settings.get('sacadia', 'cityBuilding')) return;
+    if (!!ui.controls.controls.tokens?.tools?.[STATS_TOOL] === hasHexMap(scene)) return;
+    const stranded = ui.controls.control?.name === 'sacadiaHexes' && ui.controls.tool?.name !== 'inspect';
+    ui.controls.render({ reset: true, ...(stranded ? { control: 'sacadiaHexes', tool: 'inspect' } : {}) });
   });
   // Nexus's organizations load with the world; when one changes (its color, its name, who may see it, or it's gone),
   // its hexes change with it, on every client.

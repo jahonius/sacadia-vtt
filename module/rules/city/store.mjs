@@ -3,7 +3,7 @@
  * anyone's; writing is the GM's (a scene update). Writes go by dotted path, so each touches only what it changes, and a
  * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
  */
-import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes, resolveHexes, territories } from '../../helpers/hexmap.mjs';
+import { coerce, emptyHexMap, hexProperties, mapContext, mapStarted, offsetKey, placeHexUpdate, remapHexes, resolveHexes, territories } from '../../helpers/hexmap.mjs';
 import { cleanBuilding } from '../../helpers/hex-buildings.mjs';
 import { cleanRoad, roadCourses, roadsOf } from '../../helpers/hex-roads.mjs';
 import { cityList, cityStats, isCity, resolveCities } from '../../helpers/hex-cities.mjs';
@@ -14,6 +14,9 @@ const ROOT = 'flags.sacadia.hexMap';
 
 /** The scene's hex map (an empty one when it has none). */
 export const hexMapOf = (scene) => foundry.utils.mergeObject(emptyHexMap(), scene?.flags?.sacadia?.hexMap ?? {}, { inplace: false });
+
+/** Whether the scene has a hex map on it yet (a hex placed): the stats button and the map tools show only where it has. */
+export const hasHexMap = (scene) => mapStarted(scene?.flags?.sacadia?.hexMap);
 
 /**
  * The hex grid the map uses: the scene's own when it's hexagonal; otherwise an overlay grid of the map's own (pointy-top,

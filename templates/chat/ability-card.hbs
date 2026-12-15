@@ -30,10 +30,11 @@
       <button type="button" data-action="rollSave" data-trait="{{act.save.traitKey}}" data-dc="{{act.save.dc}}" data-inflict="{{act.save.inflictData}}"
         data-adv="{{act.save.adv}}" data-damage="{{act.save.damage}}" data-onsuccess="{{act.save.onSuccess}}" data-drain="{{act.save.drain}}"
         data-casterpc="{{act.save.casterPc}}" data-caster="{{act.save.caster}}" data-ability="{{act.save.ability}}"
-        data-perlevel="{{act.save.perLevel}}" data-pending="{{act.save.pending}}" data-margin="{{act.save.margin}}" data-altdamage="{{act.save.altDamage}}" data-momentum="{{act.save.momentum}}" data-ext="{{act.save.ext}}" data-dtype="{{act.save.dtype}}">
+        data-perlevel="{{act.save.perLevel}}" data-pending="{{act.save.pending}}" data-margin="{{act.save.margin}}" data-altdamage="{{act.save.altDamage}}" data-momentum="{{act.save.momentum}}" data-ext="{{act.save.ext}}" data-dtype="{{act.save.dtype}}"{{#if act.save.targets}} data-targets="{{act.save.targets}}"{{/if}}>
         <i class="fa-solid fa-shield-halved"></i>
         {{localize 'SACADIA.Card.RollSave'}} ({{localize 'SACADIA.Defense.CheckDC'}} {{act.save.dc}}{{#if act.save.traitLabel}} · {{act.save.traitLabel}}{{/if}}{{#if act.save.advLabel}} · {{act.save.advLabel}}{{/if}})
       </button>
+      {{#if act.save.forNames}}<div class="save-for">{{localize 'SACADIA.Save.For' names=act.save.forNames}}</div>{{/if}}
     </div>
     {{/if}}
 
@@ -63,6 +64,10 @@
     {{/if}}
   </div>
   {{/each}}
+
+  {{#if noTarget}}
+  <div class="card-notarget"><i class="fa-solid fa-crosshairs"></i> {{localize 'SACADIA.Card.NoTarget'}}</div>
+  {{/if}}
 
   {{#if tempHpGrant}}
   <div class="card-temphp"><i class="fa-solid fa-heart-circle-plus"></i> {{localize 'SACADIA.Card.TempHpGrant'}} <small>({{tempHpGrant}})</small></div>

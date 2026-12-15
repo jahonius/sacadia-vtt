@@ -9,6 +9,7 @@ import { syncFocus } from './focus.mjs';
 import { stepDie } from './derivation.mjs';
 import { actorToken, hallowsMadnessDelta, temperedAuraImmune } from './auras.mjs';
 import { ownsAbility, maintainsFocus, completionist, gmNote } from './actor-utils.mjs';
+import { forCreatures } from './save-targets.mjs';
 import { applyConditionDeltas } from './conditions.mjs';
 
 const actorOf = async (uuid) => { const d = uuid ? await fromUuid(uuid) : null; return d?.actor ?? d; };
@@ -272,7 +273,7 @@ export async function prestigeTurnEnd(actor) {
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }),
       content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Prestige.CatnapCheck', { name: actor.name })}`
         + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="fate" data-dc="${dc}" data-adv="${adv}" data-onsuccess="none"`
-        + ` data-casterpc="${caster.type === 'character' ? 1 : 0}" data-caster="${caster.uuid}" data-ext="${ext}">`
+        + ` data-casterpc="${caster.type === 'character' ? 1 : 0}" data-caster="${caster.uuid}" data-ext="${ext}"${forCreatures(actor)}>`
         + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Fate')})</button></div></div>` });
   }
 }

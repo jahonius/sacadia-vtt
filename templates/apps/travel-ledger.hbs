@@ -18,8 +18,10 @@
         <select name="routeId">{{selectOptions routes selected=st.routeId blank=(localize 'SACADIA.Travel.NoRoute')}}</select></label>
       <label>{{localize 'SACADIA.Travel.Party'}}
         <select name="tokenId">{{selectOptions tokens selected=st.tokenId blank=(localize 'SACADIA.Travel.NoToken')}}</select></label>
-      <label class="wide">{{localize 'SACADIA.Travel.Destination'}}
+      <label>{{localize 'SACADIA.Travel.Destination'}}
         <input type="text" name="destination" value="{{st.destination}}" placeholder="{{localize 'SACADIA.Travel.DestinationHint'}}"/></label>
+      <label data-tooltip="{{localize 'SACADIA.Travel.ArriveSceneHint'}}">{{localize 'SACADIA.Travel.ArriveScene'}}
+        <select name="arriveScene">{{selectOptions scenes selected=st.arriveScene blank=(localize 'SACADIA.Travel.NoToken')}}</select></label>
       <label>{{localize 'SACADIA.Travel.Method.Label'}}
         <select name="method">{{selectOptions methods selected=st.method}}</select></label>
       <label>{{localize 'SACADIA.Travel.Pace.Label'}}
@@ -56,8 +58,9 @@
     </div>
   </fieldset>
 
+  {{#if progress.arrived}}<p class="tl-arrived"><i class="fa-solid fa-flag-checkered"></i> {{arrivedNote}}</p>{{/if}}
   <footer class="tl-actions">
-    <button type="button" class="tl-go" data-action="travelDay" {{#if busy}}disabled{{/if}}>
+    <button type="button" class="tl-go" data-action="travelDay" {{#if busy}}disabled{{/if}} {{#if progress.arrived}}disabled{{/if}}>
       <i class="fa-solid {{#if busy}}fa-spinner fa-spin{{else}}fa-person-hiking{{/if}}"></i> {{localize 'SACADIA.Travel.TravelDay' n=day}}</button>
     <button type="button" data-action="undoDay" {{#unless log.length}}disabled{{/unless}} {{#if busy}}disabled{{/if}}>
       <i class="fa-solid fa-rotate-left"></i> {{localize 'SACADIA.Travel.Undo'}}</button>

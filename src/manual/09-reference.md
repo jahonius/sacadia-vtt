@@ -13,14 +13,14 @@
 | You are inside Suppressing Fire | 1× disadvantage |
 | You are Prone | 1× disadvantage on your attacks |
 
-Advantage on a check with several dice means rolling extra dice and keeping the best. Disadvantage means
-that many checks fail automatically.
+On a check with several dice, advantage means rolling that many extra dice and keeping the best. Disadvantage means
+rolling that many extra dice and keeping the worst (p.258).
 
 ## Chat card buttons
 
 | Button | Who clicks it | What it does |
 | --- | --- | --- |
-| **Roll Save** | The target's player (token selected) | Rolls the Trait Check(s) the card forces |
+| **Roll Save** | The player of a creature the card names. With nobody named, anyone, for their selected token | Rolls the Trait Check(s) the card forces |
 | **Roll Save to Negate** | The target's player | Resists an on-hit condition ("Finesse check negates") |
 | **Apply / No DR / Undo** | GM | Applies damage with or without DR, or reverts it |
 | **→ level / Undo** | GM | Applies or reverts condition levels |

@@ -163,11 +163,19 @@ export default function build(kit) {
       prototypeToken: token(s.name, `tokens/${key}.webp`, { disposition: DISPOSITION.friendly, actorLink: true, displayName: DISPLAY.hover, vision: true }),
       items,
       // They start the fight on the wall walkway: the Wall Top zone keeps Height in step once they move.
-      effects: [{ _id: id(owner, 'effect', 'height'), name: 'Height', img: 'icons/svg/up.svg', statuses: ['height'], transfer: false,
-        disabled: false, changes: [], flags: {} }],
+      effects: [heightEffect(owner)],
       ownership: { default: OBSERVER },
       flags: { sacadia: { pregen: true, heritageHpMoved: true } },
     };
+  }
+
+  /**
+   * Height from the first moment, for those who start on the wall. `showIcon` 2 (always): an effect with no duration
+   * draws no token icon otherwise, so the table couldn't see who had it until they left the zone and came back.
+   */
+  function heightEffect(owner) {
+    return { _id: id(owner, 'effect', 'height'), name: 'Height', img: 'icons/svg/up.svg', statuses: ['height'], transfer: false,
+      disabled: false, showIcon: 2, changes: [], flags: {} };
   }
 
   function token(name, img, { disposition, actorLink, displayName = DISPLAY.owner, size = 1, scale = 1, vision = false } = {}) {
@@ -374,7 +382,7 @@ export default function build(kit) {
       prototypeToken: token(s.name, s.token ?? `tokens/${key}.webp`, { disposition: s.disposition ?? DISPOSITION.hostile,
         actorLink: s.linked ?? true, size, scale: s.tokenScale ?? 1 }),
       items,
-      effects: [],
+      effects: s.effects ?? [],
       ownership: { default: s.ownership ?? NONE },
       flags: { sacadia: { adventure: 'the-breach' } },
     };
@@ -622,6 +630,8 @@ export default function build(kit) {
     defenses: { ad: 10, pd: 10, td: 10, md: 10, dr: 0 }, stats: { power: 0, finesse: 8, wiles: 0, courage: 0, fate: 0 },
     biography: p('The great ballista atop the tower (map key 1). It begins the one-shot loaded. If a demon deals damage to it, it breaks.',
       'It can only be fired at targets north of the wall — it cannot be aimed south of the front gate. Range 150ft.'),
+    // It stands on the wall and never moves; the Wall Top zone passes Neutral tokens by, so its Height is its own.
+    effects: [heightEffect('actor:wall_ballista')],
     abilities: {
       aim: { name: 'Aim the Ballista', ap: 0, img: 'icons/skills/targeting/crosshair-pointed-orange.webp',
         text: ['Aim the ballista at a target north of the wall. It must be aimed again each time its target moves, or it automatically misses.', operate('1 AP and both arms')] },
@@ -944,7 +954,7 @@ export default function build(kit) {
         prologue: { road: id('route', 'road'), smoke: id('route', 'smoke'),
           site: { name: 'Chuni\'s Wall', x: WALL_FORT[0], y: WALL_FORT[1], iconSize: 48 }, nexus },
         // The Travel Ledger's journey (apps/travel-ledger.mjs), ready on the road.
-        travel: { ...JOURNEY, routeId: id('route', 'road'), tokenId: partyToken._id, travelled: 0, log: [] } },
+        travel: { ...JOURNEY, routeId: id('route', 'road'), tokenId: partyToken._id, arriveScene: sceneId, travelled: 0, log: [] } },
       'indy-route': { routes: [
         route('road', 'The Road to the Wall', ROAD, ROAD_STYLE),
         route('smoke', 'Smoke Along the Wall', SMOKE, SMOKE_STYLE),

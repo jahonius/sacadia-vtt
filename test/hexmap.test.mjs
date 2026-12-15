@@ -1,7 +1,7 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { registerHexProperty, unregisterHexProperty, hexProperties, coerce, offsetKey, parseOffsetKey, emptyHexMap, resolveHex,
-  resolveHexes, placeHexUpdate, remapHexes, territories } from "../module/helpers/hexmap.mjs";
+  resolveHexes, placeHexUpdate, remapHexes, territories, mapStarted } from "../module/helpers/hexmap.mjs";
 
 // Each test registers what it needs; clear the registry after it.
 afterEach(() => { for (const p of hexProperties()) unregisterHexProperty(p.key); });
@@ -114,4 +114,11 @@ test("hexmap: territories group the placed hexes by the value that counts, pins 
   assert.deepEqual(t.get("red").map((h) => h.id), ["a", "b"]);
   assert.deepEqual(t.get("blue").map((h) => [h.id, h.i, h.j]), [["c", 1, 0]]);
   assert.equal(territories(m, "nothing").size, 0, "an unregistered property has no territories");
+});
+
+test("a map is started once a hex is placed, and not before", () => {
+  assert.equal(mapStarted(undefined), false);
+  assert.equal(mapStarted(emptyHexMap()), false);
+  assert.equal(mapStarted({ grid: { size: 120 }, ids: {} }), false, "a grid chosen is not a map yet");
+  assert.equal(mapStarted({ ...emptyHexMap(), hexes: { h1: { base: {} } } }), true);
 });

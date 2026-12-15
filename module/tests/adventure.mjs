@@ -10,7 +10,7 @@ import { reconcileIdentityGrants } from '../rules/identity.mjs';
 import { conditionImmune } from '../helpers/conditions.mjs';
 import { resetActionEconomy } from '../rules/turn.mjs';
 import { TravelLedger } from '../apps/travel-ledger.mjs';
-import { pxPerHex } from '../helpers/travel.mjs';
+import { pxPerHex, pathLength } from '../helpers/travel.mjs';
 
 /** The to-hit roll (the one with a d20) and the damage roll on an attack card. */
 function cardRolls(message) {
@@ -735,6 +735,28 @@ export function registerAdventure(quench) {
           assert.deepEqual({ x: party.x, y: party.y }, start, 'the party back at Tianqis');
           assert.deepEqual([travel().food, travel().water], [3, 2], 'all the supply back');
           await until(() => game.time.worldTime === clock, { what: 'the clock back where it was' });
+          assert.equal(dayTiles(), 0);
+          // The last day: the party arrives, a card of its own says so and names the battle map, and after that Travel Day
+          // logs nothing (it used to log a "stuck" day, eat supply and move the clock).
+          const road = world.flags['indy-route'].routes.find((r) => r.id === travel().routeId);
+          const total = pathLength(road.points);
+          await world.setFlag('sacadia', 'travel', { travelled: total - pxPerHex(world.grid) });
+          const sinceLast = Date.now();
+          const last = await ledger.travelDay();
+          assert.ok(last.to >= total - 0.5, 'the last hex brings the party to the end of the road');
+          const arrival = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= sinceLast && /travel-arrived/.test(m.content)),
+            { what: 'the arrival card' });
+          assert.match(arrival.content, /Arrived: Chuni/, 'it names the destination');
+          assert.equal(travel().arriveScene, scene.id, "the one-shot's journey leads to the battle map");
+          assert.match(arrival.content, new RegExp(`data-action="travelArrive" data-scene="${scene.id}"`), 'with a button for the GM to activate it');
+          await until(() => game.time.worldTime === clock + DAY, { what: 'the last day on the clock' });
+          const at = { log: travel().log.length, supply: [travel().food, travel().water] };
+          assert.equal(await ledger.travelDay(), null, 'arrived: there is no further day');
+          await sleep(300);
+          assert.deepEqual({ log: travel().log.length, supply: [travel().food, travel().water] }, at, 'nothing logged, nothing eaten');
+          assert.equal(game.time.worldTime, clock + DAY, 'and the clock stays');
+          await ledger.startOver({ confirm: false });
+          await until(() => game.time.worldTime === clock, { what: 'the clock back again' });
           assert.equal(dayTiles(), 0);
           // Nothing of Indy Route's left on screen to follow the GM to the next scene.
           if (indy) assert.equal((window.__indyRouteBroadcast?.containers ?? []).filter((c) => !c.container?.destroyed).length, 0, 'no live lines');

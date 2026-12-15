@@ -133,6 +133,12 @@ export function parseOffsetKey(key) {
 export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {}, roads: {}, townships: {} });
 
 /**
+ * Whether a scene's map has been started: a hex has been placed. Buildings, roads, cities and townships all stand on
+ * hexes, so nothing else needs asking. The tools that only make sense on a map are offered only then.
+ */
+export const mapStarted = (map) => Object.keys(map?.hexes ?? {}).length > 0;
+
+/**
  * What the rules see of the map besides its hexes, all given by the caller but the buildings (rules/city/store.mjs
  * mapContextOf gives the rest): the buildings (each with its id and its hex's id); the roads, which need the grid to know
  * the cells they cross (each road's course, helpers/hex-roads.mjs); the cities (helpers/hex-cities.mjs cityList: their

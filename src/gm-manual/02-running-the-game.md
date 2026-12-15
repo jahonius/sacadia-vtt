@@ -39,6 +39,22 @@ NPC sheets have the same button. Pressed with no combat running, it starts one o
 only offers a roll to a combatant with no initiative. To roll again, use **Reset Initiative** in the Combat Tracker's
 **⋮** menu, or right-click one combatant and choose **Re-roll Initiative**.
 
+**Movement** in a started combat is counted for you: whoever drags a token, you or its player, its **Moved**
+counter on the Abilities tab goes up by the path that was measured, and Foundry's undo (Ctrl+Z) takes the feet
+back. The counter is a tally, not a charge: the AP for a Move is still spent with the **Move** button. A push or
+a fall you drag is counted like any other drag.
+
+**Enemy moves and reactions.** When a creature moves in combat, the creatures opposed to it are reminded of the
+basic reactions that move opens for them (Don't Leave, Reaction Attack, Ticket to Enter, Base Clobber, Grab), by
+their gear and by where the move started and ended. The players' manual lists them under Reactions.
+
+## Players' macros
+
+An ability a player drags to their macro bar becomes a macro in the world, and you'd otherwise see every one of
+them loose in your Macros directory. While you're connected they're filed for you: a **Players' Hotbar** folder,
+with a folder inside it for each player. The macros stay on the players' bars and work as before. Move one out of
+its folder and it stays where you put it.
+
 ## Adventures
 
 The **Adventures** compendium holds ready-to-run adventures. Open it, then open an adventure and click
@@ -66,6 +82,9 @@ Open it from a macro with `game.sacadia.travelLedger()` (The Breach has a **Trav
   world's clock moves on a day, for anything that keeps time by it (a calendar module, say).
 - **With Indy Route,** the day's leg draws on the map, the party token rides it, and the leg stays on the map as a
   tile. Without it, the token moves to where the day ends.
+- **Arriving:** the day that reaches the end of the route posts an **Arrived** card after the day's own, and
+  the ledger shows the journey as over. Travel Day is switched off from then on, so nothing more is eaten or
+  logged. Pick a **Scene on arrival** in the journey and the card names it, with a button for you that activates it.
 - **Undo** and **Start Over** take days back, clock and all. The journey is kept on the scene, so it picks up where
   it left off.
 - **Travel checks** (navigating, scouting, foraging) are rolled at the table. The ledger logs each day's Check DC.

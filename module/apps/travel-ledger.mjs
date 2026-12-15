@@ -8,6 +8,10 @@
  * a tile (the live line is cleared, so nothing lingers on other scenes). Without it, the token just moves. The route is
  * read from the scene's flags, so a route drawn with Indy Route still works if the module is off.
  *
+ * The journey ends where the route does. The day the party gets there, a second card says so (and names the scene to
+ * open next, with a button for the GM, when the ledger has one set); after that Travel Day does nothing, where it used
+ * to log a "stuck" day that ate supply and moved the clock.
+ *
  * Each day also moves the world's clock (Foundry's world time) on a day, so a calendar module, or Augur: Nexus's campaign
  * clock, follows the journey. Undo and Start Over take the time back with the days.
  */
@@ -30,7 +34,7 @@ const dayLength = () => {
 const advanceTime = async (seconds) => { if (seconds && game.user.isGM) await game.time.advance(seconds); };
 
 const DEFAULTS = {
-  routeId: '', tokenId: '', destination: '', method: 'foot', pace: 'normal', freshWater: false, food: 5, water: 5,
+  routeId: '', tokenId: '', destination: '', arriveScene: '', method: 'foot', pace: 'normal', freshWater: false, food: 5, water: 5,
   today: { road: 'dirtRoad', weather: 0, terrain: 0, difficulty: 'easy', note: '' },
   travelled: 0, log: [],
 };
@@ -92,6 +96,12 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
 
   #route(st = this.state) { return this.routes.find((r) => r.id === st.routeId && r.points?.length >= 2) ?? null; }
 
+  /** Whether the party has reached the end of its route (a journey with no route never arrives: it is counted by hand). */
+  #arrived(st = this.state) {
+    const route = this.#route(st);
+    return !!route && st.travelled >= pathLength(route.points) - 0.5;
+  }
+
   #busy = false;
 
   async _prepareContext() {
@@ -111,6 +121,8 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
       st, isGM: game.user.isGM, busy: this.#busy, indy: !!this.#indy,
       routes: Object.fromEntries(this.routes.map((r) => [r.id, r.name])),
       tokens: Object.fromEntries(this.scene.tokens.map((t) => [t.id, t.name])),
+      scenes: Object.fromEntries(game.scenes.filter((s) => s.id !== this.scene.id).map((s) => [s.id, s.name])),
+      arrivedNote: fmt('SACADIA.Travel.ArrivedBanner', { where: st.destination || loc('SACADIA.Travel.TheDestination') }),
       methods: opts(METHODS), paces: opts(PACES), roads: opts(ROADS), weather: signed(WEATHER), terrain: signed(TERRAIN),
       difficulties: Object.fromEntries(Object.entries(DIFFICULTY).map(([k, dc]) => [k, `${loc(`SACADIA.Travel.Difficulty.${k}`)} (${dc})`])),
       supplyHint: fmt('SACADIA.Travel.SupplyHint', { method: loc(METHODS[st.method]?.label), max }),
@@ -124,7 +136,7 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
         done: Math.round(Math.min(doneHexes, totalHexes)), total: Math.round(totalHexes),
         left: Math.max(0, Math.round(totalHexes - st.travelled / perHex)),
         pct: Math.min(100, Math.round((st.travelled / pathLength(route.points)) * 100)),
-        arrived: st.travelled >= pathLength(route.points) - 0.5,
+        arrived: this.#arrived(st),
       } : null,
       day: st.log.length + 1,
       log: [...st.log].reverse().map((d) => ({ ...d, roadLabel: loc(ROADS[d.road]), paceLabel: loc(PACES[d.pace]?.label),
@@ -136,7 +148,8 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onSubmit(event, form, formData) {
     const data = foundry.utils.expandObject(formData.object);
     const patch = {
-      routeId: data.routeId ?? '', tokenId: data.tokenId ?? '', destination: data.destination ?? '', method: data.method, pace: data.pace,
+      routeId: data.routeId ?? '', tokenId: data.tokenId ?? '', destination: data.destination ?? '', arriveScene: data.arriveScene ?? '',
+      method: data.method, pace: data.pace,
       freshWater: !!data.freshWater, food: Math.max(0, Number(data.food) || 0), water: Math.max(0, Number(data.water) || 0),
       today: { road: data.today?.road, weather: Number(data.today?.weather) || 0, terrain: Number(data.today?.terrain) || 0,
         difficulty: data.today?.difficulty, note: data.today?.note ?? '' },
@@ -155,10 +168,17 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     try { await this.travelDay(); } finally { this.#busy = false; this.render(); }
   }
 
-  /** Travel one day (also callable from code). Returns the day's log entry. */
+  /**
+   * Travel one day (also callable from code). Returns the day's log entry, or null when the party has already arrived:
+   * no day is logged then, nothing is eaten and the clock stays.
+   */
   async travelDay() {
     const st = this.state;
     const scene = this.scene;
+    if (this.#arrived(st)) {
+      ui.notifications.info(fmt('SACADIA.Travel.AlreadyArrived', { where: st.destination || loc('SACADIA.Travel.TheDestination') }));
+      return null;
+    }
     const day = st.log.length + 1;
     const supply = Number(st.food) + Number(st.water);
     const hexes = dailyHexes({ ...st.today, method: st.method, pace: st.pace, supply });
@@ -181,6 +201,7 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     await advanceTime(entry.seconds);
     await this.#postDay(entry, { route, total, token, destination: st.destination });
+    if (route && to >= total - 0.5) await this.#postArrival(entry, { token, destination: st.destination, sceneId: st.arriveScene });
     return entry;
   }
 
@@ -249,6 +270,22 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     await ChatMessage.create({ speaker: token ? ChatMessage.getSpeaker({ token }) : { alias: loc('SACADIA.Travel.Ledger') }, content });
   }
 
+  /**
+   * The journey's end, as a card of its own so it can't be missed in the day's rows: where the party is, how long it
+   * took, and the scene to open next. The button is the GM's (sacadia.mjs removes it for everyone else).
+   */
+  async #postArrival(d, { token, destination, sceneId }) {
+    const where = destination || loc('SACADIA.Travel.TheDestination');
+    const next = sceneId ? game.scenes.get(sceneId) : null;
+    const content = '<div class="sacadia chat-card rest-card travel-card travel-arrived">'
+      + cardHead({ icon: 'fa-solid fa-flag-checkered', title: fmt('SACADIA.Travel.Card.ArrivedTitle', { where }),
+        meta: [fmt(d.day === 1 ? 'SACADIA.Travel.Card.OneDay' : 'SACADIA.Travel.Card.Days', { n: d.day })] })
+      + `<p class="travel-over">${loc('SACADIA.Travel.Card.Over')}${next ? ` ${fmt('SACADIA.Travel.Card.NextScene', { scene: esc(next.name) })}` : ''}</p>`
+      + (next ? `<button type="button" data-action="travelArrive" data-scene="${next.id}"><i class="fa-solid fa-map"></i> ${fmt('SACADIA.Travel.Card.Activate', { scene: esc(next.name) })}</button>` : '')
+      + '</div>';
+    await ChatMessage.create({ speaker: token ? ChatMessage.getSpeaker({ token }) : { alias: loc('SACADIA.Travel.Ledger') }, content });
+  }
+
   static async #onUndoDay() {
     if (this.#busy) return;
     await this.undoDay();
@@ -296,4 +333,13 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     super._onClose(options);
     TravelLedger.#open.delete(this.scene.id);
   }
+}
+
+/** The arrival card's button (the GM's): activate the scene the journey leads to, which brings every player there. */
+export async function onTravelArrive(event) {
+  event.preventDefault();
+  if (!game.user.isGM) return;
+  const scene = game.scenes.get(event.currentTarget.dataset.scene);
+  if (!scene) return ui.notifications.warn(loc('SACADIA.Travel.SceneGone'));
+  await scene.activate();
 }

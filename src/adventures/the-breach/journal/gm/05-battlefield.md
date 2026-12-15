@@ -6,12 +6,12 @@ The defenders are up against a demon much more powerful than they are. To even t
 
 {{scene:chunis-wall}} uses Foundry's **Scene Levels**. The level list at the top left of the canvas switches between them:
 
-- **Wall Top** (40ft up): the walkway, the ballista tower and the gatehouse. The defenders start here at elevation 40. The parapets stop movement but not sight, so anyone on the wall top sees the whole battlefield. Standing on the walkway or the tower gives a defender **Height**.
+- **Wall Top** (40ft up): the walkway, the ballista tower and the gatehouse. The defenders start here at elevation 40. The parapets stop movement but not sight, so anyone on the wall top sees the whole battlefield. Standing on the walkway or the tower gives a defender **Height**, and the Wall Ballista has it too. Height shows as an icon on the token, and anyone who has it sees it counted in their roll prompt.
 - **Ground**: everything else. The wall, the tower and the gatehouse are solid stone here, so nobody on the ground can see or walk through them. Tents block sight and movement; the fences and the palisade stakes block only movement.
 
 Each level sees the other, so the GM's view looks the same on either. What changes is which walls apply and where new tokens go: **drag demons in while viewing the Ground level** (a dropped token lands on the level you're viewing).
 
-**Night.** The fight happens at night (Darkness 0.9). Dim moonlight lets everyone see within line of sight. The Tianqi glyphs glow blue along the wall's north face, torches burn on the wall top, and lanterns hang in the camp. Mist lies over the Upper Heibrim north of the wall; the wall holds it back (a *Suppress Weather* Region over everything south of it). Wanabbul trails a haze of black smoke. The first time he steps forward out of the mist, everyone sees *"A shape looms out of the mist…"*. To brighten the scene, lower the Darkness slider in the scene's lighting settings or from the Lighting controls.
+**Night.** The fight happens at night (Darkness 0.9). Dim moonlight lets everyone see within line of sight. The Tianqi glyphs glow blue along the wall's north face, torches burn on the wall top, and lanterns hang in the camp. Mist lies over the Upper Heibrim north of the wall; the wall holds it back (a *Suppress Weather* Region over everything south of it). Wanabbul trails a haze of black smoke. The first time he steps forward out of the mist, everyone sees *"A shape looms out of the mist…"*. To brighten the scene, lower the Darkness slider in the scene's lighting settings or from the Lighting controls. The darkness and the mist are there for the look and for what tokens can see: Foundry's darkness and weather change no roll. If you rule that the night or the mist matters to an attack, put **Shadowed** or **Obscured** on the tokens yourself.
 
 **Line of sight.** Token Vision is on: each player sees what their hero sees, and you see everything. From the wall top, the defenders see down over the wall they stand on and over the tents, though not something tucked right behind a tent. A hero who climbs down loses sight of everything north of the wall, and of the defenders still on top of it. To share the whole map instead, turn off *Token Vision* in the scene's settings.
 
@@ -43,6 +43,8 @@ The great ballista on the tower.
 Three tokens: two on the wall walkway and one by the picnic table. Pour a barrel down onto a creature below the wall, or onto the ground (**Pour Oil**). If an oil-soaked creature is then set alight with a torch, it immediately takes **6D10 Fire Damage**: target it and use the barrel's **Ignite**, which hits automatically. Three of the heroes carry three torches each.
 
 Spilled oil that burns follows the rulebook's *Fire in Combat* rules (p.246) if you want the fire to spread.
+
+The barrels are tokens, so the parapets stop them as they stop anyone, and they stop your drags too. To show a barrel tipped over the wall, turn on **Unconstrained Movement** in the Token controls (the ghost icon, GM only), drag the barrel across, and turn it off again. Pouring doesn't need the token moved: **Pour Oil** works from the walkway.
 
 ## 3 · Hay and Tents
 

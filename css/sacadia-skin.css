@@ -805,6 +805,19 @@
 .application.sacadia-travel .tl-hint.warn {
   color: var(--sac-blood);
 }
+.application.sacadia-travel .tl-arrived {
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--sac-gold);
+  border-radius: 0.3rem;
+  background: rgba(212, 165, 60, 0.12);
+  font-size: 0.85rem;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-travel .tl-arrived i {
+  margin-right: 0.3rem;
+  color: var(--sac-gold);
+}
 .application.sacadia-travel .warn {
   color: var(--sac-blood);
 }
@@ -4839,6 +4852,15 @@
   background: var(--sac-panel);
   box-shadow: none;
 }
+.sacadia.chat-card .card-save button.not-yours, .sacadia.ability-card .card-save button.not-yours, .sacadia.resist-card .card-save button.not-yours {
+  opacity: 0.5;
+}
+.sacadia.chat-card .card-save .save-for, .sacadia.ability-card .card-save .save-for, .sacadia.resist-card .card-save .save-for {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--sac-dim);
+  text-align: center;
+}
 .sacadia.ability-card .card-roll {
   margin: 0.3rem 0;
 }
@@ -4914,6 +4936,17 @@
   border: 1px solid var(--sac-line);
   border-radius: 0.7rem;
   background: rgba(0, 0, 0, 0.12);
+}
+.sacadia.ability-card .card-notarget {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--sac-dim);
+}
+.sacadia.ability-card .card-notarget i {
+  color: var(--sac-gold);
 }
 .sacadia.ability-card .resolution-row .crit-tag {
   font-family: var(--sac-font-ui);
@@ -5281,13 +5314,6 @@
 .sacadia.resist-card .rc-die.dropped .rc-total {
   text-decoration: line-through;
 }
-.sacadia.resist-card .rc-die.auto .rc-total {
-  font-family: var(--sac-font-ui);
-  font-size: 0.8rem;
-  font-weight: normal;
-  font-style: italic;
-  color: var(--sac-dim);
-}
 .sacadia.resist-card .rc-outcome, .sacadia.resist-card .rc-resolution > span {
   display: block;
   margin-top: 0.3rem;
@@ -5355,6 +5381,19 @@
 }
 .sacadia.rest-card .rest-list .rest-value b {
   color: var(--sac-gold-hi);
+}
+.sacadia.travel-arrived .travel-over {
+  margin: 0.45rem 0 0;
+  font-size: 0.9rem;
+}
+.sacadia.travel-arrived .travel-over b {
+  color: var(--sac-gold-hi);
+}
+.sacadia.travel-arrived button[data-action=travelArrive] {
+  margin-top: 0.45rem;
+  border-color: var(--sac-gold);
+  color: var(--sac-gold-hi);
+  font-weight: bold;
 }
 .sacadia.long-rest-card .rest-list {
   grid-template-columns: 1fr;

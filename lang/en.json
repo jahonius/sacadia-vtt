@@ -214,7 +214,7 @@
       "Title": "Resist a Condition",
       "TitleFor": "Resist {condition}",
       "RollFor": "Roll resistance for this condition",
-      "Hint": "Make Trait Check: one check (+1 per extra AP); each success removes a level. Incoming: one check per level being given; each failure is a level taken. Advantage rolls extra dice (keep best); disadvantage auto-fails that many checks.",
+      "Hint": "Make Trait Check: one check (+1 per extra AP); each success removes a level. Incoming: one check per level being given; each failure is a level taken. Advantage rolls that many extra dice and keeps the best; disadvantage rolls that many extra dice and keeps the worst.",
       "Condition": "Condition",
       "Trait": "Trait",
       "Levels": "Incoming Levels",
@@ -222,7 +222,6 @@
       "Advantage": "Advantage",
       "Check": "Check",
       "Roll": "Roll Resistance",
-      "Auto": "Auto-fail",
       "Dropped": "(dropped)",
       "CardTitle": "Resisting {condition}",
       "SourceNote": "Resolving against {name}'s Check DC (GM-side).",
@@ -241,7 +240,7 @@
       "Removes": "Removes {n} level(s) of {condition}",
       "NoneRemoved": "No levels of {condition} removed",
       "ManualHeaderReduce": "{name} — Make Trait Check vs {condition}: GM, compare to the DC and remove one level per success.",
-      "DustedHint": "Dusted ({name}) available → {value}",
+      "DustedHint": "Dusted ({name}) available: one more check, drop the highest → {value} if it fails",
       "BolersBan": "Bolers Ban: no roll — {condition} reduced to {value}.",
       "Typed": "Resistances",
       "TypedHint": "Damage resistance by type, e.g. \"physical 2, fire 5, rot immune\". Types: bludgeoning, slashing, piercing, imbued, fire, water, air, earth, rot, salt, mental; groups: physical, elemental, mental; or all. A negative number is a vulnerability."
@@ -550,7 +549,7 @@
       "KeepLow": "keeps the lowest",
       "AdvantageNote": "Arrow keys step the advantage; Enter rolls.",
       "OtherEffects": "Other effects",
-      "TargetNote": "Your target's cover, height, marks and the like are added when you roll."
+      "TargetNote": "Your target's cover, marks and the like are added when you roll."
     },
     "Placeholder": {
       "Inventory": "Gear and armor arrive in Phase 5.",
@@ -644,6 +643,8 @@
       "PickHint": "Only one Boost may apply to an action. Choose which armed Boost to spend on this one.",
       "None": "No Boost",
       "AlreadyUsed": "{name} is once per turn and has already been used this turn.",
+      "ArmedNote": "{name} armed for {actor}: it rides the next action it applies to.",
+      "DisarmedNote": "{name} disarmed for {actor}.",
       "PickMany": "Choose up to {n} Boost(s) for this action.",
       "Apply": "Apply",
       "SelfDamage": "takes {n} damage",
@@ -829,13 +830,18 @@
       "SaveSuccess": "Success",
       "SaveFailure": "Failure",
       "NoSaveActor": "Select a token (or set an assigned character) to roll a save.",
+      "NoTarget": "No target: nothing was hit or missed. Target a creature before the roll, or the GM applies it by hand.",
+      "NoTargetWarn": "{name}: nothing is targeted, so the roll is posted without a Hit or Miss and no damage is applied.",
       "Hit": "Hit!",
       "Miss": "Miss",
       "Critical": "Critical Hit!",
       "CritChoose": "Choose",
-      "ApplyDr": "DR",
+      "ApplyDr": "Apply",
       "ApplyNoDr": "No DR",
       "Undo": "Undo",
+      "ApplyDrTip": "Deal the damage left after DR",
+      "ApplyNoDrTip": "Deal all of it, for damage that ignores DR",
+      "UndoHpTip": "Put Health back where it was before this hit",
       "MarkDead": "☠ Dead",
       "Temp": "temp",
       "TempHpGrant": "Temporary HP",
@@ -1155,7 +1161,14 @@
       "HealTo": "Heals {amount} on the second target.",
       "EffectEnds": "Success: the effect ends.",
       "FocusLost": "Failure: their Focus ends.",
-      "Evasion": "Evasion: half damage on a failure, none on a success."
+      "Evasion": "Evasion: half damage on a failure, none on a success.",
+      "For": "For {names}",
+      "NotYours": "This check is for {names}.",
+      "AlreadyRolled": "{names} already rolled this check.",
+      "WhoPrompt": "Who is rolling this check?",
+      "AgainPrompt": "This check has already been rolled. Roll it again for:",
+      "OwnPrompt": "{name} is who this check is against. Roll it for {name} anyway?",
+      "NotNamed": "{name} (not named on the card)"
     },
     "CheckSpend": {
       "Prompt": "Use {label} on this check ({cost})?",
@@ -1355,6 +1368,9 @@
         "OwnerHint": "The organization that holds this hex, one of Augur: Nexus's. Its color fills the hex for everyone who may see the organization."
       }
     },
+    "Macros": {
+      "PlayersFolder": "Players' Hotbar"
+    },
     "Travel": {
       "Ledger": "Travel Ledger",
       "Title": "Travel Ledger: {scene}",
@@ -1368,6 +1384,11 @@
       "Destination": "Destination",
       "DestinationHint": "Where the route ends (Chuni's Wall)",
       "TheDestination": "the destination",
+      "ArriveScene": "Scene on arrival",
+      "ArriveSceneHint": "The scene the journey leads to. The arrival card names it and gives you a button to activate it.",
+      "ArrivedBanner": "Arrived at {where}: the journey is over. Start Over to travel it again, or choose another route.",
+      "AlreadyArrived": "The party has arrived at {where}. There is no further day to travel on this route.",
+      "SceneGone": "That scene is no longer in this world.",
       "Food": "Food",
       "Water": "Water",
       "FreshWater": "Along fresh water (no water eaten)",
@@ -1416,7 +1437,13 @@
         "ShortWater": "{n} water",
         "Checks": "sightlines {sightlines} hexes · Check DC {dc} ({difficulty})",
         "ToGo": "{hexes} hexes to {where}",
-        "Arrived": "Arrived at {where}"
+        "Arrived": "Arrived at {where}",
+        "ArrivedTitle": "Arrived: {where}",
+        "OneDay": "{n} day on the road",
+        "Days": "{n} days on the road",
+        "Over": "The journey is over.",
+        "NextScene": "Next: <b>{scene}</b>.",
+        "Activate": "Activate {scene}"
       }
     },
     "Pick": {
