@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chooseSaver, forCreatures, parseTargets, targetsValue } from "../module/helpers/save-targets.mjs";
+import { chooseSaver, dcSecret, forCreatures, labelWithoutDc, parseTargets, targetsValue } from "../module/helpers/save-targets.mjs";
 
 const [sel, chu, hon, wan, ballista] = ["sel", "chu", "hon", "wan", "ballista"];
 
@@ -53,4 +53,32 @@ test("data-targets round-trips, without blanks or repeats", () => {
   assert.deepEqual(parseTargets(undefined), []);
   assert.equal(forCreatures({ uuid: "Scene.a.Token.b" }, "Actor.c", null), ' data-targets="Scene.a.Token.b,Actor.c"');
   assert.equal(forCreatures(null), "");   // nobody named: the card stays open
+});
+
+test("an enemy's Check DC is kept from the players; a hero's, or a rule's own number, is shown", () => {
+  const enemy = { type: 'npc', playerOwned: false };
+  const engine = { type: 'npc', playerOwned: true };
+  const hero = { type: 'character', playerOwned: true };
+  assert.equal(dcSecret({ caster: enemy, casterNamed: true }), true);
+  assert.equal(dcSecret({ caster: engine, casterNamed: true }), false, "a creature the players own (their siege engine)");
+  assert.equal(dcSecret({ caster: hero, casterNamed: true }), false);
+  assert.equal(dcSecret({ caster: { type: 'character', playerOwned: false }, casterNamed: true }), false, 'a hero nobody is playing');
+  assert.equal(dcSecret({}), false, 'no caster: Madness, a fall');
+  // The card's own word wins either way (a trap's number, the GM's Ask for a Check).
+  assert.equal(dcSecret({ flag: '1', caster: hero, casterNamed: true }), true);
+  assert.equal(dcSecret({ flag: '0', caster: enemy, casterNamed: true }), false);
+  assert.equal(dcSecret({ flag: '1' }), true);
+  // A caster that has since been deleted: what the card recorded of it.
+  assert.equal(dcSecret({ casterNamed: true, casterPc: '0' }), true);
+  assert.equal(dcSecret({ casterNamed: true, casterPc: '1' }), false);
+  assert.equal(dcSecret({ casterNamed: true }), false);
+});
+
+test('a Roll Save label loses its DC and keeps the rest', () => {
+  assert.equal(labelWithoutDc('Roll Save (Check DC 15 · Finesse)', 'Check DC'), 'Roll Save (Finesse)');
+  assert.equal(labelWithoutDc('Roll Save (Check DC 15 · Finesse · 1X advantage)', 'Check DC'), 'Roll Save (Finesse · 1X advantage)');
+  assert.equal(labelWithoutDc('Roll Save (Check DC 15)', 'Check DC'), 'Roll Save');
+  assert.equal(labelWithoutDc('\n  Save to negate (Check DC 9 · Power)\n', 'Check DC'), '\n  Save to negate (Power)\n');
+  assert.equal(labelWithoutDc('Roll Save (Finesse)', 'Check DC'), 'Roll Save (Finesse)', 'nothing to hide');
+  assert.equal(labelWithoutDc('Roll Save (DC (hard) 15)', 'DC (hard)'), 'Roll Save', 'a translated label is read literally');
 });

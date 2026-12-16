@@ -69,6 +69,10 @@
   <div class="card-notarget"><i class="fa-solid fa-crosshairs"></i> {{localize 'SACADIA.Card.NoTarget'}}</div>
   {{/if}}
 
+  {{#if crewNote}}
+  <div class="card-crew"><i class="fa-solid fa-people-carry-box"></i> {{crewNote}}</div>
+  {{/if}}
+
   {{#if tempHpGrant}}
   <div class="card-temphp"><i class="fa-solid fa-heart-circle-plus"></i> {{localize 'SACADIA.Card.TempHpGrant'}} <small>({{tempHpGrant}})</small></div>
   {{/if}}

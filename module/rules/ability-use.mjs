@@ -20,8 +20,10 @@ import { rendPreference } from '../helpers/rend.mjs';
 import { findGear, armorMaterial, ownsAbility, abilityItem, opposed, allied, confirmWarn, tallyKey } from '../helpers/actor-utils.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
 import { targetsValue } from '../helpers/save-targets.mjs';
+import { logEntry, ownSnapshot, useRefund } from '../helpers/use-refund.mjs';
 import { offerEffects } from './card-actions.mjs';
 import { mergeReceipts, standingAdvantage, toHitParts } from '../helpers/roll-breakdown.mjs';
+import { chargesByType, chargingSteps } from '../helpers/charging.mjs';
 
 export class AbilityUse {
   /**
@@ -396,8 +398,8 @@ export class AbilityUse {
     // Deduct only what AP is actually available; record that (`spent`) alongside the nominal `cost`
     // so undo refunds exactly what left the pool, not what the action nominally cost.
     const spent = Math.min(cost, current);
-    const log = sys.actionLog.map((e) => ({ label: e.label, key: e.key, choice: e.choice, ap: e.ap, spent: e.spent, exhausted: [...e.exhausted] }));
-    log.push({ label, key, choice, ap: cost, spent, exhausted: newlyExhausted });
+    const log = sys.actionLog.map(logEntry);
+    log.push({ label, key, choice, ap: cost, spent, exhausted: newlyExhausted, refund: {} });
     const update = { 'system.ap.value': current - spent, 'system.actionLog': log };
     for (const slot of newlyExhausted) update[`system.exhaustion.${slot}`] = true;
     if (mmUsed) update['flags.sacadia.turnFlags.muscleMemory'] = true;
@@ -616,7 +618,8 @@ export class AbilityUse {
     const warn = async (text) => confirmWarn(item.name, text);
     if (requires.length) {
       const atoms = predicateAtoms(requires);
-      if (!evaluatePredicate(atoms, this.actor.system._rollOptions?.() ?? {})
+      // The actor's own state, and its target's (Ignite: a creature soaked in oil).
+      if (!evaluatePredicate(atoms, { ...(this.actor.system._rollOptions?.() ?? {}), ...this.#targetOptions() })
         && !(await warn(game.i18n.format('SACADIA.Usage.Requires', { name: item.name, req: requiresLabel || atoms.join(', ') })))) return false;
     }
     if (u.per && u.perTarget) {
@@ -811,6 +814,12 @@ export class AbilityUse {
       const n = game.user.targets?.size ?? 0;
       if (n > cap && !(await warn(game.i18n.format('SACADIA.Usage.TooManyTargets', { name: item.name, n, max: cap })))) return null;
     }
+    // A crewed engine (a ballista, an oil barrel): the engine's own abilities cost it nothing, and whoever works it pays.
+    let crew = null;
+    if (item.flags?.sacadia?.crew) {
+      crew = await this.#askCrew(item, item.flags.sacadia.crew);
+      if (crew === null) return null;
+    }
     const ownsId = (id) => ownsAbility(this.actor, id);
     const madInitiating = item.system.tag !== 'focus'
       || (this.actor.system.combatState?.focusRounds?.[mcat] ?? 0) === 0;
@@ -985,7 +994,8 @@ export class AbilityUse {
       // Height is the attacker's own, so the prompt can show it now; the roll adds it (#situationalAdvantage).
       const height = this.#heightApplies() ? [{ label: game.i18n.localize('SACADIA.Simple.Height'), n: 1 }] : [];
       const adv = await AbilityUse.#advantageDialog(item.name, spare, { img: item.img, sub, baseAp: baseCost, parts,
-        standing: [...standingAdvantage(this.actor, 'toHit'), ...height], note: game.i18n.localize('SACADIA.Roll.TargetNote') });
+        standing: [...standingAdvantage(this.actor, 'toHit'), ...height], note: game.i18n.localize('SACADIA.Roll.TargetNote'),
+        charging: this.#charges(weapon) ? { uncharged: this.actor.system.bonuses?.unchargedAdvantage ?? 0 } : null });
       if (adv === null) return null;
       consistent = Math.min(spare, Math.max(0, adv.consistent));
       advLevel = adv.level + consistent;
@@ -1045,7 +1055,61 @@ export class AbilityUse {
     const grantSpend = await this.#askGrantResource(item);
     if (grantSpend === null) return null;
     return { mcat, usage, ownsId, madInitiating, weapon, draw, usedChoice, extraAp, promptSpent, rageAttack, redirectGrant, action,
-      strand, poolCost, poolAmount, loreCost, advLevel, consistent, grantSpend, atone, breakPromise, funnel };
+      strand, poolCost, poolAmount, loreCost, advLevel, consistent, grantSpend, atone, breakPromise, funnel, crew };
+  }
+
+  /**
+   * Who works a crewed engine, and what the step costs them (`flags.sacadia.crew` on the engine's ability: `{ap, limbs}`).
+   * The crew are characters with a token on the scene that this user owns. A player with one such character crews it
+   * without being asked; with several, or for the Gamemaster (who may also charge no one), a prompt asks. The cost is
+   * the crew member's own: +1 AP when a limb it needs is already exhausted, and a warning when they are short.
+   * @returns {Promise<{actor: Actor|null, ap: number, limbs: string[], cost: number}|null>} null when a prompt is closed.
+   */
+  async #askCrew(item, crewCost) {
+    const loc = (k) => game.i18n.localize(k);
+    const esc = foundry.utils.escapeHTML;
+    const ap = Math.max(0, Math.round(Number(crewCost?.ap) || 0));
+    const limbs = Array.isArray(crewCost?.limbs) ? crewCost.limbs.filter((l) => l in CONFIG.SACADIA.limbs) : [];
+    const none = { actor: null, ap, limbs, cost: 0 };
+    const seen = new Set();
+    const candidates = (canvas?.tokens?.placeables ?? []).map((t) => t.actor)
+      .filter((a) => a && a !== this.actor && a.type === 'character' && a.isOwner && !seen.has(a.uuid) && seen.add(a.uuid));
+    if (!candidates.length) {
+      ui.notifications.warn(game.i18n.format('SACADIA.Crew.NoOne', { name: item.name }));
+      return none;
+    }
+    let actor;
+    if (!game.user.isGM && candidates.length === 1) actor = candidates[0];
+    else {
+      // A player's own character first; for the Gamemaster, whoever's turn it is (else no one, until picked).
+      const turn = game.combat?.started ? game.combat.combatant?.actor : null;
+      const preset = candidates.find((a) => a === game.user.character) ?? candidates.find((a) => a === turn) ?? (game.user.isGM ? null : candidates[0]);
+      const options = [...(game.user.isGM ? [`<option value="">${esc(loc('SACADIA.Crew.Nobody'))}</option>`] : []),
+        ...candidates.map((a) => `<option value="${a.uuid}"${a === preset ? ' selected' : ''}>${esc(a.name)}</option>`)].join('');
+      const limbNames = limbs.map((l) => loc(CONFIG.SACADIA.limbs[l])).join(', ') || loc('SACADIA.Other.NoLimb');
+      const picked = await sacDialog.wait({
+        window: { title: game.i18n.format('SACADIA.Crew.Title', { name: item.name }) },
+        position: { width: 380 },
+        content: `<div class="sac-prompt roll-prompt other-prompt">
+          <div class="sp-row"><span class="sac-label">${loc('SACADIA.Crew.Who')}</span><select name="crew" autofocus>${options}</select></div>
+          <div class="sp-summary">${game.i18n.format('SACADIA.Other.Cost', { ap: `<b>${ap}</b>`, limbs: esc(limbNames) })}</div>
+          <p class="sp-hint">${loc('SACADIA.Crew.Hint')}</p>
+        </div>`,
+        buttons: [{ action: 'crew', label: loc('SACADIA.Crew.Confirm'), icon: 'fa-solid fa-bolt', default: true,
+          callback: (event, button, dialog) => ({ uuid: dialog.element.querySelector('[name="crew"]')?.value ?? '' }) }],
+        rejectClose: false,
+      });
+      if (picked == null || picked === false) return null;
+      // A stubbed answer (tests) may be a bare value: whoever the prompt had selected.
+      const uuid = typeof picked === 'object' ? picked.uuid : (preset?.uuid ?? '');
+      actor = candidates.find((a) => a.uuid === uuid) ?? null;
+    }
+    if (!actor) return none;
+    const cost = new AbilityUse(actor).#actionCost({ ap, limbs }).cost;
+    const have = actor.system.ap?.value ?? 0;
+    if (cost > have && !(await confirmWarn(loc('SACADIA.Economy.OverspendTitle'),
+      game.i18n.format('SACADIA.Crew.OverspendWarn', { who: actor.name, label: item.name, cost, current: have })))) return null;
+    return { actor, ap, limbs, cost };
   }
 
   async useAbility(item) {
@@ -1057,16 +1121,44 @@ export class AbilityUse {
     if (plan.handoff) return plan.handoff();
     // The use's state, filled in stage by stage: the plan's decisions, then each stage's results for the ones after it.
     const u = { item, plan, ...plan };
-    if (!(await this.#payForUse(u))) return; // Lawful Sanctuary can stop the action after its costs
-    await this.#buildRollContext(u);
-    await this.#consumeBoosts(u);
-    await this.#rollActivities(u);
-    await this.#buildAttackRequest(u);
-    await this.#buildGrantRequest(u);
-    await this.#bankTempHpAndNextAttack(u);
-    await this.#applyOnUseEffects(u);
-    await this.#postUseCard(u);
-    await this.#afterUse(u);
+    // What the use takes from this sheet besides AP and limbs is measured across it, for the turn log's Undo.
+    const before = this.#ownSnapshot();
+    const logged = this.actor.system.actionLog?.length ?? 0;
+    try {
+      if (!(await this.#payForUse(u))) return; // Lawful Sanctuary can stop the action after its costs
+      await this.#buildRollContext(u);
+      await this.#consumeBoosts(u);
+      await this.#rollActivities(u);
+      await this.#buildAttackRequest(u);
+      await this.#buildGrantRequest(u);
+      await this.#bankTempHpAndNextAttack(u);
+      await this.#applyOnUseEffects(u);
+      await this.#postUseCard(u);
+      await this.#afterUse(u);
+    } finally {
+      await this.#logRefund(before, logged, plan.action?.key ?? '').catch((err) => console.warn('Sacadia | could not record what a use spent', err));
+    }
+  }
+
+  /** This sheet's spendable values besides AP and limbs (helpers/use-refund.mjs). */
+  #ownSnapshot() {
+    const sys = this.actor.system;
+    return ownSnapshot({ pools: sys.classPools ?? {}, lore: sys.lorePoints?.value ?? 0, uses: this.actor.getFlag('sacadia', 'uses') ?? {},
+      armed: sys.armedBoosts ?? [], boostsUsed: sys.boostsUsed ?? [] });
+  }
+
+  /**
+   * Write what a use spent (pool points, Lore Points, its once-per count, a consumed Boost) onto its row in the turn
+   * log, where Undo finds it. A use that logged no action (a reaction, a passive) has no row and no Undo.
+   */
+  async #logRefund(before, logged, key) {
+    const refund = useRefund(before, this.#ownSnapshot());
+    const log = (this.actor.system.actionLog ?? []).map(logEntry);
+    if (!refund || log.length <= logged) return;
+    // The use's own row: the one with its key among those it added (a weapon drawn first has a row of its own).
+    const own = log.findIndex((e, i) => i >= logged && key && e.key === key);
+    log[own >= 0 ? own : log.length - 1].refund = refund;
+    await this.actor.update({ 'system.actionLog': log });
   }
 
   /**
@@ -1095,6 +1187,11 @@ export class AbilityUse {
     // Active abilities (Action/Focus/Ceremony) pay the AP/limb economy — same rules for PCs and NPCs (p.237); Reactions
     // spend the round's reaction instead; Passives and Lore are free (p.236).
     if (plan.action) await this.spendAction({ ...plan.action, confirmed: true });
+    // A crewed engine: whoever works it pays for the step, on their own sheet and in their own turn's log.
+    if (plan.crew?.actor) {
+      await new AbilityUse(plan.crew.actor).spendAction({ label: game.i18n.format('SACADIA.Crew.Action', { name: item.name, engine: this.actor.name }),
+        ap: plan.crew.ap, limbs: plan.crew.limbs, key: `crew:${item.flags?.sacadia?.catalogId ?? item.id}`, confirmed: true });
+    }
     if (item.system.tag === 'reaction') await this.payReaction();
     await usage.commit?.(); // the action is committed (costs paid) — count it against its usage limit
     // The Witch's Promise: Atone mends a broken one; harming a creature not on your side breaks Nonviolence.
@@ -1541,10 +1638,14 @@ export class AbilityUse {
       delete fullOptions['self:attack:ap:2plus'];
       delete fullOptions['self:attack:advantage-stacks'];
       let situ = { adv: 0, notes: [] };
+      // Charging (p.184): a crossbow's damage dice go up a type for each level of advantage left on this attack.
+      let charge = 0;
       if (act.type === 'attack') {
         situ = this.#situationalAdvantage(fullOptions, category, act.attack.defense || weapon?.system.defense || '');
-        const stacks = Math.max(0, advLevel + tmod.advToHit + bmod.advToHit + p.advantage + situ.adv
-          + (this.actor.system.advantage?.toHit ?? 0) - (this.actor.system.disadvantage?.toHit ?? 0));
+        const netAdvantage = advLevel + tmod.advToHit + bmod.advToHit + p.advantage + situ.adv
+          + (this.actor.system.advantage?.toHit ?? 0) - (this.actor.system.disadvantage?.toHit ?? 0);
+        const stacks = Math.max(0, netAdvantage);
+        if (this.#charges(weapon)) charge = chargingSteps({ advantage: netAdvantage, uncharged: this.actor.system.bonuses?.unchargedAdvantage ?? 0 });
         fullOptions['self:attack:has-advantage'] = stacks > 0;
         fullOptions['self:attack:advantage-stacks'] = stacks; // numeric — Bowling Bolt's "≥6× advantage"
         numbers.advantageStacks = rollData.advantageStacks = stacks;
@@ -1587,6 +1688,7 @@ export class AbilityUse {
         // Situational advantage (see #situationalAdvantage): the target's Cover, the core melee advantage
         // vs a Surrounded or Prone target, and the target's own defensive modifiers vs incoming attacks.
         targetNotes.push(...situ.notes);
+        if (charge) targetNotes.push({ label: game.i18n.localize('SACADIA.Roll.Charging'), target: 'dieStep', mode: 'step', value: charge });
         const die = this.d20FromLevel(advLevel + tmod.advToHit + bmod.advToHit + p.advantage + situ.adv + (act._extraAdv ?? 0), 'toHit');
         let traitKey = (thrown && !act.attack.trait && act.attack.category === 'melee') ? CONFIG.SACADIA.attackCategories.ranged.trait : act.attack.effectiveTrait;
         // Weapon attacks (v1.2 p.219): "If a weapon attack, you may choose to use Courage or the Trait associated
@@ -1862,6 +1964,8 @@ export class AbilityUse {
               + (act.type === 'attack' && weapon ? (this.actor.system.bonuses?.weaponSteps?.[weapon.system.weaponType] ?? 0) : 0)
               // Clotsnipe: one dice type per AP spent beyond the first.
               + (item.system.extraAp?.stepPerAp ? extraAp * item.system.extraAp.stepPerAp : 0)
+              // Charging: a crossbow's dice type per level of advantage on the attack.
+              + charge
               // Embossed Patch / Momentum Charm (adornments): a die type on the turn's first qualifying melee attack.
               + (act.type === 'attack' ? await this.#adornmentSteps(category, weapon, fullOptions) : 0),
             flatDamage, diceBonus, weaponPart, numbers, weaponReroll,
@@ -2356,6 +2460,9 @@ export class AbilityUse {
         tempHpGrant: th?.formula ? game.i18n.localize(`SACADIA.Card.TempHpTo.${th.target}`) : null, // labels the temp-HP roll on the card
         onUseNotes, // no-roll on-use inflict receipts (Predator and Prey, That Sluggish Feeling)
         noTarget, // an attack rolled with nothing targeted: the card says nothing was resolved
+        // A crewed engine: who worked it and what the step cost them.
+        crewNote: u.plan?.crew?.actor ? game.i18n.format('SACADIA.Crew.CardNote', { who: u.plan.crew.actor.name, cost: u.plan.crew.cost,
+          limbs: u.plan.crew.limbs.map((l) => game.i18n.localize(CONFIG.SACADIA.limbs[l])).join(', ') || game.i18n.localize('SACADIA.Other.NoLimb') }) : '',
         tagLabel: game.i18n.localize(CONFIG.SACADIA.abilityTags[item.system.tag]),
         cspCost: item.system.costs?.csp,
         limbs: (item.system.costs?.limbs ?? []).map((l) => game.i18n.localize(CONFIG.SACADIA.limbs[l])),
@@ -2991,7 +3098,7 @@ export class AbilityUse {
       ability: item.flags?.sacadia?.catalogId ?? item.id,
       label: g.label || item.name,
       targets, changes, ...(changesByTarget ? { changesByTarget } : {}),
-      ...(onEnd ? { onEnd } : {}), ...(g.statuses?.length ? { statuses: [...g.statuses] } : {}),
+      ...(onEnd ? { onEnd } : {}), ...(g.statuses?.length ? { statuses: [...g.statuses] } : {}), ...(g.img ? { img: g.img } : {}),
       // A rounds count may scale (Bloodrage: "up to X rounds, X is your Proficiency").
       duration: { type, on: g.duration.on || '', ...(type === 'rounds' ? { rounds: g.duration.roundsFormula
         ? Math.max(1, Math.round(resolveModifierValue(g.duration.roundsFormula, numbers))) : (g.duration.rounds || 1) } : {}) },
@@ -3155,6 +3262,11 @@ export class AbilityUse {
     if (tCover >= 1) o['target:cover:half'] = true;
     if (tCover >= 2) o['target:cover:full'] = true;
     return o;
+  }
+
+  /** Whether this weapon charges (book p.184: crossbows alone; `CONFIG.SACADIA.chargingWeapons`). */
+  #charges(weapon) {
+    return chargesByType(weapon?.system?.weaponType, CONFIG.SACADIA.chargingWeapons);
   }
 
   /**
@@ -3435,7 +3547,7 @@ export class AbilityUse {
    * keys (or − / +) step the advantage.
    * @returns {Promise<{level: number, consistent: number}|null>} null if dismissed
    */
-  static async #advantageDialog(label, consistentMax = 0, { img = '', sub = '', baseAp = 0, parts = [], standing = [], note = '' } = {}) {
+  static async #advantageDialog(label, consistentMax = 0, { img = '', sub = '', baseAp = 0, parts = [], standing = [], note = '', charging = null } = {}) {
     const loc = (k) => game.i18n.localize(k);
     const fmt = (k, d) => game.i18n.format(k, d);
     const esc = foundry.utils.escapeHTML;
@@ -3498,9 +3610,12 @@ export class AbilityUse {
           const dice = `${1 + Math.abs(net)}d20`;
           const keep = net > 0 ? loc('SACADIA.Roll.KeepHigh') : (net < 0 ? loc('SACADIA.Roll.KeepLow') : '');
           const ap = baseAp + c;
+          // A charging weapon: the dice types this much advantage adds to its damage (the target may change it yet).
+          const steps = charging ? chargingSteps({ advantage: net, uncharged: charging.uncharged }) : 0;
           root.querySelector('.sp-summary').innerHTML = fmt('SACADIA.Roll.Rolls', { dice: `<b>${dice}</b>` }) + (keep ? `, ${keep}` : '')
             + (flat ? `, <b>${signed(flat)}</b>` : '')
-            + (ap > 0 ? ` <span class="sp-cost">· <b>${ap}</b> ${loc('SACADIA.Economy.Ap')}</span>` : '');
+            + (ap > 0 ? ` <span class="sp-cost">· <b>${ap}</b> ${loc('SACADIA.Economy.Ap')}</span>` : '')
+            + (charging ? `<span class="sp-charge">${fmt('SACADIA.Roll.ChargingSteps', { n: `<b>${steps}</b>` })}</span>` : '');
         };
         const step = (d) => { level.value = String((Number(level.value) || 0) + d); update(); };
         root.querySelectorAll('.adv-stepper .step').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); step(Number(b.dataset.step)); }));

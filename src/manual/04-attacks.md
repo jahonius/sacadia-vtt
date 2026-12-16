@@ -20,6 +20,10 @@ Players never see an NPC's defenses, DR, or Health.
   ("Finesse check negates"), the target's player gets a **Roll Save to Negate** button instead.
 - **Multi-attacks** (Wild Strike, Dagger Threat, Freefire) roll each attack separately against its own
   target.
+- **Crossbows charge** (p.184): each 1X advantage left on a crossbow attack, once disadvantage has cancelled its share,
+  makes the attack's damage dice one type bigger, up to 6X. Extra AP on a Consistent Roll, Height, and advantage you
+  add in the prompt all count; the prompt shows how many dice types you'll get, and the card lists it as *Charging*.
+  Advantage an ally gives with Whitewarden's Blessing adds to the roll but doesn't charge (p.63).
 - **Courage on weapon attacks** (v1.2 p.219): a weapon attack uses Courage instead of its usual trait
   when your Courage is higher. The card says so.
 - **Untrained attacks** (p.6): each profession is trained in certain attacks (most in melee or ranged).
@@ -39,6 +43,9 @@ targeted, the card is open, and whoever clicks rolls for the token they have sel
 - **Fumble** reduces only the first check (p.257).
 - Damage attached to the check applies on a failure. Some abilities deal half damage on a success.
 - Optional spends such as Confidence, Fateful Saves, and Reactive Mind are offered before the roll.
+- An **enemy's Check DC isn't shown** to players, on its card or on yours: roll, and each die is marked passed or
+  failed. A hero's DC is printed, as is the DC of a creature a player owns.
+- The Gamemaster can ask for a Trait Check with no ability behind it. That card names who rolls in the same way.
 
 ## After the roll: reactions to attacks
 

@@ -211,14 +211,24 @@ export async function runSeats({ chromium, openGame }) {
       await G(({ ids }) => window.seat.until(() => game.actors.get(ids.actors.Manchuthara).getFlag('sacadia', 'apBonusNext') === 1, 'the AP banked on Manchuthara'), { ids });
     });
 
-    await check('the player fires the Wall Ballista: the card reads Hit, and the 8D10 lands only when the GM presses the button in their chat log', async () => {
-      const r = await P(async ({ ids, DEMON }) => {
-        const out = await window.seat.attack(ids.actors['Wall Ballista'], 'Fire the Ballista', ids.tokens[DEMON], 15);
-        return { ...out, buttons: window.seat.logButtons('applyHp').length };
-      }, { ids, DEMON });
+    await check('the player fires the Wall Ballista: their hero pays 1 AP and both arms unasked, the card reads Hit, and the 8D10 lands only when the GM presses the button in their chat log', async () => {
+      // A fresh turn's worth for the hero who crews it.
+      await G(({ ids, HERO }) => game.actors.get(ids.actors[HERO]).update({ 'system.ap.value': 3, 'system.exhaustion.leftArm': false, 'system.exhaustion.rightArm': false }), { ids, HERO });
+      const r = await P(async ({ ids, DEMON, HERO }) => {
+        const { seat } = window;
+        const a = game.actors.get(ids.actors[HERO]);
+        await seat.until(() => a.system.ap.value === 3, "the hero's AP on the player's client");
+        const asked = seat.asked.length;
+        const out = await seat.attack(ids.actors['Wall Ballista'], 'Fire the Ballista', ids.tokens[DEMON], 15);
+        const card = seat.since(out.t).find((m) => m.flags?.sacadia?.attack);
+        return { ...out, buttons: seat.logButtons('applyHp').length,
+          crew: { ap: a.system.ap.value, arms: !!(a.system.exhaustion.leftArm && a.system.exhaustion.rightArm), log: a.system.actionLog.at(-1)?.label ?? '',
+            prompts: seat.asked.slice(asked).filter((x) => /crews/i.test(x.title)).length, note: /Crewed by \S+: 1 AP, Two Arms/.test(seat.text(card.content)) } };
+      }, { ids, DEMON, HERO });
       assert.ok(r.hit, `15 + 8 against PD 19 (${r.card})`);
       assert.equal(r.damage, 40, 'eight 5s');
       assert.equal(r.buttons, 0, 'the player has no damage buttons');
+      assert.deepEqual(r.crew, { ap: 2, arms: true, log: 'Wall Ballista: Fire the Ballista', prompts: 0, note: true }, "the player's one hero crews it, and is charged without a prompt");
       const g = await G(async ({ ids, DEMON }) => {
         const { seat } = window;
         const w = game.actors.get(ids.actors[DEMON]);
@@ -277,10 +287,19 @@ export async function runSeats({ chromium, openGame }) {
         const card = await seat.until(() => seat.since(t).find((m) => /save-card/.test(m.content)), "the player's check card");
         button.click(); // once each
         await seat.sleep(1500);
+        // An enemy's Check DC is the GM's: the player's button and their own result card don't print it.
+        const shown = await seat.until(() => document.querySelector(`[data-message-id="${card.id}"] .card-header`), "the check's card in the player's chat log");
         return { dc: Number(button.dataset.dc), author: card.author?.name, dice: card.rolls[0].dice[0].number, dimmed: button.classList.contains('not-yours'),
-          cards: seat.since(t).filter((m) => /save-card/.test(m.content)).length };
+          cards: seat.since(t).filter((m) => /save-card/.test(m.content)).length,
+          label: seat.text(button.innerHTML), result: /Check DC/.test(shown.textContent) };
       }, { ids, HERO, t0 });
-      assert.deepEqual(r, { dc: 17, author: PLAYER, dice: 4, dimmed: false, cards: 1 });
+      assert.deepEqual(r, { dc: 17, author: PLAYER, dice: 4, dimmed: false, cards: 1, label: 'Roll Save (Power)', result: false });
+      const seen = await G(({ t0 }) => {
+        const { seat } = window;
+        const result = seat.since(t0).find((m) => /save-card/.test(m.content));
+        return { label: seat.text(seat.saveButton(t0).innerHTML), result: /Check DC 17/.test(document.querySelector(`[data-message-id="${result.id}"] .card-header`)?.textContent ?? '') };
+      }, { t0 });
+      assert.deepEqual(seen, { label: 'Roll Save (Check DC 17 · Power)', result: true }, 'the GM reads the number on both');
       await G(({ ids, HERO }) => window.seat.until(() => game.actors.get(ids.actors[HERO]).statuses.has('prone'), 'Prone on the GM\'s client'), { ids, HERO });
     });
 

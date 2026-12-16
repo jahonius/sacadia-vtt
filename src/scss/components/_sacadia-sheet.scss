@@ -1633,7 +1633,8 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
   .card-onuse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.78rem; i { color: var(--sac-gold); }
     .onuse-note { padding: 0.05rem 0.35rem; border: 1px solid var(--sac-line); border-radius: 0.7rem; background: rgba(0,0,0,0.12); } }
   // An attack rolled with nothing targeted: nothing was resolved.
-  .card-notarget { display: flex; align-items: baseline; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.78rem; color: var(--sac-dim); i { color: var(--sac-gold); } }
+  // … and a crewed engine's card: who worked it, and what the step cost them.
+  .card-notarget, .card-crew { display: flex; align-items: baseline; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.78rem; color: var(--sac-dim); i { color: var(--sac-gold); } }
   .resolution-row .crit-tag { font-family: var(--sac-font-ui); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sac-gold-hi); }
   // Reaction opportunity prompt — whispered to a defender when an attack opens their reaction window.
   &.reaction-prompt {

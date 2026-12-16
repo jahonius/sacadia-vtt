@@ -287,6 +287,46 @@ export function registerFlows(quench) {
         await until(() => actors.victim.system.conditions.slowed.value > 0, { timeout: 15000, what: 'Slowed on the target' });
       });
 
+      it("Ask for a Check: the GM's targets roll it against the enemy selected, its DC is marked as the GM's, and a failure brings its condition", async () => {
+        const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
+        const dc = actors.blocker.system.checkDc;
+        await actors.blocker.update({ 'system.checkDc': 40 }); // nothing the fighter rolls passes
+        await fighter.update({ 'system.conditions.pinned.value': 0 });
+        target(tok.fighter);
+        canvas.tokens.releaseAll();
+        canvas.tokens.get(tok.blocker.id).control({ releaseOthers: true });
+        await until(() => canvas.tokens.controlled.length === 1 && game.user.targets.size === 1, { what: 'one enemy selected and the fighter targeted' });
+        const tool = ui.controls.controls.tokens.tools.sacadiaAskCheck;
+        assert.ok(tool?.button && tool.visible !== false, "the GM's button is with the tokens' tools");
+        // The dialog opens with the roster's reading of the table; the stub presses Ask on it as it stands.
+        const card = await game.sacadia.askForCheck({ what: 'The rope bridge', trait: 'finesse', condition: 'pinned', level: 2 });
+        assert.ok(card, 'a card was posted');
+        const button = parse(card.content).querySelector('[data-action="rollSave"]');
+        assert.deepEqual([button.dataset.trait, button.dataset.dc, button.dataset.secretdc], ['finesse', '40', '1'], "the enemy's Check DC, kept from the players");
+        assert.equal(button.dataset.targets, tok.fighter.uuid, 'only the fighter rolls it');
+        assert.equal(button.dataset.caster, actors.blocker.uuid, 'against the enemy that was selected');
+        assert.match(card.content, /The rope bridge/);
+        assert.match(card.content.replace(/<[^>]+>/g, ' '), /Finesse Check against [^,]*Blocker, for [^.]*Fighter\. On a failure: Pinned 2\./);
+        // The GM's own view keeps the number.
+        const shown = await until(() => document.querySelector(`[data-message-id="${card.id}"] [data-action="rollSave"]`), { what: 'the card in the chat log' });
+        assert.match(shown.textContent, /Check DC 40/);
+        const since = Date.now();
+        shown.click();
+        const result = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /save-card/.test(m.content)), { timeout: 15000, what: 'the check card' });
+        await until(() => fighter.system.conditions.pinned.value === 2, { what: `Pinned 2 on the fighter (has ${fighter.system.conditions.pinned.value})` });
+        assert.match(result.content, /class="gm-secret">Check DC 40</, "the result's DC is marked for the GM alone");
+        assert.equal(result.flags.sacadia.saveOf.saver, fighter.uuid, 'and the card knows the fighter has rolled');
+        // Without the dialog, for a macro: the DC shown, a named roller, no condition.
+        const open = await game.sacadia.askForCheck({ trait: 'power', dc: 9, who: [tok.victim.uuid], showDc: true }, { prompt: false });
+        const b2 = parse(open.content).querySelector('[data-action="rollSave"]');
+        assert.deepEqual([b2.dataset.trait, b2.dataset.dc, b2.dataset.secretdc, b2.dataset.targets, b2.dataset.caster], ['power', '9', '0', tok.victim.uuid, '']);
+        // Nothing to roll is refused.
+        assert.isNull(await game.sacadia.askForCheck({ trait: 'luck', who: [tok.victim.uuid] }, { prompt: false }));
+        await actors.blocker.update({ 'system.checkDc': dc });
+        await fighter.update({ 'system.conditions.pinned.value': 0 });
+        canvas.tokens.releaseAll();
+      });
+
       it('a kill sets off kill triggers (Killing Frenzy banks a Surprised next target)', async () => {
         await give(fighter, 'thug_killing_frenzy');
         await actors.victim.update({ 'system.health.value': 1 });

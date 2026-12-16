@@ -639,6 +639,9 @@ SACADIA.damageTypes = {
 /** The Font elements (Elemental Weapon, Corrupted Iron, Corrupting Touch). */
 SACADIA.elements = ['fire', 'water', 'air', 'earth', 'rot', 'salt'];
 
+/** Weapon types that charge (book p.184): a dice type on the damage for each level of advantage on the attack. */
+SACADIA.chargingWeapons = ['crossbow'];
+
 SACADIA.weaponTypes = {
   unarmed: 'SACADIA.Weapon.Unarmed',
   dagger: 'SACADIA.Weapon.Dagger',

@@ -48,6 +48,24 @@ a fall you drag is counted like any other drag.
 basic reactions that move opens for them (Don't Leave, Reaction Attack, Ticket to Enter, Base Clobber, Grab), by
 their gear and by where the move started and ended. The players' manual lists them under Reactions.
 
+## Asking for a check
+
+For a Trait Check no ability rolls for you (a rope bridge, a collapsing wall, an enemy's power you run by hand),
+press **Ask for a Check** among the Token Controls (the d20), or call `game.sacadia.askForCheck()` from a macro.
+Choose the Trait and the DC, tick who rolls, and press **Ask**. A card goes to chat with a **Roll Save** button
+that only the creatures you ticked can roll, once each.
+
+- **Who rolls** starts as your targets. With none, it's the tokens you have selected, and with none of those, the
+  party.
+- **Against a creature.** With heroes targeted and one enemy selected, the check is against that enemy: its Check
+  DC is filled in, and its size counts on physical effects, as it would for its own abilities.
+- **On a failure** you can name a condition and its levels, and damage as dice. One check is rolled per level of
+  the condition, and each failure is a level taken. The damage is rolled once, when you ask, and applies the way
+  an enemy's save damage does: you get the **Apply** buttons in a private note.
+- **The DC is yours.** Players see the Trait and their dice marked passed or failed, without the number. Tick
+  **Show the players the DC** to print it. The same goes for every enemy's ability and for traps: a check
+  against a creature no player owns shows its DC to you alone.
+
 ## Players' macros
 
 An ability a player drags to their macro bar becomes a macro in the world, and you'd otherwise see every one of

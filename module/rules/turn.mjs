@@ -220,7 +220,7 @@ export async function rageTurnEnd(actor) {
     const inf = foundry.utils.escapeHTML(JSON.stringify([{ condition: 'fatigue', level: n, self: true, label: game.i18n.localize('SACADIA.Condition.Fatigue') }]));
     return ChatMessage.create({ speaker, content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Rage.EndedCheck', { name: actor.name, n })}`
       + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="power" data-dc="${dc}" data-inflict="${inf}" data-caster="${actor.uuid}"${forCreatures(actor)}>`
-      + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Power')})</button></div></div>` });
+      + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Power.long')})</button></div></div>` });
   }
   await applyConditionDeltas(actor, [{ condition: 'fatigue', amount: n, self: true }]);
   await ChatMessage.create({ speaker, content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Rage.Ended', { name: actor.name, n })}</div>` });

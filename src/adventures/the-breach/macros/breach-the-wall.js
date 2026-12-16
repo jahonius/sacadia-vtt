@@ -1,7 +1,8 @@
 // Breach Chuni's Wall — run as the GM with Wanabbul's token selected, once he reaches the wall (within 5ft of it).
 // He smashes a hole as wide as his token. On the Ground level the wall's faces there come out (and the hole's
 // sides are walled, so the rest of the wall stays solid). On the Wall Top level the hole is fenced off: nobody can cross
-// the walkway east–west past it. It can't be undone; re-importing the adventure restores the scene.
+// the walkway east–west past it. The scene keeps what was taken out and put in, so the Repair Chuni's Wall macro can
+// put the wall back as it was.
 const scene = canvas.scene;
 const cfg = scene?.getFlag('sacadia', 'breach');
 if (!game.user.isGM) return ui.notifications.warn('Only the GM can breach the wall.');
@@ -33,9 +34,13 @@ if (x0 > sceneRect.left) add.push(wall([x0, cfg.north, x0, cfg.south], cfg.groun
 if (x1 < sceneRect.right) add.push(wall([x1, cfg.north, x1, cfg.south], cfg.ground, 'stone'));
 add.push(wall([x0, cfg.topNorth, x0, cfg.topSouth], cfg.top, 'low'), wall([x1, cfg.topNorth, x1, cfg.topSouth], cfg.top, 'low'));
 
+// What the Repair macro needs: the pieces taken out, whole, and the ids of the ones put in.
+const removed = remove.map((id) => scene.walls.get(id).toObject());
 await scene.deleteEmbeddedDocuments('Wall', remove);
-await scene.createEmbeddedDocuments('Wall', add);
+const added = (await scene.createEmbeddedDocuments('Wall', add)).map((w) => w.id);
+await scene.setFlag('sacadia', 'breached', [...(scene.getFlag('sacadia', 'breached') ?? []), { removed, added }]);
 await ChatMessage.create({
   speaker: ChatMessage.getSpeaker({ token: tok }),
-  content: `<p><strong>${tok.name}</strong> smashes through Chuni's Wall! The wall top is cut in two — no one can cross it east to west.</p>`,
+  content: `<p><strong>${tok.name}</strong> smashes through Chuni's Wall! The wall top is cut in two — no one can cross it east to west.</p>`
+    + `<p><em>Gamemaster: the Repair Chuni's Wall macro puts the wall back.</em></p>`,
 });

@@ -232,6 +232,9 @@ export default class SacadiaAbility extends SacadiaItemBase {
         clearTemp: new fields.BooleanField({ initial: false }),
         casterFatigue: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
       }),
+      // The effect's own icon. Given one, it is drawn on the recipient's token for as long as the grant lasts (a mark the
+      // table should see: Oil-soaked); without, the effect has the plain aura icon and shows only on the sheet.
+      img: new fields.StringField({ required: true, blank: true }),
       // A self grant that may go to a targeted ally instead when you own this ability (Absolute Drivel redirects Partial
       // Drivel's DR).
       allyWith: new fields.StringField({ required: true, blank: true }),
@@ -249,7 +252,8 @@ export default class SacadiaAbility extends SacadiaItemBase {
     // Usage limits (the book's "once per turn / quick rest / combat" clauses) and preconditions ("when you
     // are raging", Spreadstep's "at least 4 separate targets"). Warn-but-allow when unmet or exceeded, the
     // same posture as AP overspend — the GM can rule an exception. `requires` is predicate atoms over the
-    // actor's roll options (incl. `self:combat:*` counters), `requiresLabel` the reason shown.
+    // actor's roll options (incl. `self:combat:*` counters) and its target's (`target:condition:*`, a status a grant
+    // gave it included), `requiresLabel` the reason shown.
     schema.usage = new fields.SchemaField({
       per: new fields.StringField({ required: true, blank: true, choices: ['', 'turn', 'rest', 'combat'] }),
       max: new fields.NumberField({ ...requiredInteger, initial: 1, min: 1 }),

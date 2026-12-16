@@ -796,6 +796,20 @@ export const GRANT_OVERRIDES = {
     changes: [{ key: 'system.bonuses.dieStep', mode: 2, value: '@spent' }],
   },
 
+  // Tianqi Glyphwardens' Whitewarden's Blessing (p.63): "As a reaction to an ally making an attack within 30ft of you,
+  // reduce your Madness by N, and give them N Advantage on that attack. … Charging weapons do not increase in damage
+  // from this ability." Hot Coal's shape: a variable Madness spend riding the target's next attack. The second change
+  // tells Charging (helpers/charging.mjs) how many of the roll's levels are the Blessing's.
+  tianqi_whitewardens_blessing: {
+    scope: 'ally', label: 'Whitewarden’s Blessing',
+    duration: { type: 'consumed', on: 'attack' },
+    spend: { resource: 'madness', max: '@madness' },
+    changes: [
+      { key: 'system.advantage.toHit', mode: 2, value: '@spent' },
+      { key: 'system.bonuses.unchargedAdvantage', mode: 2, value: '@spent' },
+    ],
+  },
+
   // Oracle "Partial Drivel" — "While maintaining Focus, reduce your Madness by any amount; gain that much
   // DR." A *self* focus grant whose magnitude is a variable Madness spend: the caster is prompted for how
   // much Madness to burn (capped at their current Madness, `@madness`), that many levels are deducted, and

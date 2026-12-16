@@ -6,6 +6,7 @@ import { actorToken, opposed, ownsAbility, tokenDistance } from '../helpers/acto
 import { cloudContext } from '../helpers/zones.mjs';
 import { conditionAttemptAllowed, conditionImmune } from '../helpers/conditions.mjs';
 import { damageAfterDr, evaluatePredicate, poolsAfterDamage, resolveModifierValue, typedResistance } from '../helpers/derivation.mjs';
+import { consumeGrants } from './grants.mjs';
 import { replaceWith } from '../helpers/update-ops.mjs';
 import { postRollCard } from '../helpers/chat-cards.mjs';
 
@@ -252,6 +253,8 @@ export async function applyDamageTo(actor, uuid, raw, attacker, attackerUuid = '
     await actor.update({ 'system.health.value': drPools.value, 'system.health.temp': drPools.temp, 'system.combatState.tookDamage': true });
     if (attacker && drPools.value <= 0 && hpBefore > 0) { await fireKillTriggers(attacker); await runOnKill(actor); }
   }
+  // What this type of damage ends on the creature (oil, once it burns).
+  if (damageType && raw > 0) await consumeGrants(actor, `damage-taken:${damageType}`);
   const canMarkDead = fullPools.value <= 0 && actor.type === 'npc';
   return ` · ${actor.name} dmg ${raw}${dr ? `, DR ${dr}` : ''}`
     + hpControls(uuid, { applied, raw, drPools, fullPools, hpBefore, tempBefore, autoApply: true, canMarkDead, attackerUuid });

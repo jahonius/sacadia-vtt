@@ -70,6 +70,32 @@ export function targetsValue(uuids) {
   return [...new Set((uuids ?? []).filter(Boolean))].join(',');
 }
 
+/**
+ * Whether a check's DC is kept from the players. An enemy's Check DC is the GM's to know: the card asks for the roll,
+ * and the dice say pass or fail. A card can say so itself (`flag` '1' hides it, '0' shows it); otherwise the number is
+ * hidden when the check is against a creature no player owns. A card with no caster carries a rule's own number.
+ * @param {object} o
+ * @param {string} [o.flag]         the card's own word ('' for none)
+ * @param {{type:string, playerOwned:boolean}|null} [o.caster]  whoever the check is against, if they can be found
+ * @param {boolean} [o.casterNamed] the card names a caster (found or not)
+ * @param {string} [o.casterPc]     what the card recorded of its caster: '1' a player's character, '0' not
+ */
+export function dcSecret({ flag = '', caster = null, casterNamed = false, casterPc = '' } = {}) {
+  if (flag === '1') return true;
+  if (flag === '0') return false;
+  if (caster) return caster.type !== 'character' && !caster.playerOwned;
+  return casterNamed && casterPc === '0';
+}
+
+/**
+ * A Roll Save button's label without its DC: "Roll Save (Check DC 15 · Finesse)" → "Roll Save (Finesse)", and
+ * "Roll Save (Check DC 15)" → "Roll Save". `dcLabel` is the localized "Check DC".
+ */
+export function labelWithoutDc(text, dcLabel) {
+  const dc = new RegExp(`${String(dcLabel).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*-?\\d+(\\s*·\\s*)?`);
+  return String(text ?? '').replace(dc, '').replace(/\s*\(\s*\)/, '');
+}
+
 /** Read a button's `data-targets` back into UUIDs. */
 export function parseTargets(value) {
   return String(value ?? '').split(',').map((s) => s.trim()).filter(Boolean);

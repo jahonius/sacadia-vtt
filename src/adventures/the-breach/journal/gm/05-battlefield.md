@@ -23,9 +23,9 @@ Each level sees the other, so the GM's view looks the same on either. What chang
 
 **The front gate** is the locked door across the passage where the road meets the wall. When the Weaver's Daughter's Weaverspools get it open, right-click its door icon to unlock it, then click to open it.
 
-**The breach.** When Wanabbul tears through the wall, select his token and run the **Breach Chuni's Wall** macro (Macros directory, *The Breach* folder). It works only for him, and only once he's within 5ft of the wall. It opens a hole in the wall as wide as his token: the wall's faces there come out on the Ground level, the gate goes with them if the hole crosses it, and on the Wall Top the walkway is fenced off at both edges of the hole. From then on no one can cross the wall top east to west. The macro can't be undone; re-importing the adventure restores the scene (and everything else in it).
+**The breach.** When Wanabbul tears through the wall, select his token and run the **Breach Chuni's Wall** macro (Macros directory, *The Breach* folder). It works only for him, and only once he's within 5ft of the wall. It opens a hole in the wall as wide as his token: the wall's faces there come out on the Ground level, the gate goes with them if the hole crosses it, and on the Wall Top the walkway is fenced off at both edges of the hole. From then on no one can cross the wall top east to west. To take it back (a misclick, or a second run of the fight), run **Repair Chuni's Wall** from the same folder: it puts the wall, and the gate, back as they were.
 
-**Crewing a siege engine.** The Wall Ballista, the Fixed Ballista and the Oil Barrels are actors every player owns. Select the engine's token (or open its sheet) and use its ability. The engine itself spends nothing: **the crew member pays** 1 AP and both arms per step, from their own sheet. On their Abilities tab they press **Other** among the basic actions (1 AP) and mark both hands on the limb tiles. Like any action, it costs 2 AP if those limbs are already exhausted. The engines' to-hit is their own (1D20+8), not the crew member's, and their damage waits for your **Apply** button, like any NPC's.
+**Crewing a siege engine.** The Wall Ballista, the Fixed Ballista and the Oil Barrels are actors every player owns. Select the engine's token (or open its sheet) and use its ability. The engine itself spends nothing: **the crew member pays** 1 AP and both arms per step (aiming, firing, reloading, pouring), and the system charges it. A player's own hero is charged without being asked. When you use an engine yourself, a prompt asks who crews it: whoever's turn it is, is offered first, and *No one* charges nothing. Like any action, it costs 2 AP if those limbs are already exhausted. The step shows in that hero's turn log, where **Undo** gives it back, and the engine's card names who crewed it. The engines' to-hit is their own (1D20+8), not the crew member's, and their damage waits for your **Apply** button, like any NPC's.
 
 ## 1 · Wall Ballista
 
@@ -40,11 +40,11 @@ The great ballista on the tower.
 
 ## 2 · Oil Barrels
 
-Three tokens: two on the wall walkway and one by the picnic table. Pour a barrel down onto a creature below the wall, or onto the ground (**Pour Oil**). If an oil-soaked creature is then set alight with a torch, it immediately takes **6D10 Fire Damage**: target it and use the barrel's **Ignite**, which hits automatically. Three of the heroes carry three torches each.
+Three tokens: two on the wall walkway and one by the picnic table. Pour a barrel down onto a creature below the wall, or onto the ground (**Pour Oil**). Target the creature first, and the pour marks it **Oil-soaked**: an effect on its token that stays until it burns. If an oil-soaked creature is then set alight with a torch, it immediately takes **6D10 Fire Damage**: target it and use the barrel's **Ignite**, which hits automatically and burns the mark off. (Ignite asks first if its target isn't Oil-soaked.) Three of the heroes carry three torches each.
 
 Spilled oil that burns follows the rulebook's *Fire in Combat* rules (p.246) if you want the fire to spread.
 
-The barrels are tokens, so the parapets stop them as they stop anyone, and they stop your drags too. To show a barrel tipped over the wall, turn on **Unconstrained Movement** in the Token controls (the ghost icon, GM only), drag the barrel across, and turn it off again. Pouring doesn't need the token moved: **Pour Oil** works from the walkway.
+The barrels are tokens, so the parapets stop them as they stop anyone, and they stop your drags too. Pouring doesn't need the token moved: **Pour Oil** works from the walkway, and the mark on the creature shows where the oil went. To show a barrel tipped over the wall anyway, turn on **Unconstrained Movement** in the Token controls (the ghost icon, GM only), drag the barrel across, and turn it off again.
 
 ## 3 · Hay and Tents
 

@@ -61,8 +61,8 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 **Do:** press **Start Combat**. The order is already set: the four heroes, then Wanabbul. On each turn, open that hero's sheet (or have the player do it).
 
-1. **Selthimor aims the Wall Ballista:** target Wanabbul, open the ballista's sheet and use **Aim the Ballista**.
-2. **Chunrudar fires it:** **Fire the Ballista**. Press **Apply** on your private note to deal the damage. Each crew member pays for their step on their own sheet: **Other** among the basic actions (1 AP), and both hands marked on the limb tiles.
+1. **Selthimor aims the Wall Ballista:** target Wanabbul, open the ballista's sheet and use **Aim the Ballista**. A prompt asks who crews it, with Selthimor offered because it's his turn: press **Crew it**.
+2. **Chunrudar fires it:** **Fire the Ballista**, crewed by Chunrudar. Press **Apply** on your private note to deal the damage. Each step took 1 AP and both arms from the hero who crewed it: look at their Abilities tab.
 3. **Honnasusara:** use **Call of Fury** on Manchuthara and give her 2 AP.
 4. **Manchuthara**, now with 5 AP: on her Abilities tab, arm **Head Strike**, then use the **Crossbow Attack** on Wanabbul. In the prompt, click four of the AP bolts: one roll at 4X advantage, plus Height.
 5. **Wanabbul's turn:** drag him 20ft south in one move. As he leaves the mist, everyone sees *"A shape looms out of the mist…"*. (Shorter moves don't show it.)
@@ -71,7 +71,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 **Point out:**
 
 - *Sacadia:* the attack prompt: the advantage stepper, the AP bolts for a Consistent Roll, and a live line of what will be rolled and what it costs.
-- *Sacadia:* the card names every modifier and where it came from: Proficiency, Finesse, the Trickshot's Wiles, Height, the Consistent Roll, Boltshot and Pullback's dice, Favoritism against a demon.
+- *Sacadia:* the card names every modifier and where it came from: Proficiency, Finesse, the Trickshot's Wiles, Height, the Consistent Roll, the crossbow's Charging (five dice types at 5X advantage: 1D8 becomes 3D8), Boltshot and Pullback's dice, Favoritism against a demon.
 - *Sacadia:* **Crossbow Mastery**: at 4 AP or more from Height the shot hits whatever the dice say. Her damage applies on its own, while the ballista's waited for your button.
 - *Sacadia:* the Fumble Chunrudar gave is spent on Wanabbul's next roll, and his next card shows it.
 - *Foundry + Sacadia:* the public card says only **Hit** or **Miss**. The comparison (for example "27 vs TD 19") and the damage buttons are in the GM's private note. Show the player window: neither is there.
@@ -98,7 +98,7 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 **Point out:**
 
-- *Foundry:* **Change Level** Regions, sight across levels, and a macro that edits the scene's walls live. Re-importing the adventure puts the wall back.
+- *Foundry:* **Change Level** Regions, sight across levels, and a macro that edits the scene's walls live. The **Repair Chuni's Wall** macro puts the wall back.
 - *Sacadia:* Stomp is hard for a Medium hero to resist: Wanabbul is three sizes bigger, so the check is at 3X disadvantage (v1.2 p.224). Four dice are rolled and the lowest counts (p.258), so most heroes end up **Prone**.
 - *Sacadia:* the check card names the heroes Stomp was used on. Nobody else can roll it, and each of them rolls once.
 - *Sacadia:* Selthimor's streak (**Chained Advance**, **Consecutive Threat**), and a miss ending it.

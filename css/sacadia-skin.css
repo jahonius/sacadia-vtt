@@ -637,10 +637,99 @@
 .application.sacadia-dialog .sac-prompt.roll-prompt .sp-summary .sp-cost {
   color: var(--sac-dim);
 }
+.application.sacadia-dialog .sac-prompt.roll-prompt .sp-summary .sp-charge {
+  display: block;
+  color: var(--sac-dim);
+}
 .application.sacadia-dialog .sac-prompt.roll-prompt .sp-hint {
   font-size: 0.72rem;
   line-height: 1.35;
   color: var(--sac-dim);
+}
+
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt input[type=text], .application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 13.5rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .adv-stepper .adv-value {
+  min-width: 3rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .sp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-pick {
+  flex: 0 0 auto;
+  width: auto;
+  height: 1.9rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.6rem;
+  background: var(--sac-inset);
+  border: 1px solid var(--sac-line);
+  border-radius: 4px;
+  font-size: 0.82rem;
+  color: var(--sac-dim);
+  cursor: pointer;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-pick:hover {
+  border-color: var(--sac-gold-lo);
+  color: var(--sac-gold-lo);
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-pick[aria-pressed=true] {
+  border-color: var(--sac-gold);
+  background: var(--sac-gold);
+  color: #14100a;
+  font-weight: 700;
+}
+
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt input[type=number] {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  text-align: center;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-who {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 0.75rem;
+  max-height: 9.5rem;
+  overflow-y: auto;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-one {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--sac-text);
+  cursor: pointer;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-one input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-one span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-against span {
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .sp-block .sp-row > select:first-child, .application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .sp-block .sp-row > input[type=text] {
+  flex: 1 1 0;
+  max-width: none;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .sp-block .sp-row > select:last-child {
+  flex: 0 0 8rem;
 }
 
 .adv-prompt {
@@ -4937,7 +5026,7 @@
   border-radius: 0.7rem;
   background: rgba(0, 0, 0, 0.12);
 }
-.sacadia.ability-card .card-notarget {
+.sacadia.ability-card .card-notarget, .sacadia.ability-card .card-crew {
   display: flex;
   align-items: baseline;
   gap: 0.3rem;
@@ -4945,7 +5034,7 @@
   font-size: 0.78rem;
   color: var(--sac-dim);
 }
-.sacadia.ability-card .card-notarget i {
+.sacadia.ability-card .card-notarget i, .sacadia.ability-card .card-crew i {
   color: var(--sac-gold);
 }
 .sacadia.ability-card .resolution-row .crit-tag {

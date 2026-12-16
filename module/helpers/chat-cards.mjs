@@ -34,10 +34,12 @@ export function signed(n) {
 
 /**
  * A card's head: its art (`img`) or a glyph emblem (`icon`), the title, and a meta line (a tag, then plain facts).
- * Strings are escaped; `title` may carry trusted HTML when `titleHtml` is set.
+ * Strings are escaped; `title` may carry trusted HTML when `titleHtml` is set. A fact given as `{ text, secret }` is
+ * for the GM alone when `secret` is set: the chat log takes `.gm-secret` out of what a player is shown.
  */
 export function cardHead({ icon, img, title, tag = '', meta = [], titleHtml = false }) {
-  const facts = meta.filter(Boolean).map((m) => `<span>${esc(m)}</span>`).join('');
+  const facts = meta.filter((m) => (typeof m === 'object' ? m?.text : m))
+    .map((m) => (typeof m === 'object' ? `<span${m.secret ? ' class="gm-secret"' : ''}>${esc(m.text)}</span>` : `<span>${esc(m)}</span>`)).join('');
   const emblem = img ? `<img class="card-art" src="${esc(img)}" alt=""/>` : `<span class="card-emblem"><i class="${icon}"></i></span>`;
   return `<header class="card-header">${emblem}`
     + `<div class="card-title"><h3>${titleHtml ? title : esc(title)}</h3>`

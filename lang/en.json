@@ -549,7 +549,10 @@
       "KeepLow": "keeps the lowest",
       "AdvantageNote": "Arrow keys step the advantage; Enter rolls.",
       "OtherEffects": "Other effects",
-      "TargetNote": "Your target's cover, marks and the like are added when you roll."
+      "TargetNote": "Your target's cover, marks and the like are added when you roll.",
+      "Charging": "Charging",
+      "ChargingSteps": "Charging: {n} dice types onto the damage",
+      "ChargingTip": "Charging: one dice type per 1X advantage on the attack, to 6X (p.184)"
     },
     "Placeholder": {
       "Inventory": "Gear and armor arrive in Phase 5.",
@@ -666,7 +669,7 @@
       "ApHint": "Action Points remaining this turn. Using an ability or basic action spends AP; reusing an exhausted limb costs +1.",
       "ResetTurn": "Reset turn (AP to max, limbs cleared)",
       "ActionsUsed": "Actions this turn",
-      "Undo": "Undo (refund AP, un-exhaust limb)",
+      "Undo": "Undo: gives back what this took from your sheet (AP, limbs, points, its once-per count). What it did to anyone else stays.",
       "NoActions": "Nothing used yet this turn.",
       "OverspendTitle": "Not enough AP",
       "OverspendWarn": "{label} costs {cost} AP but you have {current}. Use it anyway?",
@@ -1370,6 +1373,56 @@
     },
     "Macros": {
       "PlayersFolder": "Players' Hotbar"
+    },
+    "AskCheck": {
+      "Tool": "Ask for a Check",
+      "Title": "Ask for a check",
+      "GmOnly": "Only the Gamemaster asks for a check this way.",
+      "NoOne": "There is no one on this scene to ask.",
+      "Nothing": "Pick a Trait and at least one creature to roll it.",
+      "BadDamage": "\"{formula}\" isn't a dice formula. Try 2d6, or 1d8+2.",
+      "What": "What for",
+      "WhatPlaceholder": "Crossing the rope bridge",
+      "Trait": "Trait",
+      "Against": "Against {name} (Check DC {dc})",
+      "Who": "Who rolls",
+      "Fail": "On a failure",
+      "Nothing0": "No condition",
+      "Levels": "Levels of the condition",
+      "DamagePlaceholder": "Damage, as dice: 2d6",
+      "NoType": "No type",
+      "Half": "Half the damage on a success",
+      "ShowDc": "Show the players the DC",
+      "Hint": "Only the creatures ticked can roll the card, each once. They are your targets if you have any, else the tokens you have selected, else the party.",
+      "Post": "Ask",
+      "Card": "{trait} Check for {names}.",
+      "CardAgainst": "{trait} Check against {against}, for {names}.",
+      "OnFail": "On a failure: {effects}.",
+      "Damage": "{formula} {type} damage",
+      "DamageHalf": "{formula} {type} damage (half on a success)"
+    },
+    "Crew": {
+      "Title": "Who crews it? {name}",
+      "Who": "Crewed by",
+      "Nobody": "No one (charge nothing)",
+      "Confirm": "Crew it",
+      "Hint": "The engine spends nothing of its own. Whoever works it pays for the step on their own sheet.",
+      "Action": "{engine}: {name}",
+      "CardNote": "Crewed by {who}: {cost} AP, {limbs}.",
+      "NoOne": "{name}: no character of yours is on this scene to crew it, so no one was charged.",
+      "OverspendWarn": "{who} has {current} AP, and crewing this ({label}) costs {cost}. Spend anyway?"
+    },
+    "Other": {
+      "Title": "Another action",
+      "What": "What it is",
+      "WhatPlaceholder": "Other",
+      "LessAp": "Less AP",
+      "MoreAp": "More AP",
+      "Limbs": "Limbs it exhausts",
+      "NoLimb": "no limb",
+      "Spend": "Spend",
+      "Cost": "Costs {ap} AP and exhausts {limbs}.",
+      "CostReused": "Costs {ap} AP and exhausts {limbs}: one is already exhausted, so +1 AP."
     },
     "Travel": {
       "Ledger": "Travel Ledger",

@@ -13,14 +13,14 @@ import { damageAfterDr, evaluatePredicate, poolsAfterDamage, resolveModifierValu
 import { deleteKey, replaceWith } from '../helpers/update-ops.mjs';
 import { grantsFrom } from '../helpers/prestige.mjs';
 import { jewelryCheckItems } from '../helpers/goods.mjs';
-import { chooseSaver, forCreatures, parseTargets } from '../helpers/save-targets.mjs';
+import { chooseSaver, dcSecret, forCreatures, labelWithoutDc, parseTargets } from '../helpers/save-targets.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
 
 /**
  * A zone's Trait Check card for a creature in it (GM-side): DC = the caster's Check DC; damage (a dice formula,
  * rolled now) and inflicts land on a failure; `onSuccess: 'half'` halves the damage.
  */
-export async function zoneSaveCard({ caster = null, target, trait, damage, damageType = '', onSuccess = 'none', inflict = [], dc: fixed = null, label = '', text }) {
+export async function zoneSaveCard({ caster = null, target, trait, damage, damageType = '', onSuccess = 'none', inflict = [], dc: fixed = null, label = '', text, showDc = null }) {
   const dc = fixed ?? actorCheckDc(caster) ?? 10;
   let dmg = 0; const rolls = [];
   // Formulas may read the caster's numbers (Sharp Cloud's "(@finesse)d10").
@@ -28,10 +28,12 @@ export async function zoneSaveCard({ caster = null, target, trait, damage, damag
   const inf = (inflict ?? []).map((i) => ({ ...i, label: game.i18n.localize(CONFIG.SACADIA.conditions[i.condition]?.label ?? CONFIG.SACADIA.simpleConditions[i.condition]?.label ?? i.condition) }));
   const infAttr = inf.length ? foundry.utils.escapeHTML(JSON.stringify(inf)) : '';
   const tl = trait ? game.i18n.localize(CONFIG.SACADIA.stats[trait]) : '';
-  await ChatMessage.create({ speaker: caster ? ChatMessage.getSpeaker({ actor: caster }) : { alias: label }, rolls,
+  return ChatMessage.create({ speaker: caster ? ChatMessage.getSpeaker({ actor: caster }) : { alias: label }, rolls,
     content: `<div class="sacadia chat-card note-card">${text}`
       + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="${trait ?? ''}" data-dc="${dc}" data-damage="${dmg}" data-onsuccess="${onSuccess}"`
-      + ` data-dtype="${damageType}" data-inflict="${infAttr}" data-casterpc="${caster?.type === 'character' ? 1 : 0}" data-caster="${caster?.uuid ?? ''}"${forCreatures(target)}>`
+      + ` data-dtype="${damageType}" data-inflict="${infAttr}" data-casterpc="${caster?.type === 'character' ? 1 : 0}" data-caster="${caster?.uuid ?? ''}"`
+      // A trap's own DC (no caster) is the GM's number; `showDc` settles it either way (the GM's Ask for a Check).
+      + `${showDc != null ? ` data-secretdc="${showDc ? 0 : 1}"` : (caster ? '' : ' data-secretdc="1"')}${forCreatures(target)}>`
       + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc}${tl ? ` · ${tl}` : ''})</button></div></div>` });
 }
 
@@ -236,10 +238,28 @@ async function resolveSaver(button) {
  */
 export function markSaveButton(button) {
   if (game.user.isGM) return;
+  if (saveDcSecret(button.dataset) && !button.dataset.dcHidden) {
+    const label = game.i18n.localize('SACADIA.Defense.CheckDC');
+    for (const node of button.childNodes) if (node.nodeType === 3) node.textContent = labelWithoutDc(node.textContent, label);
+    button.dataset.dcHidden = '1';
+  }
   const uuids = parseTargets(button.dataset.targets);
   if (!uuids.length) return;
   const mine = uuids.some((u) => { try { const d = fromUuidSync(u); return !!(d?.documentName === 'Actor' ? d : d?.actor)?.isOwner; } catch { return false; } });
   button.classList.toggle('not-yours', !mine);
+}
+
+/** Whether a Roll Save button's DC is kept from the players (see `dcSecret`): read from the button's data. */
+function saveDcSecret(ds) {
+  let caster = null;
+  if (ds.caster) {
+    try {
+      const d = fromUuidSync(ds.caster);
+      const a = d?.documentName === 'Actor' ? d : d?.actor;
+      if (a) caster = { type: a.type, playerOwned: a.hasPlayerOwner };
+    } catch { /* a creature that is gone, or one in a compendium */ }
+  }
+  return dcSecret({ flag: ds.secretdc ?? '', caster, casterNamed: !!ds.caster, casterPc: ds.casterpc ?? '' });
 }
 
 /**
@@ -496,7 +516,7 @@ async function rollSave(actor, ds, saveOf = null) {
   // The head names the Trait and the DC it was against (and who imposed it); the sections hold the dice.
   const traitLabel = trait ? loc(CONFIG.SACADIA.stats[trait]) : '';
   const head = cardHead({ ...traitEmblem(trait, 'fa-solid fa-shield-halved'), title: traitLabel || loc('SACADIA.Check.Save'), tag: traitLabel ? loc('SACADIA.Check.Save') : '',
-    meta: [`${loc('SACADIA.Defense.CheckDC')} ${dc}`, casterActor ? game.i18n.format('SACADIA.Check.SaveVs', { name: casterActor.name }) : '',
+    meta: [{ text: `${loc('SACADIA.Defense.CheckDC')} ${dc}`, secret: saveDcSecret(ds) }, casterActor ? game.i18n.format('SACADIA.Check.SaveVs', { name: casterActor.name }) : '',
       hadFumble ? loc('SACADIA.Condition.Fumbled') : ''] });
   const content = `<div class="sacadia chat-card resist-card save-card">${head}${sections.join('')}${dmgNote}</div>`;
   await ChatMessage.create(ChatMessage.applyMode({ speaker: ChatMessage.getSpeaker({ actor }), content, rolls, sound: CONFIG.sounds.dice,

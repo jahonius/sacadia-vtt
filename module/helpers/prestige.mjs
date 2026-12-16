@@ -274,7 +274,7 @@ export async function prestigeTurnEnd(actor) {
       content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Prestige.CatnapCheck', { name: actor.name })}`
         + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="fate" data-dc="${dc}" data-adv="${adv}" data-onsuccess="none"`
         + ` data-casterpc="${caster.type === 'character' ? 1 : 0}" data-caster="${caster.uuid}" data-ext="${ext}"${forCreatures(actor)}>`
-        + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Fate')})</button></div></div>` });
+        + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Fate.long')})</button></div></div>` });
   }
 }
 

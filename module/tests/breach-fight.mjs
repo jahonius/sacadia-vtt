@@ -61,6 +61,8 @@ export function registerBreachFight(quench) {
       let adventure, created, scene, combat, stub, errors, dice, ground, top, prior;
       /** What the person at the prompts answers: extra AP on a Consistent Roll, and an amount asked for. */
       const answers = { consistent: 0, amount: 0 };
+      /** Every "are you sure?" the system asked (they are all answered yes). */
+      const confirms = [];
       const actor = (name) => game.actors.find((a) => a.name === name && created.Actor.some((c) => c.id === a.id));
       const tokenOf = (name) => scene.tokens.find((t) => t.name === name);
       const ability = (a, name) => {
@@ -181,8 +183,8 @@ export function registerBreachFight(quench) {
         errors = recordErrors();
         dice = forceDice();
         stub = stubDialogs((kind, o) => {
-          if (kind === 'confirm') return true;
           const content = o?.content ?? '';
+          if (kind === 'confirm') { confirms.push(text(content)); return true; }
           if (/name="consistent"/.test(content)) return { level: 0, consistent: answers.consistent };
           if (/name="amt"/.test(content)) return answers.amount;
           return autoAnswer(kind, o);
@@ -261,7 +263,44 @@ export function registerBreachFight(quench) {
         const note = messagesSince(r.since).find((m) => /applyHp/.test(m.content));
         assert.ok(gmOnly(note), "the damage buttons are whispered to the GM");
         assert.match(text(note.content), /23 vs PD 19/, 'the GM sees the comparison');
-        assert.equal(sel.system.ap.value, 3, "the engine charges its crew nothing: Selthimor's player spends the AP by hand");
+        // The engine spends nothing of its own. Whoever crews it pays: the GM is asked, and offered whoever's turn it is.
+        assert.equal(ballista.system.ap.value, 0, 'the engine has no AP to spend');
+        assert.equal(sel.system.ap.value, 2, 'crewing it cost Selthimor 1 AP');
+        assert.ok(sel.system.exhaustion.leftArm && sel.system.exhaustion.rightArm, 'and both his arms');
+        assert.equal(sel.system.actionLog.at(-1).label, 'Wall Ballista: Fire the Ballista', "his turn log has the step, to undo");
+        assert.match(text(r.card.content), /Crewed by Selthimor: 1 AP, Two Arms?\b/i, `the card names its crew (${text(r.card.content).slice(-160)})`);
+      });
+
+      it('Pour Oil marks Wanabbul Oil-soaked and charges whoever pours; Ignite asks for an oil-soaked target, deals 6D10 Fire and burns the mark off', async () => {
+        const barrel = scene.tokens.find((t) => t.name === 'Oil Barrel').actor; // unlinked: this barrel's own actor
+        const oiled = () => wan.statuses.has('oiled');
+        // Lit with nothing poured, Ignite asks first.
+        let asked = confirms.length;
+        let r = await attack(barrel, 'Ignite', ['Wanabbul the Vast'], { d20: 10 });
+        assert.match(confirms.slice(asked).join(' | '), /Ignite applies when its target is Oil-soaked/, 'Ignite says what it needs');
+        assert.deepEqual(r.damage.dice, { 10: 6 }, `6D10 (${r.damage.formula})`);
+        // Selthimor pours: his second step with both arms spent costs 2 AP.
+        const since = await use(barrel, 'Pour Oil', ['Wanabbul the Vast']);
+        await until(oiled, { what: 'the Oil-soaked mark on Wanabbul' });
+        const mark = wan.effects.find((e) => e.statuses.has('oiled'));
+        assert.equal(mark.name, 'Oil-soaked');
+        assert.equal(mark.showIcon, CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS, 'his token shows it');
+        assert.equal(sel.system.ap.value, 0, '1 AP, and 1 more for arms already exhausted');
+        const card = messagesSince(since).find((m) => /Crewed by Selthimor/.test(text(m.content)));
+        assert.ok(card, 'the pour names who poured');
+        // A second pour from the same barrel is over its once a combat.
+        asked = confirms.length;
+        await sel.update({ 'system.ap.value': 3 });
+        await use(barrel, 'Pour Oil', ['Wanabbul the Vast']);
+        assert.ok(confirms.slice(asked).some((c) => /Pour Oil/.test(c)), `a second pour asks first (${confirms.slice(asked).join(' | ')})`);
+        await until(oiled, { what: 'the mark still there' });
+        // Lit now, Ignite has its target and asks nothing; the fire burns the oil off. The damage is the GM's to apply.
+        asked = confirms.length;
+        r = await attack(barrel, 'Ignite', ['Wanabbul the Vast'], { d20: 10 });
+        assert.notOk(confirms.slice(asked).some((c) => /Oil-soaked/.test(c)), 'no question with an oil-soaked target');
+        assert.ok(r.hit, 'it hits automatically');
+        await until(() => !oiled(), { what: 'the oil to burn off' });
+        assert.equal(hp(wan), 560, "nothing is applied until the GM presses the button");
       });
 
       it('Chunrudar: Lucky Break gives Wanabbul 1D6 Fumble on a failed Fate Check, and Targeted Foe marks him', async () => {
@@ -288,9 +327,22 @@ export function registerBreachFight(quench) {
         assert.equal(hon.system.ap.value, 0, '1 AP for the call and the 2 she gave');
         assert.equal(hon.system.classPools.call.value, 5, 'one Call Point');
         await until(() => man.getFlag('sacadia', 'apBonusNext') === 2, { what: `2 AP banked for Manchuthara (has ${man.getFlag('sacadia', 'apBonusNext')})` });
+        // Her turn log's row keeps what the call took besides AP, and Undo gives it back with the AP and the limb. What the
+        // call did to someone else stays: Manchuthara's AP is still banked.
+        const row = hon.system.actionLog.at(-1);
+        assert.deepEqual(row.refund?.pools, { call: 1 }, `the row records the Call Point (${JSON.stringify(row.refund)})`);
+        await hon.sheet.render({ force: true });
+        const undo = await until(() => hon.sheet.element?.querySelector(`[data-action="undoAction"][data-index="${hon.system.actionLog.length - 1}"]`), { what: 'the Undo button' });
+        undo.click();
+        await until(() => hon.system.classPools.call.value === 6 && hon.system.ap.value === row.spent,
+          { what: `the Call Point and ${row.spent} AP back (has ${hon.system.classPools.call.value} points, ${hon.system.ap.value} AP)` });
+        assert.notOk(hon.system.actionLog.some((e) => e.key === row.key), 'the row is gone from her log');
+        assert.equal(man.getFlag('sacadia', 'apBonusNext'), 2, "Manchuthara's AP stays banked");
+        await hon.sheet.close();
+        await hon.update({ 'system.classPools.call.value': 5, 'system.ap.value': 0 }); // as the turn stood, for what follows
       });
 
-      it("Manchuthara's charged shot: 5 AP on one roll, Height, Head Strike, 10D4 from Boltshot and Pullback, and Crossbow Mastery lands a roll that would miss", async () => {
+      it("Manchuthara's charged shot: 5 AP on one roll, Height, five dice types from Charging, Head Strike, 10D4 from Boltshot and Pullback, and Crossbow Mastery lands a roll that would miss", async () => {
         await turnOf('Manchuthara');
         assert.equal(man.system.ap.value, 5, "3 AP and Honnasusara's 2");
         assert.ok(man.statuses.has('height'), 'still on the wall');
@@ -299,9 +351,10 @@ export function registerBreachFight(quench) {
         // 1 d20, 4 for the extra AP, 1 for Height.
         assert.equal(r.toHit.dice[0].number, 6, `6 d20s, keeping the highest (${r.toHit.formula})`);
         shot = r;
-        // 1D8 (Bigger Stones twice) + Finesse 2 + Favoritism 2 against a demon; 2 × 5 advantages of D4 (Boltshot with
-        // Pullback); 2D8 (Head Strike).
-        assert.deepEqual(r.damage.dice, { 8: 3, 4: 10 }, `1D8 + 2D8 + 10D4 (${r.damage.formula})`);
+        // 1D8 (Bigger Stones twice) charged five dice types by the roll's 5X advantage (p.184): 3D8. Finesse 2 and
+        // Favoritism 2 against a demon; 2 × 5 advantages of D4 (Boltshot with Pullback); 2D8 (Head Strike).
+        assert.deepEqual(r.damage.dice, { 8: 5, 4: 10 }, `3D8 + 2D8 + 10D4 (${r.damage.formula})`);
+        assert.match(text(r.card.content), /Charging/, 'the card names Charging');
         assert.equal(r.damage.flat, 4, `Finesse 2 + Favoritism 2 (${r.damage.formula})`);
         assert.ok(r.hit, `a 2 on the dice misses TD 19, but 4+ AP from Height hits anyway (${text(r.card.content).slice(-200)})`);
         assert.equal(man.system.ap.value, 0, 'all 5 AP');

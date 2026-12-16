@@ -26,7 +26,9 @@ you've already exhausted, it costs **+1 AP**. The **Abilities** tab shows:
 
 - your **AP** (the ↺ button resets your turn if you need to fix a mistake);
 - which limbs are exhausted;
-- the **actions you've taken this turn**, each with an **Undo** that refunds its AP and limb.
+- the **actions you've taken this turn**, each with an **Undo** that gives back what it took from your sheet: its AP
+  and limbs, the pool points and Lore Points it spent, its once-per count, and a Boost it used up. What it did to
+  anyone else (damage, conditions, AP given away) stays, and the Gamemaster's notes have the buttons for those.
 
 The **Basic Actions** buttons (Move, 5ft Adjust, Climb, Drop, Hurdle, Disengage, Switch Item, Steady, Hide,
 Make Trait Check, and so on) spend AP and limbs for actions that aren't abilities. A button with a d20 (**Attack**,
@@ -36,6 +38,8 @@ pays once. With more than one weapon at hand, Attack asks which attack to make.
 Each button exhausts the limb the rulebook prints beside the action (pp.237–239): **Move** and **Kick** use Legs;
 **Climb**, **Drop**, **Disengage**, **Switch Item**, **Steady**, **Hide**, **Help** and **Make Trait Check** use Body,
 so a second one of those in a turn costs +1 AP; the two Boosts, **5ft Adjust** and **Hurdle**, exhaust nothing.
+**Other** is for anything else: it asks what you're doing, how many AP it costs and which limbs it exhausts, and
+shows the cost before you spend it.
 
 The abilities are listed in the order you reach for them: **Active**, **Reactions & Boosts**, **Lore**, **Basic
 Actions & Reactions**, then **Passive**. Click a heading (or the Basic Actions heading) to fold that section away;

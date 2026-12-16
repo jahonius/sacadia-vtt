@@ -1,13 +1,14 @@
 import { prepareActiveEffectCategories } from '../helpers/effects.mjs';
 import { blackcloudDisadvantage, witchCheckAura } from '../helpers/auras.mjs';
 import { openManual } from '../helpers/manual.mjs';
-import { resolveModifierValue, checkPrerequisites } from '../helpers/derivation.mjs';
+import { resolveModifierValue, checkPrerequisites, resolveLimbSlots, effectiveApCost } from '../helpers/derivation.mjs';
 import { planPool, scorePool, checkContext, foldCheckModifiers, statBlockCheckItems } from '../helpers/check-pool.mjs';
 import { parseStatBlock } from '../helpers/stat-block.mjs';
 import { actorCheckDc } from '../rules/damage.mjs';
 import { staleItems, refreshItems } from '../helpers/refresh.mjs';
 import { rebuildWeaponAttacks, isVersatile } from '../helpers/weapon-attacks.mjs';
 import { deleteKey } from '../helpers/update-ops.mjs';
+import { logEntry, refundUpdate } from '../helpers/use-refund.mjs';
 import { resetActionEconomy } from '../rules/turn.mjs';
 import { shortRest, fitfulRest } from '../rules/rest.mjs';
 import { LongRest } from '../apps/long-rest.mjs';
@@ -1363,10 +1364,87 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       const item = own.length === 1 ? own[0] : await SacadiaActorSheet.#pickAbility(own);
       return item ? this.#use.useAbility(item) : undefined;
     }
+    // Other: anything the palette has no button for (crewing an engine, pulling a lever). The player says what it
+    // costs: its AP and the limbs it exhausts.
+    if (target.dataset.basic === 'other') {
+      const picked = await SacadiaActorSheet.#otherActionDialog(this.actor);
+      if (picked) await this.#use.spendAction({ label: picked.label, ap: picked.ap, limbs: picked.limbs, key: 'basic:other' });
+      return;
+    }
     const preset = CONFIG.SACADIA.basicActions[target.dataset.basic];
     // Keyed `basic:<id>` so a turn's basic actions are countable / gateable (`self:used:basic:fiveFootAdjust`,
     // `@combat.basic.fiveFootAdjust` — Glidestep, Whisperglide).
     if (preset) await this.#use.spendAction({ label: game.i18n.localize(preset.label), ap: preset.ap, limbs: preset.limbs, key: `basic:${target.dataset.basic}` });
+  }
+
+  /**
+   * Ask what an Other action costs: a name for the turn's log, its AP, and the limbs it exhausts (one arm or two, and
+   * any of the rest). The line under them says what it will cost right now, with the +1 AP for a limb already spent.
+   * @param {Actor} actor
+   * @returns {Promise<{label: string, ap: number, limbs: string[]}|null>} null when closed.
+   */
+  static async #otherActionDialog(actor) {
+    const loc = (k) => game.i18n.localize(k);
+    const esc = foundry.utils.escapeHTML;
+    const other = CONFIG.SACADIA.basicActions.other;
+    const fallback = { label: loc(other.label), ap: other.ap, limbs: [...other.limbs] };
+    const limbs = Object.entries(CONFIG.SACADIA.limbs).map(([key, label]) =>
+      `<button type="button" class="limb-pick" data-limb="${key}" aria-pressed="false">${esc(loc(label))}</button>`).join('');
+    const read = (root) => ({
+      label: root.querySelector('[name="label"]').value.trim() || fallback.label,
+      ap: Math.max(0, Math.round(Number(root.querySelector('[name="ap"]').value) || 0)),
+      limbs: [...root.querySelectorAll('.limb-pick[aria-pressed="true"]')].map((b) => b.dataset.limb),
+    });
+    const result = await sacDialog.wait({
+      window: { title: loc('SACADIA.Other.Title') },
+      position: { width: 430 }, // the six limbs on one row
+      content: `<div class="sac-prompt roll-prompt other-prompt">
+        <div class="sp-row"><span class="sac-label">${loc('SACADIA.Other.What')}</span>
+          <input type="text" name="label" value="" placeholder="${esc(loc('SACADIA.Other.WhatPlaceholder'))}" autofocus/></div>
+        <div class="sp-row"><span class="sac-label">${loc('SACADIA.Economy.Ap')}</span>
+          <div class="adv-stepper">
+            <button type="button" class="step" data-step="-1" aria-label="${loc('SACADIA.Other.LessAp')}"><i class="fa-solid fa-minus"></i></button>
+            <output class="adv-value">${fallback.ap}</output>
+            <button type="button" class="step" data-step="1" aria-label="${loc('SACADIA.Other.MoreAp')}"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <input type="hidden" name="ap" value="${fallback.ap}"/></div>
+        <div class="sp-block"><span class="sac-label">${loc('SACADIA.Other.Limbs')}</span><div class="limb-picks">${limbs}</div></div>
+        <div class="sp-summary"></div>
+      </div>`,
+      buttons: [{ action: 'spend', label: loc('SACADIA.Other.Spend'), icon: 'fa-solid fa-bolt', default: true,
+        callback: (event, button, dialog) => read(dialog.element) }],
+      render: (event, dialog) => {
+        const root = dialog.element;
+        const ap = root.querySelector('[name="ap"]');
+        const update = () => {
+          const now = read(root);
+          root.querySelector('.adv-value').textContent = String(now.ap);
+          const { reused } = resolveLimbSlots(now.limbs, actor.system.exhaustion ?? {});
+          const cost = effectiveApCost(now.ap, reused);
+          root.querySelector('.sp-summary').innerHTML = game.i18n.format(reused ? 'SACADIA.Other.CostReused' : 'SACADIA.Other.Cost',
+            { ap: `<b>${cost}</b>`, limbs: esc(now.limbs.map((l) => loc(CONFIG.SACADIA.limbs[l])).join(', ') || loc('SACADIA.Other.NoLimb')) });
+        };
+        root.querySelectorAll('.adv-stepper .step').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          ap.value = String(Math.max(0, (Number(ap.value) || 0) + Number(b.dataset.step)));
+          update();
+        }));
+        root.querySelectorAll('.limb-pick').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          const on = b.getAttribute('aria-pressed') !== 'true';
+          b.setAttribute('aria-pressed', String(on));
+          // One arm or two, not both.
+          const twin = { oneArm: 'twoArm', twoArm: 'oneArm' }[b.dataset.limb];
+          if (on && twin) root.querySelector(`.limb-pick[data-limb="${twin}"]`)?.setAttribute('aria-pressed', 'false');
+          update();
+        }));
+        update();
+      },
+      rejectClose: false,
+    });
+    if (result == null || result === false) return null;
+    // A stubbed answer (tests) may be a bare value: the plain 1 AP, no limb.
+    return typeof result === 'object' ? result : fallback;
   }
 
   /**
@@ -1375,7 +1453,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    */
   static async #onUndoAction(event, target) {
     const sys = this.actor.system;
-    const log = sys.actionLog.map((e) => ({ label: e.label, key: e.key, choice: e.choice, ap: e.ap, spent: e.spent, exhausted: [...e.exhausted] }));
+    const log = sys.actionLog.map(logEntry);
     if (!log.length) return;
     const idx = target.dataset.index != null ? Number(target.dataset.index) : log.length - 1;
     const [entry] = log.splice(idx, 1);
@@ -1387,6 +1465,10 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       'system.actionLog': log,
     };
     for (const slot of entry.exhausted) update[`system.exhaustion.${slot}`] = false;
+    // And what else the use took from this sheet: pool points, Lore Points, its once-per count, a consumed Boost.
+    const back = refundUpdate(entry.refund, { pools: sys.classPools ?? {}, lore: sys.lorePoints ?? null, armed: sys.armedBoosts ?? [], boostsUsed: sys.boostsUsed ?? [] });
+    Object.assign(update, back.set);
+    for (const path of back.unset) update[path] = deleteKey();
     await this.actor.update(update);
   }
 
@@ -1586,6 +1668,10 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       };
       rows.push(`<div class="tip-mods"><span class="tip-mods-label">${esc(game.i18n.localize('SACADIA.Roll.Modifiers'))}</span>${
         [...applicable, ...fromWeapon].map((m) => `<span class="tip-mod">${esc(fmt(m))}</span>`).join('')}</div>`);
+    }
+    // A charging weapon's damage dice wait on the roll's advantage (book p.184), which the preview can't count: say so.
+    if (weapon && activities.some((a) => a.type === 'attack') && (CONFIG.SACADIA.chargingWeapons ?? []).includes(weapon.system.weaponType)) {
+      rows.push(`<div class="tip-note">${esc(game.i18n.localize('SACADIA.Roll.ChargingTip'))}</div>`);
     }
 
     return `<div class="sac-tip sac-rolltip"><div class="tip-title">${esc(game.i18n.localize('SACADIA.Card.Preview'))}</div>${rows.join('')}</div>`;

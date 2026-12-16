@@ -574,6 +574,52 @@ function registerBatches(quench) {
         }
       });
 
+      it("a crossbow charges: a dice type on its damage for each level of advantage on the roll, to 6, and none for Whitewarden's Blessing", async () => {
+        const data = await fromCatalog('crossbow');
+        data.system.equipped = true;
+        const [xbow] = await fighter.createEmbeddedDocuments('Item', [data]);
+        const attack = await until(() => fighter.items.find((i) => i.getFlag('sacadia', 'weaponAttack') === xbow.id && !i.getFlag('sacadia', 'thrown')),
+          { what: 'the generated crossbow attack' });
+        const ladder = CONFIG.SACADIA.diceLadder;
+        /** One shot with this much advantage chosen in the prompt: its card, its d20s, and where its damage dice stand on the ladder. */
+        const shot = async (level) => {
+          stub.restore();
+          stub = stubDialogs((kind, o) => (kind === 'wait' && /name="level"/.test(o?.content ?? '') ? { level, consistent: 0 } : (kind === 'wait' ? 0 : true)));
+          await resetActionEconomy(fighter);
+          target('dummy');
+          const since = Date.now();
+          await fighter.sheet.useAbility(attack);
+          const card = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && m.flags?.sacadia?.attack),
+            { timeout: 15000, what: 'the crossbow card' });
+          const die = card.rolls.find((r) => !r.dice.some((d) => d.faces === 20))?.dice[0];
+          return { card, d20s: card.rolls[0].dice[0].number, at: ladder.findIndex((l) => l.count === die?.number && l.die === die?.faces),
+            dice: `${die?.number}d${die?.faces}` };
+        };
+        let blessing;
+        try {
+          const plain = await shot(0);
+          assert.isAtLeast(plain.at, 0, `the crossbow's own dice are on the ladder (${plain.dice})`);
+          assert.notMatch(plain.card.content, /Charging/, 'no advantage, nothing charged');
+          const two = await shot(2);
+          assert.equal(two.at, plain.at + 2, `2X advantage: two dice types (${plain.dice} to ${two.dice})`);
+          assert.match(two.card.content, /Charging/, 'the card says where the dice came from');
+          assert.equal((await shot(8)).at, plain.at + 6, 'to a maximum of 6X');
+          assert.equal((await shot(-1)).at, plain.at, 'a roll at disadvantage charges nothing');
+          // Whitewarden's Blessing (p.63) gives the roll its dice and the damage none: its grant counts its own levels out.
+          [blessing] = await fighter.createEmbeddedDocuments('ActiveEffect', [{ name: 'Whitewarden’s Blessing', changes: [
+            { key: 'system.advantage.toHit', mode: 2, value: '2' }, { key: 'system.bonuses.unchargedAdvantage', mode: 2, value: '2' }] }]);
+          const blessed = await shot(1);
+          assert.equal(blessed.d20s, two.d20s + 1, `three levels on the roll (${blessed.d20s} d20s)`);
+          assert.equal(blessed.at, plain.at + 1, `and only the shooter's own level charges (${blessed.dice})`);
+        } finally {
+          stub.restore();
+          stub = stubDialogs((kind) => (kind === 'wait' ? 0 : true));
+          if (blessing && fighter.effects.has(blessing.id)) await blessing.delete();
+          if (fighter.items.has(xbow.id)) await fighter.deleteEmbeddedDocuments('Item', [xbow.id]);
+          await resetActionEconomy(fighter);
+        }
+      });
+
       it("Favored Mastery's half Wiles applies against the favored type its second pick names, not the others", async () => {
         const data = await fromCatalog('dagger');
         data.system.equipped = true;

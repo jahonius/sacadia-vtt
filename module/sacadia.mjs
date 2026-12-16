@@ -39,6 +39,7 @@ import { hasGmRequest, pendingRequests, reportError, resolveRequests } from './r
 import { onApplyCondition, onApplyHp, onCallOfTheDying, onCritSelf, onGiveEffect, onMarkDead } from './rules/card-actions.mjs';
 import { onPostRoll } from './rules/reactions.mjs';
 import { markSaveButton, onSaveRoll, zoneDamage, zoneSaveCard } from './rules/saves.mjs';
+import { ASK_TOOL, askCheckTool, askForCheck } from './rules/ask-check.mjs';
 import { reapOrphanGrants, removeSacadiaEffects } from './rules/grants.mjs';
 import { reconcileBasicGrants, reconcileProfessionGrants, refreshWorldItems, refreshableActors } from './rules/world.mjs';
 import { adoptOrigin, moveHeritageHp, queueIdentity, reconcileIdentityGrants } from './rules/identity.mjs';
@@ -66,7 +67,14 @@ Hooks.once('init', function () {
     prepCheck: (scene) => PrepCheck.open(scene),
     // File the imported adventure in Augur: Nexus, or fill in what's missing there (the Prologue macro).
     fileInNexus,
+    // Ask for a check (GM): a Trait Check for the creatures targeted, selected, or the party. A macro can pass what to
+    // ask, and `{ prompt: false }` to post it without the dialog.
+    askForCheck,
   };
+  // The Gamemaster's Ask for a Check button, with the tokens' tools.
+  Hooks.on('getSceneControlButtons', (controls) => {
+    if (game.user.isGM && controls.tokens?.tools) controls.tokens.tools[ASK_TOOL] = askCheckTool(21);
+  });
   // City Building (phase 1): the hex layer, the per-hex store and the inspector; off until its world setting is on.
   registerCityBuilding();
 
@@ -776,6 +784,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
     (html.querySelector('.message-content') ?? html).append(btn);
   }
   styleInitiativeMessage(message, html);
+  // What a card keeps for the GM (an enemy's Check DC on a save's result).
+  if (!game.user.isGM) for (const el of html.querySelectorAll('.gm-secret')) el.remove();
   for (const btn of html.querySelectorAll('[data-action="rollSave"]')) {
     btn.addEventListener('click', onSaveRoll);
     markSaveButton(btn);

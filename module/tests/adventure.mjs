@@ -435,9 +435,10 @@ export function registerAdventure(quench) {
           await resetActionEconomy(a);
           return cardRolls(card);
         };
-        // Manchuthara: crossbow 1D4 → 1D8 (Bigger Stones ×2), +5 to-hit (+1X from Height doesn't change the flat part).
+        // Manchuthara: crossbow 1D4 → 1D8 (Bigger Stones ×2) → 1D10 (Charging, p.184: Height's 1X advantage is one dice
+        // type), +5 to-hit (the advantage doesn't change the flat part).
         let r = await roll('Manchuthara', 'Crossbow Attack');
-        assert.equal(r.damage.dice[0].faces, 8, 'Bigger Stones twice');
+        assert.equal(r.damage.dice[0].faces, 10, 'Bigger Stones twice, and a dice type charged by Height');
         assert.equal(flat(r.toHit), 5, 'crossbow to-hit');
         // Chunrudar: Greatsword 1D10 + Power 2 + Fate 2 (Fated Strike) + 1 (Heavy Weapons Mastery), +6 to-hit.
         r = await roll('Chunrudar', 'Greatsword Attack');
@@ -485,8 +486,10 @@ export function registerAdventure(quench) {
         const w = tokenOf('Wanabbul the Vast');
         await viewLevel(ground);
         const macro = game.macros.find((x) => x.name === "Breach Chuni's Wall");
+        const repair = game.macros.find((x) => x.name === "Repair Chuni's Wall");
         // Only Wanabbul, and only at the wall.
         const before = scene.walls.size;
+        const whole = scene.walls.map((x) => JSON.stringify(x.toObject())).sort();
         // (With a hero selected the canvas shows only what they see, and what they can't see can't be selected: let go first.)
         const select = async (t) => {
           canvas.tokens.releaseAll();
@@ -524,6 +527,15 @@ export function registerAdventure(quench) {
           assert.ok(scene.walls.some((v) => v.levels.has(top.id) && v.c[0] === x && v.c[2] === x), `the walkway cut at ${x} (Wall Top)`);
         }
         await shot('breach-5-after-breach');
+        // Repair puts back exactly what the breach took (the gate too), and the wall can be breached again.
+        assert.equal(scene.getFlag('sacadia', 'breached')?.length, 1, 'the scene keeps what the breach changed');
+        await repair.execute();
+        await until(() => !scene.getFlag('sacadia', 'breached')?.length && scene.walls.size === before, { what: 'the wall to be repaired' });
+        assert.deepEqual(scene.walls.map((x) => JSON.stringify(x.toObject())).sort(), whole, 'every piece is back as it was');
+        assert.ok(scene.walls.some((x) => x.door), 'the gate is back');
+        await select(w);
+        await macro.execute();
+        await until(() => !faces().some((x) => [north, south].includes(x.c[1])), { what: 'the faces in the hole to go again' });
         canvas.tokens.releaseAll();
       });
 
