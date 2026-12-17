@@ -347,46 +347,63 @@ export async function runSeats({ chromium, openGame }) {
       assert.ok(kept, "it is still in the player's hotbar slot");
     });
 
-    await check("in combat, the player's own move is counted: the GM's client adds the feet to their hero, and both seats read it", async () => {
+    await check("in combat, on their turn, the player's own drag is counted and paid for: the GM's client adds the feet and logs the free 5 Foot Adjust, and both seats read it", async () => {
       // The fight the adventure prepared, started as the table starts it: it is the one both trackers show, and the
       // system reads the combat the tracker shows.
-      const combatId = await G(async () => {
+      const combatId = await G(async ({ ids, HERO }) => {
         const combat = game.combats.find((c) => c.scene?.id === canvas.scene.id);
         await combat.startCombat();
         await window.seat.until(() => game.combat === combat && combat.started, 'the combat to start');
         await window.seat.sleep(800); // the first turn's start writes its resets
+        // Her turn: a move is charged only to the creature whose turn it is.
+        const hers = combat.turns.findIndex((c) => c.tokenId === ids.tokens[HERO]);
+        if (combat.turn !== hers) {
+          await combat.update({ turn: hers });
+          await window.seat.until(() => game.combat.combatant?.tokenId === ids.tokens[HERO], 'her turn');
+          await window.seat.sleep(800);
+        }
         return combat.id;
-      });
+      }, { ids, HERO });
       const p = await P(async ({ ids, HERO, combatId }) => {
         const { seat } = window;
         await seat.until(() => game.combat?.id === combatId && game.combat.started, "the combat on the player's client");
         const t = canvas.scene.tokens.get(ids.tokens[HERO]);
         const size = canvas.grid.size;
-        const before = game.actors.get(ids.actors[HERO]).system.combatState?.movedFeet ?? 0;
-        // One square, whichever way the parapet leaves open: a player's move, so the walls apply.
+        const hero = game.actors.get(ids.actors[HERO]);
+        await seat.until(() => game.combat.combatant?.tokenId === ids.tokens[HERO], "her turn on the player's client");
+        const before = hero.system.combatState?.movedFeet ?? 0;
+        const ap = hero.system.ap.value;
+        const logged = hero.system.actionLog.length;
+        // One square, whichever way the parapet leaves open: a player's drag, so the walls apply.
         let moved = false;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const to = { x: t.x + dx * size, y: t.y + dy * size };
-          await t.move([to]).catch(() => false);
+          await t.move([to], { method: 'dragging' }).catch(() => false);
           await canvas.tokens.get(t.id)?.movementAnimationPromise;
           if (t.x === to.x && t.y === to.y) { moved = true; break; }
         }
-        return { moved, before, feet: canvas.grid.distance };
+        return { moved, before, ap, logged, feet: canvas.grid.distance };
       }, { ids, HERO, combatId });
       assert.ok(p.moved, 'the player moved their hero one square');
-      assert.equal(p.before, 0, 'nothing counted before the move');
-      const g = await G(async ({ ids, HERO, feet }) => {
+      assert.deepEqual([p.before, p.logged], [0, 0], 'nothing counted or logged before the move');
+      const g = await G(async ({ ids, HERO }) => {
         const a = game.actors.get(ids.actors[HERO]);
-        await window.seat.until(() => (a.system.combatState?.movedFeet ?? 0) > 0, `the GM's client to count the move (moved ${a.system.combatState?.movedFeet})`);
+        await window.seat.until(() => (a.system.combatState?.movedFeet ?? 0) > 0 && a.system.actionLog.length > 0, `the GM's client to count the move and log it (moved ${a.system.combatState?.movedFeet})`);
         await window.seat.sleep(300);
-        return a.system.combatState.movedFeet === feet ? feet : a.system.combatState.movedFeet;
+        return { feet: a.system.combatState.movedFeet, spent: a.system.combatState.moveSpent, ap: a.system.ap.value,
+          rows: a.system.actionLog.map((e) => `${e.key}${e.auto ? '*' : ''}:${e.spent}`).join(' ') };
+      }, { ids, HERO });
+      assert.deepEqual(g, { feet: p.feet, spent: p.feet, ap: p.ap, rows: 'basic:fiveFootAdjust*:0' }, "one square, counted once: her free 5 Foot Adjust, logged by the GM's client");
+      const seen = await P(async ({ ids, HERO, feet }) => {
+        const a = game.actors.get(ids.actors[HERO]);
+        await window.seat.until(() => a.system.combatState?.movedFeet === feet && a.system.actionLog.length === 1, "the count and the row on the player's client");
+        return a.system.actionLog.map((e) => `${e.key}${e.auto ? '*' : ''}:${e.spent}`).join(' ');
       }, { ids, HERO, feet: p.feet });
-      assert.equal(g, p.feet, 'one square, counted once');
-      await P(({ ids, HERO, feet }) => window.seat.until(() => game.actors.get(ids.actors[HERO]).system.combatState?.movedFeet === feet, "the count on the player's client"), { ids, HERO, feet: p.feet });
+      assert.equal(seen, 'basic:fiveFootAdjust*:0', 'and the player reads the same row in their turn log');
       // Back to how the adventure left it, for the checks after this one.
       await G(async ({ ids, HERO, combatId }) => {
         await game.combats.get(combatId).update({ round: 0, turn: null });
-        await game.actors.get(ids.actors[HERO]).update({ 'system.combatState.movedFeet': 0 });
+        await game.actors.get(ids.actors[HERO]).update({ 'system.combatState.movedFeet': 0, 'system.combatState.moveSpent': 0, 'system.combatState.moveCredit': 0, 'system.actionLog': [] });
       }, { ids, HERO, combatId });
     });
 

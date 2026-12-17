@@ -50,10 +50,11 @@ test("nothing recorded, nothing written; a Boost armed again by hand isn't armed
 
 test("a turn-log row is copied with what its use spent, and a row from before this had none", async () => {
   const { logEntry } = await import("../module/helpers/use-refund.mjs");
-  const row = { label: "Call of Fury", key: "call_of_fury", choice: "", ap: 1, spent: 1, exhausted: ["mind"], refund: { pools: { call: 1 } } };
+  const row = { label: "Call of Fury", key: "call_of_fury", choice: "", ap: 1, spent: 1, exhausted: ["mind"], refund: { pools: { call: 1 } }, auto: false };
   const copy = logEntry(row);
   assert.deepEqual(copy, row);
   copy.refund.pools.call = 9; copy.exhausted.push("body");
   assert.deepEqual([row.refund.pools.call, row.exhausted], [1, ["mind"]], "a copy, not the row itself");
   assert.deepEqual(logEntry({ label: "Move", key: "basic:move", choice: "", ap: 1, spent: 1 }).refund, {});
+  assert.equal(logEntry({ label: "Move", key: "basic:move", ap: 1, spent: 1, auto: true }).auto, true, "a row the system wrote stays marked");
 });

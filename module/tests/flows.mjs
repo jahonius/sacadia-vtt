@@ -388,6 +388,112 @@ export function registerFlows(quench) {
           await combat.delete();
         }
       });
+
+      it("a creature dragged on its own turn pays for it: 5ft is its free Adjust, further a Move, a Move Speed later another; Foundry's undo gives it back, a forgiven Move stays forgiven, and a move out of turn is free", async () => {
+        const combat = fx.track(await Combat.create({ scene: canvas.scene.id, active: true }));
+        await combat.createEmbeddedDocuments('Combatant', [
+          { tokenId: tok.fighter.id, sceneId: canvas.scene.id, actorId: fighter.id, initiative: 20 },
+          { tokenId: tok.blocker.id, sceneId: canvas.scene.id, actorId: actors.blocker.id, initiative: 10 }]);
+        await combat.startCombat();
+        await until(() => game.combat?.started, { what: 'the combat' });
+        const mine = combat.turns.findIndex((c) => c.tokenId === tok.fighter.id);
+        if (combat.turn !== mine) await combat.update({ turn: mine });
+        await until(() => game.combat.combatant?.tokenId === tok.fighter.id, { what: "the Fighter's turn" });
+        const home = { fighter: { x: tok.fighter.x, y: tok.fighter.y }, blocker: { x: tok.blocker.x, y: tok.blocker.y } };
+        const size = canvas.grid.size;
+        const row = home.fighter.y + 3 * size;
+        const cs = () => fighter.system.combatState;
+        const rows = () => fighter.system.actionLog.map((e) => `${e.key.replace('basic:', '')}${e.auto ? '*' : ''}:${e.spent}`).join(' ');
+        const state = () => `${cs().moveSpent}ft of ${cs().moveCredit}, ${fighter.system.ap.value} AP, [${rows()}]`;
+        /** Drag the Fighter to a square of its row (in squares from where it starts), as a player's drag is sent. */
+        const drag = (squares, doc = tok.fighter, y = row) => doc.move([{ x: home.fighter.x + squares * size, y }], { method: 'dragging' });
+        const settled = async (what, test) => { await until(test, { what: `${what} (${state()})` }); await sleep(250); };
+        try {
+          assert.equal(fighter.system.speed.value, 30, 'the Fighter moves 30ft');
+          // Put on its row by the Gamemaster, through the API: nobody's Move.
+          await tok.fighter.update({ x: home.fighter.x, y: row });
+          await sleep(500);
+          await resetActionEconomy(fighter);
+          await fighter.update({ 'system.ap.value': 3 });
+          assert.equal(state(), '0ft of 0, 3 AP, []', 'a move through the API costs nothing');
+
+          await drag(1);
+          await settled('the first 5ft', () => cs().moveSpent === 5 && fighter.system.actionLog.length === 1);
+          assert.equal(state(), '5ft of 0, 3 AP, [fiveFootAdjust*:0]', 'the first 5ft is a 5 Foot Adjust, free');
+          assert.equal(fighter.system.exhaustion.legs, false, 'which spends no limb');
+
+          await drag(2);
+          await settled('the second 5ft', () => cs().moveSpent === 10 && cs().moveCredit === 30);
+          assert.equal(state(), '10ft of 30, 2 AP, [move*:1]', 'going further makes it a Move, and the Adjust is taken back');
+          assert.equal(fighter.system.exhaustion.legs, true, 'a Move spends the Legs');
+
+          await drag(6);
+          await settled('30ft in all', () => cs().moveSpent === 30);
+          assert.equal(state(), '30ft of 30, 2 AP, [move*:1]', 'a Move split by a stop is still one Move');
+
+          await drag(7);
+          await settled('the 35th foot', () => cs().moveSpent === 35 && cs().moveCredit === 60);
+          assert.equal(state(), '35ft of 60, 0 AP, [move*:1 move*:2]', 'past the Move Speed is a second Move, 2 AP on spent Legs');
+
+          await canvas.tokens.undoHistory();
+          await settled('the undone step', () => cs().moveSpent === 30 && cs().moveCredit === 30);
+          assert.equal(state(), '30ft of 30, 2 AP, [move*:1]', "Foundry's undo takes the step back and its Move with it");
+
+          // Further than the AP pays for: it moves, the row says what it took, and whoever moved it is told.
+          await fighter.update({ 'system.ap.value': 1 });
+          const since = Date.now();
+          await drag(7);
+          await settled('the unaffordable Move', () => cs().moveCredit === 60);
+          assert.equal(state(), '35ft of 60, 0 AP, [move*:1 move*:1]', 'a Move it cannot pay takes what AP there is');
+          const note = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /move-charge-note/.test(m.content)), { what: 'the note that it was short' });
+          assert.match(note.content, /costs 2 AP and they had 1/, 'the note says what it cost and what was left');
+          assert.ok(note.whisper.length, 'whispered, to its owners and the Gamemaster');
+
+          // Forgiven from the turn log: the AP comes back and the feet stay paid, so the next step is not charged again.
+          await fighter.sheet.render(true);
+          const undo = await until(() => fighter.sheet.element?.querySelector('[data-action="undoAction"][data-index="1"]'), { what: 'the Undo button' });
+          assert.ok(fighter.sheet.element.querySelector('.log-entry .log-auto'), 'a row the system wrote is marked in the log');
+          undo.click();
+          await settled('the forgiven Move', () => fighter.system.actionLog.length === 1);
+          assert.equal(state(), '35ft of 60, 1 AP, [move*:1]', 'undone in the turn log, a charged Move keeps what it paid for');
+          await drag(8);
+          await settled('a step inside what was forgiven', () => cs().moveSpent === 40);
+          assert.equal(state(), '40ft of 60, 1 AP, [move*:1]', 'and the next step is free');
+          await fighter.sheet.close();
+
+          // A Move pressed on the palette covers a Move Speed like any other.
+          await resetActionEconomy(fighter);
+          await fighter.update({ 'system.ap.value': 3 });
+          await fighter.sheet.render(true);
+          (await until(() => fighter.sheet.element?.querySelector('[data-action="logBasicAction"][data-basic="move"]'), { what: 'the Move chip' })).click();
+          await settled('the pressed Move', () => cs().moveCredit === 30);
+          await drag(4);
+          await settled('20ft under a pressed Move', () => cs().moveSpent === 20);
+          assert.equal(state(), '20ft of 30, 2 AP, [move:1]', 'a pressed Move covers the drag that follows');
+          await fighter.sheet.close();
+
+          // Not on its turn: counted, never charged.
+          await actors.blocker.update({ 'system.actionLog': [] });
+          await drag(2, tok.blocker, home.blocker.y - 2 * size);
+          await until(() => (actors.blocker.system.combatState?.movedFeet ?? 0) > 0, { what: "the Blocker's move to be counted" });
+          await sleep(400);
+          assert.deepEqual([actors.blocker.system.actionLog.length, actors.blocker.system.combatState.moveSpent], [0, 0], 'a creature moved out of turn pays nothing');
+
+          // And with the setting off, nobody is charged.
+          await resetActionEconomy(fighter);
+          await game.settings.set('sacadia', 'chargeMove', false);
+          await drag(0);
+          await until(() => (cs().movedFeet ?? 0) > 0, { what: 'the move to be counted' });
+          await sleep(400);
+          assert.equal(rows(), '', 'with the setting off, a drag is only counted');
+        } finally {
+          await game.settings.set('sacadia', 'chargeMove', true);
+          await fighter.sheet.close();
+          await tok.fighter.update(home.fighter);
+          await tok.blocker.update(home.blocker);
+          await combat.delete();
+        }
+      });
     });
   }, { displayName: 'Sacadia: reactions, Boosts, effects, kills, Insanity' });
 

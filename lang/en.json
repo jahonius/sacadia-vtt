@@ -664,6 +664,11 @@
       "Lore": "Lore",
       "Basic": "Basic Actions & Reactions"
     },
+    "MoveCharge": {
+      "Short": "{name} moved further than their AP pays for: this Move costs {cost} AP and they had {had}. Undo the move (Ctrl+Z), or the GM rules on it.",
+      "Stuck": "{name} moved with a Move Speed of 0. Nothing was charged.",
+      "Auto": "Logged for the token's own move. Undo here to forgive it; Ctrl+Z on the map takes the move back."
+    },
     "Economy": {
       "Ap": "AP",
       "ApHint": "Action Points remaining this turn. Using an ability or basic action spends AP; reusing an exhausted limb costs +1.",
@@ -878,6 +883,10 @@
       "CityBuilding": {
         "Name": "City Building (preview)",
         "Hint": "Hex maps for building settlements: the GM's City Building control puts a hex overlay on the scene, and clicking a hex shows and changes its properties. The hexes' stats show on the map, for players too. Still being built; the designer's rules aren't final."
+      },
+      "ChargeMove": {
+        "Name": "Charge Move for a drag",
+        "Hint": "In combat, a creature dragged on its own turn pays for it: the first 5ft is its free 5 Foot Adjust, going further is a Move (1 AP, Legs), and each further Move Speed is another. Moves out of turn are never charged. Off: movement is only counted, and players press Move themselves."
       },
       "ConditionStacking": {
         "Name": "Condition stacking",
@@ -1411,6 +1420,21 @@
       "CardNote": "Crewed by {who}: {cost} AP, {limbs}.",
       "NoOne": "{name}: no character of yours is on this scene to crew it, so no one was charged.",
       "OverspendWarn": "{who} has {current} AP, and crewing this ({label}) costs {cost}. Spend anyway?"
+    },
+    "Elevation": {
+      "Feet": "How far",
+      "Way": "Which way",
+      "Up": "Up",
+      "Down": "Down",
+      "Less": "5ft less",
+      "More": "5ft more",
+      "FromTo": "Its elevation goes from {from}ft to {to}ft.",
+      "NoToken": "{name} has no token on this scene: only the action is logged.",
+      "ClimbReach": "A Climb goes up to {reach}ft (5 × Power).",
+      "ClimbOver": "{over}ft further than a Climb's {reach}ft (5 × Power).",
+      "DropReach": "A Drop goes up to {reach}ft (5 × Finesse).",
+      "DropOver": "{over}ft further than a Drop's {reach}ft (5 × Finesse): a fall. Prone, and falling damage.",
+      "Fell": "{name} drops {feet}ft, {over}ft further than a Drop allows: Prone, and the falling damage is the GM's to rule."
     },
     "Other": {
       "Title": "Another action",

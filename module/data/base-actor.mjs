@@ -97,6 +97,9 @@ export default class SacadiaActorBase extends SacadiaDataModel {
       // What else the use took from this sheet (pool points, Lore Points, a once-per count, a consumed Boost), for
       // Undo to give back: helpers/use-refund.mjs. Empty for an action that took none.
       refund: new fields.ObjectField(),
+      // Written by the system for a token's own move (rules/move-charge.mjs), not pressed by the player: a move
+      // undone in Foundry takes it back out.
+      auto: new fields.BooleanField({ initial: false }),
     }));
 
     // Pending-attack buffs — one-shot bonuses that ride the actor's *next* attack, then are consumed
@@ -134,6 +137,10 @@ export default class SacadiaActorBase extends SacadiaDataModel {
       newTargetsHitThisTurn: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       attackedTargetsThisTurn: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
       movedFeet: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // Its own movement this turn, in feet of movement expended (difficult terrain counts double), and the feet its
+      // Move actions cover: what a drag is charged against (helpers/move-charge.mjs).
+      moveSpent: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      moveCredit: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       tookDamage: new fields.BooleanField({ initial: false }),
       // Focus-maintenance streak per Focus ability: catalogId → consecutive turns it has been used
       // ("maintained"), counting the turn it was initiated. Incremented on the first use each turn

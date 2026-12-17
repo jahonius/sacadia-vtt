@@ -13,6 +13,7 @@ import { staleItems } from './helpers/refresh.mjs';
 import { keepOwnership } from './helpers/adventure-import.mjs';
 import { deleteKey, replaceWith } from './helpers/update-ops.mjs';
 import { tallyMove } from './helpers/moved-feet.mjs';
+import { chargeOwnMove } from './rules/move-charge.mjs';
 import { syncFocus } from './helpers/focus.mjs';
 import { prestigePreUpdate, prestigePostUpdate, temperedAuraSweep, onAnchorEnded } from './helpers/prestige.mjs';
 import { deathThreshold } from './helpers/derivation.mjs';
@@ -133,6 +134,17 @@ Hooks.once('init', function () {
     config: true,
     type: Number,
     default: 100,
+  });
+
+  // A creature dragged on its own turn in combat is charged for it (rules/move-charge.mjs): the first 5ft a 5 Foot
+  // Adjust, further a Move. Off, movement is only counted and the players press Move themselves.
+  game.settings.register('sacadia', 'chargeMove', {
+    name: 'SACADIA.Settings.ChargeMove.Name',
+    hint: 'SACADIA.Settings.ChargeMove.Hint',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
   });
 
   game.settings.register('sacadia', 'conditionStacking', {
@@ -410,6 +422,8 @@ Hooks.on('moveToken', (tokenDoc, movement) => {
       for (const [cid, n] of Object.entries(fr)) if (n > 0 && still[cid] && !still[cid].moved) update[`flags.sacadia.stillFocus.${cid}.moved`] = true;
     }
     if (Object.keys(update).length) await actor.update(update);
+    // Its own move on its own turn is paid for: a 5 Foot Adjust, then Moves.
+    await chargeOwnMove(tokenDoc, movement, { straight });
   };
   const queued = (moveTally.get(actor.uuid) ?? Promise.resolve()).then(write).catch((err) => console.error(`Sacadia | counting ${actor.name}'s move`, err));
   moveTally.set(actor.uuid, queued);

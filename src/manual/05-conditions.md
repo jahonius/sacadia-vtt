@@ -65,7 +65,9 @@ These conditions describe your surroundings (pp.254–255). The GM usually toggl
 - **Cornered:** all attacks against you get 1× advantage.
 - **Obscured:** +3 to AD, PD, MD and TD. Dim and Bright light make creatures Obscured.
 - **Shadowed:** attacks against you are at 1× disadvantage.
-- **Height:** your attacks get 1× advantage.
+- **Height:** your attacks get 1× advantage. You have it against a target when your token stands 5ft or more
+  above theirs. On a map that doesn't use elevation, you have it when the GM has given you the Height condition (a
+  high-ground zone, or the toggle) and your target doesn't have it too. The roll prompt counts it before you roll.
 - **Hidden:** you can't be directly targeted. The system warns anyone who tries. You're revealed when
   you attack, force a Trait Check on someone, or take damage. Hide Behind Hide sets Hidden for you.
 

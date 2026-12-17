@@ -13,7 +13,7 @@ The Combat Tracker already holds this order: the four heroes at initiative 4, 3,
 
 **Rolling initiative instead.** Foundry only offers an initiative roll to a combatant that has no initiative yet, so with this order in place there's nothing to roll. To roll, open the **⋮** menu at the top of the Combat Tracker, choose **Reset Initiative**, then press **Roll All** (or let each player press **Initiative** on their sheet). Each combatant rolls a Courage or Finesse Check, whichever is better (v1.2 p.233). To reroll one combatant, right-click it and choose **Re-roll Initiative**.
 
-**Height.** Everyone on the wall walkway or the ballista tower is inside the scene's **Wall Top** Region, which gives friendly tokens the Height status. Height grants 1X advantage on attacks, which also charges Manchuthara's crossbow one dice type, and with 4+ AP it triggers her Crossbow Mastery. The heroes start with it; it comes and goes as tokens step on and off the wall.
+**Height.** Everyone on the wall walkway or the ballista tower is inside the scene's **Wall Top** Region, which gives friendly tokens the Height status. Height grants 1X advantage on attacks, which also charges Manchuthara's crossbow one dice type, and with 4+ AP it triggers her Crossbow Mastery. The heroes start with it; it comes and goes as tokens step on and off the wall. The wall top is also 40ft up, and Height is read from that: a defender has it over anything 5ft or more below, and not over a demon that has climbed up beside them.
 
 ## Wanabbul the Vast
 

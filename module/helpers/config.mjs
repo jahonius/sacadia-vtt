@@ -642,6 +642,12 @@ SACADIA.elements = ['fire', 'water', 'air', 'earth', 'rot', 'salt'];
 /** Weapon types that charge (book p.184): a dice type on the damage for each level of advantage on the attack. */
 SACADIA.chargingWeapons = ['crossbow'];
 
+/**
+ * Height from elevation (helpers/height.mjs): how many feet above its target an attacker's token must stand for
+ * Height's advantage. The table's ruling (2026-12-16) in place of p.254's "above the top of the head".
+ */
+SACADIA.heightFeet = 5;
+
 SACADIA.weaponTypes = {
   unarmed: 'SACADIA.Weapon.Unarmed',
   dagger: 'SACADIA.Weapon.Dagger',

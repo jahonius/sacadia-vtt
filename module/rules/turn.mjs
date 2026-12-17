@@ -321,6 +321,8 @@ export async function resetActionEconomy(actor) {
   update['system.combatState.newTargetsHitThisTurn'] = 0;
   update['system.combatState.attackedTargetsThisTurn'] = [];
   update['system.combatState.movedFeet'] = 0;
+  update['system.combatState.moveSpent'] = 0;
+  update['system.combatState.moveCredit'] = 0;
   update['system.combatState.tookDamage'] = false;
   update['system.combatState.consecutiveHits'] = 0;
   // Armed-but-unused boosts fizzle at turn start — you never took the action, so nothing was spent.

@@ -28,7 +28,7 @@ A **Region** is an area of the map that does something. To make one:
 | **Spike pit:** 3D10, then Finesse or Pinned 2 | Affects the players' side; acts on entering; **Only once**. Damage `3d10` Piercing; check Finesse, DC 15; passing **doesn't change the damage**; failing gives Pinned 2. |
 | **Fire:** 2D6 Fire, half on a Finesse check | Everyone; entering and starting a turn inside. Damage `2d6` Fire; check Finesse, DC 14; passing **halves the damage**. |
 | **Poison mist:** Power or 1 Nausea | Everyone; starting a turn inside. Check Power, DC 13; failing gives Nausea 1. |
-| **High ground** | Everyone; **While inside**, creatures have **Height**. |
+| **High ground** | Everyone; **While inside**, creatures have **Height**. For a map without elevation: where tokens have an elevation, that decides Height instead. |
 | **Fog, or thick brush** | Everyone; **While inside**, creatures have **Obscured**. |
 | **A shrine that throws off enemies' aim** | Hostile creatures; tick **Attack at 1X disadvantage**. |
 

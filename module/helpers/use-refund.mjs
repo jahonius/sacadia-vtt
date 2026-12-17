@@ -96,4 +96,4 @@ export function refundUpdate(refund, { pools = {}, lore = null, armed = [], boos
 
 /** A turn-log row, copied whole (the log is rewritten on every change, and each row keeps what its use spent). */
 export const logEntry = (e) => ({ label: e.label, key: e.key, choice: e.choice, ap: e.ap, spent: e.spent, exhausted: [...(e.exhausted ?? [])],
-  refund: isObject(e.refund) ? JSON.parse(JSON.stringify(e.refund)) : {} });
+  refund: isObject(e.refund) ? JSON.parse(JSON.stringify(e.refund)) : {}, auto: !!e.auto });

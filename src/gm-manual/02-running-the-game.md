@@ -12,6 +12,8 @@
 - **Condition stacking**
   - *Book* (default): a creature that already has a condition can't be given it again.
   - *Additive:* a house rule where new levels add to existing ones.
+- **Charge Move for a drag** (on by default): in combat, a creature dragged on its own turn pays for the move
+  (under Turns, below). Off, movement is only counted and everyone presses Move themselves.
 
 Players never see NPC defenses, DR, or Health in any resolution mode.
 
@@ -39,10 +41,22 @@ NPC sheets have the same button. Pressed with no combat running, it starts one o
 only offers a roll to a combatant with no initiative. To roll again, use **Reset Initiative** in the Combat Tracker's
 **⋮** menu, or right-click one combatant and choose **Re-roll Initiative**.
 
-**Movement** in a started combat is counted for you: whoever drags a token, you or its player, its **Moved**
-counter on the Abilities tab goes up by the path that was measured, and Foundry's undo (Ctrl+Z) takes the feet
-back. The counter is a tally, not a charge: the AP for a Move is still spent with the **Move** button. A push or
-a fall you drag is counted like any other drag.
+**Movement** in a started combat is counted and paid for. Whoever drags a token, you or its player, its **Moved**
+counter on the Abilities tab goes up by the path Foundry measured. When the token is the creature whose turn it
+is, the drag is also charged: the first 5ft is its free 5ft Adjust, going further is a Move (1 AP, Legs), and each
+further Move Speed is another Move. Your enemies pay as the heroes do. Never charged: a move outside the
+creature's turn, and anything a macro, a paste or the token's own configuration moves.
+
+- **To take a move back,** press Ctrl+Z on the map. The token returns and the charge goes with it.
+- **To forgive a move** (you dragged a hero as a push on their own turn, or you rule a step free), press **Undo**
+  on the Move's row in that creature's turn log. The AP comes back, the feet stay paid for, and the next step
+  isn't charged again. Rows the system wrote have footprints beside them.
+- **Going over:** a creature that moves further than its AP pays for still moves. You and its owner get a whisper
+  saying what the Move cost and what was left.
+- A creature with a Move Speed of 0 is never charged; the whisper says it moved.
+
+**Climb** and **Drop** on a sheet ask how far and change the token's elevation. They don't change which level of a
+map the token is on: that stays with the stairs.
 
 **Enemy moves and reactions.** When a creature moves in combat, the creatures opposed to it are reminded of the
 basic reactions that move opens for them (Don't Leave, Reaction Attack, Ticket to Enter, Base Clobber, Grab), by
@@ -128,6 +142,11 @@ stocked from the system's goods by Bargain Type (p.266), at the rulebook's price
   decides it is rolled for you; you move the tokens.
 - **The battlefield:** Cover, Cornered, Obscured, Shadowed, Height, and Hidden (after a successful
   Sneak). Toggle them on tokens; the system applies their effects.
+- **Height** is read from elevation wherever a token has one: an attacker standing 5ft or more above its target
+  has Height for that attack, and one level with its target doesn't, whatever a zone says. Set a token's elevation
+  on its HUD (right-click the token). On a map where every token stands at 0, Height is the condition: a
+  high-ground zone or the toggle, and it gives nothing over a target that has it too. This is the table's reading
+  (higher than the target's base, whatever its size) in place of p.254's "above the top of the head".
 - **Zones:** moving them (drag the Region) and whether they were placed within range. You can delete
   a stray zone like any other Region.
 - **Rend on NPCs:** a monster wearing no armor can't be rended. To let Rend reach one that wears

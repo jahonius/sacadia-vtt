@@ -41,6 +41,28 @@ so a second one of those in a turn costs +1 AP; the two Boosts, **5ft Adjust** a
 **Other** is for anything else: it asks what you're doing, how many AP it costs and which limbs it exhausts, and
 shows the cost before you spend it.
 
+**Moving your token pays for itself.** In combat, on your own turn, dragging your token (or stepping it with the
+arrow keys) is your movement, and the sheet logs it for you:
+
+- The first 5ft of your turn is your free **5ft Adjust**.
+- Go further and the whole trip is a **Move** (1 AP, Legs). The Adjust comes back out of the log, since you can't
+  do both in a turn.
+- One Move covers your Move Speed, with as many stops along it as you like. A foot past that is another Move,
+  which costs 2 AP because your Legs are spent.
+- Difficult terrain counts double.
+
+A row the system logged has footprints beside it. To take a step back, press **Ctrl+Z** on the map: the token
+returns and what it cost comes back. **Undo** on the row in your turn log does something else: it gives the AP back
+and keeps the feet paid for, which is how the Gamemaster forgives a move (a push that happened on your turn, say).
+If you press **Move** first, the drag that follows is covered by it. If you have a second 5ft Adjust in a turn
+(Glidestep), press **5ft Adjust** before you step. Moving outside your turn costs nothing. If you move further
+than your AP pays for, the move still happens, and you and the Gamemaster get a whisper saying so. The Gamemaster
+can switch all of this off, and then you press Move yourself.
+
+**Climb** and **Drop** ask how far and move your token up or down. A Climb goes up to 5 × your Power in feet (at
+least 5ft), up a wall or down it. A Drop goes down up to 5 × your Finesse. Dropping further than that is a fall:
+you land Prone and the Gamemaster rules the damage. How high you stand matters for **Height** (see *Conditions*).
+
 The abilities are listed in the order you reach for them: **Active**, **Reactions & Boosts**, **Lore**, **Basic
 Actions & Reactions**, then **Passive**. Click a heading (or the Basic Actions heading) to fold that section away;
 the sheet remembers it for that character in your browser.

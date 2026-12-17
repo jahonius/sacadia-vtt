@@ -641,6 +641,9 @@
   display: block;
   color: var(--sac-dim);
 }
+.application.sacadia-dialog .sac-prompt.roll-prompt .sp-summary.warn {
+  box-shadow: inset 3px 0 0 var(--sac-blood);
+}
 .application.sacadia-dialog .sac-prompt.roll-prompt .sp-hint {
   font-size: 0.72rem;
   line-height: 1.35;
@@ -4018,6 +4021,11 @@
 }
 .sacadia .combat-panel .log-entry .log-label {
   flex: 1;
+}
+.sacadia .combat-panel .log-entry .log-auto {
+  font-size: 0.8em;
+  opacity: 0.6;
+  margin-left: 0.2rem;
 }
 .sacadia .combat-panel .log-entry .log-ap {
   opacity: 0.8;

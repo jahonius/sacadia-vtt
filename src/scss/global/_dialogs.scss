@@ -133,6 +133,8 @@
     .sp-cost { color: var(--sac-dim); }
     // A charging weapon: what the advantage chosen adds to the damage, on a line of its own.
     .sp-charge { display: block; color: var(--sac-dim); }
+    // Further than the action reaches (a Climb or Drop past its feet).
+    &.warn { box-shadow: inset 3px 0 0 var(--sac-blood); }
   }
   .sp-hint { font-size: 0.72rem; line-height: 1.35; color: var(--sac-dim); }
 }

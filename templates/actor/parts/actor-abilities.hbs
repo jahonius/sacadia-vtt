@@ -69,7 +69,7 @@
         <ol class="log-list">
           {{#each system.actionLog as |entry idx|}}
           <li class="log-entry">
-            <span class="log-label">{{entry.label}}</span>
+            <span class="log-label">{{entry.label}}{{#if entry.auto}} <i class="fa-solid fa-shoe-prints log-auto" data-tooltip="{{localize 'SACADIA.MoveCharge.Auto'}}"></i>{{/if}}</span>
             <span class="log-ap">{{entry.ap}}<i class="fa-solid fa-bolt"></i></span>
             <a data-action="undoAction" data-index="{{idx}}" title="{{localize 'SACADIA.Economy.Undo'}}"><i class="fa-solid fa-arrow-rotate-left"></i></a>
           </li>

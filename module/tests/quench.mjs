@@ -620,6 +620,84 @@ function registerBatches(quench) {
         }
       });
 
+      it('Height from elevation: 5ft above the target is 1X advantage and level with it none; the Height condition counts on a flat map, and elevation decides wherever a token has one', async () => {
+        const data = await fromCatalog('dagger');
+        data.system.equipped = true;
+        const [dagger] = await fighter.createEmbeddedDocuments('Item', [data]);
+        const attack = await until(() => fighter.items.find((i) => i.getFlag('sacadia', 'weaponAttack') === dagger.id && !i.getFlag('sacadia', 'thrown')),
+          { what: 'the dagger attack' });
+        /** The d20s of one attack on the Dummy, with the two tokens this high. */
+        const d20s = async (mine, theirs) => {
+          await tok.fighter.update({ elevation: mine });
+          await tok.dummy.update({ elevation: theirs });
+          await resetActionEconomy(fighter);
+          target('dummy');
+          const since = Date.now();
+          await fighter.sheet.useAbility(attack);
+          const card = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && m.flags?.sacadia?.attack), { timeout: 15000, what: 'the attack card' });
+          return card.rolls[0].dice[0].number;
+        };
+        const height = (actor, active) => actor.toggleStatusEffect('height', { active });
+        try {
+          assert.equal(CONFIG.SACADIA.heightFeet, 5, 'Height is 5ft or more above the target');
+          assert.equal(await d20s(0, 0), 1, 'level with its target: one d20');
+          assert.equal(await d20s(5, 0), 2, '5ft above it: Height, 1X advantage');
+          assert.equal(await d20s(40, 0), 2, 'and from a wall');
+          assert.equal(await d20s(5, 5), 1, 'level again, both up');
+          assert.equal(await d20s(0, 5), 1, 'below it');
+          await height(fighter, true);
+          assert.equal(await d20s(0, 0), 2, 'the Height condition counts on a map that uses no elevation');
+          assert.equal(await d20s(0, 20), 1, 'but where a token has an elevation, elevation decides: not over a target that stands higher');
+          assert.equal(await d20s(40, 40), 1, 'nor over one level with it on a wall');
+          await height(dummy, true);
+          assert.equal(await d20s(0, 0), 1, 'nor, on a flat map, over one that has Height too');
+          assert.equal(await d20s(40, 0), 2, 'and the wall over the ground is Height whatever the conditions say');
+        } finally {
+          await height(fighter, false);
+          await height(dummy, false);
+          await tok.fighter.update({ elevation: 0 });
+          await tok.dummy.update({ elevation: 0 });
+          if (fighter.items.has(dagger.id)) await fighter.deleteEmbeddedDocuments('Item', [dagger.id]);
+          await resetActionEconomy(fighter);
+        }
+      });
+
+      it('Climb and Drop ask how far and move the token: a Climb up to 5 x Power, a Drop down to 5 x Finesse, and a Drop past that is a fall', async () => {
+        const stats = { power: fighter.system.stats.power.value, finesse: fighter.system.stats.finesse.value };
+        await fighter.update({ 'system.stats.power.value': 3, 'system.stats.finesse.value': 1 });
+        await resetActionEconomy(fighter);
+        await fighter.sheet.render(true);
+        const chip = (key) => until(() => fighter.sheet.element?.querySelector(`[data-action="logBasicAction"][data-basic="${key}"]`), { what: `the ${key} chip` });
+        const up = () => tok.fighter._source.elevation;
+        const rows = () => fighter.system.actionLog.map((e) => e.key).join(' ');
+        try {
+          const ap = fighter.system.ap.value;
+          (await chip('climb')).click();
+          await until(() => up() === 15, { what: `the Climb to lift the token 15ft (${up()})` });
+          assert.deepEqual([rows(), fighter.system.ap.value, fighter.system.exhaustion.body], ['basic:climb', ap - 1, true], 'a Climb is 1 AP and the Body, and goes as far as 5 x Power');
+          (await chip('drop')).click();
+          await until(() => up() === 10, { what: `the Drop to lower it 5ft (${up()})` });
+          assert.equal(rows(), 'basic:climb basic:drop', 'a Drop within 5 x Finesse is only a Drop');
+          assert.ok(!fighter.statuses.has('prone'), 'and nobody falls');
+          // Further than a Drop reaches: a fall.
+          stub.restore();
+          stub = stubDialogs((kind, o) => (kind === 'wait' && /elevation-prompt/.test(o?.content ?? '') ? { feet: 10, down: true } : (kind === 'wait' ? 0 : true)));
+          const since = Date.now();
+          (await chip('drop')).click();
+          await until(() => up() === 0 && fighter.statuses.has('prone'), { what: `the fall to land Prone on the ground (${up()})` });
+          const note = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /fall-note/.test(m.content)), { what: "the fall's note" });
+          assert.match(note.content, /drops 10ft, 5ft further than a Drop allows/, 'the table is told how far past a Drop it was');
+        } finally {
+          stub.restore();
+          stub = stubDialogs((kind) => (kind === 'wait' ? 0 : true));
+          await fighter.sheet.close();
+          if (fighter.statuses.has('prone')) await fighter.toggleStatusEffect('prone', { active: false });
+          await tok.fighter.update({ elevation: 0 });
+          await fighter.update({ 'system.stats.power.value': stats.power, 'system.stats.finesse.value': stats.finesse });
+          await resetActionEconomy(fighter);
+        }
+      });
+
       it("Favored Mastery's half Wiles applies against the favored type its second pick names, not the others", async () => {
         const data = await fromCatalog('dagger');
         data.system.equipped = true;

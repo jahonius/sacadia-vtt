@@ -20,10 +20,15 @@ import { rendPreference } from '../helpers/rend.mjs';
 import { findGear, armorMaterial, ownsAbility, abilityItem, opposed, allied, confirmWarn, tallyKey } from '../helpers/actor-utils.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
 import { targetsValue } from '../helpers/save-targets.mjs';
-import { logEntry, ownSnapshot, useRefund } from '../helpers/use-refund.mjs';
+import { logEntry, ownSnapshot, refundUpdate, useRefund } from '../helpers/use-refund.mjs';
 import { offerEffects } from './card-actions.mjs';
 import { mergeReceipts, standingAdvantage, toHitParts } from '../helpers/roll-breakdown.mjs';
 import { chargesByType, chargingSteps } from '../helpers/charging.mjs';
+import { deleteKey } from '../helpers/update-ops.mjs';
+import { hasHeight } from '../helpers/height.mjs';
+
+/** The Move basic action's key in the turn's log: each one covers a Move Speed of the turn's movement. */
+const MOVE_KEY = 'basic:move';
 
 export class AbilityUse {
   /**
@@ -380,11 +385,13 @@ export class AbilityUse {
    * exhaustion slots the limbs occupy, add +1 AP if an already-exhausted limb is reused (silently —
    * that's the rule, not an error), warn-but-allow when the cost exceeds remaining AP, then deduct
    * AP, mark the newly-exhausted slots, and push a log entry so it can be undone.
-   * `confirmed` skips the overspend warning (the caller already asked — #planUse).
+   * `confirmed` skips the overspend warning (the caller already asked — #planUse). `auto` marks a row the system
+   * wrote for a token's own move (rules/move-charge.mjs). A Move, however it is logged, covers one Move Speed of
+   * the turn's movement (`combatState.moveCredit`).
    * @param {{label: string, ap: number, limbs: string[]}} action
    * @returns {Promise<boolean>} true if the action was logged, false if the player cancelled.
    */
-  async spendAction({ label, ap, limbs, key = '', choice = '', focusKey = '', ranged = false, confirmed = false }) {
+  async spendAction({ label, ap, limbs, key = '', choice = '', focusKey = '', ranged = false, confirmed = false, auto = false }) {
     const sys = this.actor.system;
     const { mmUsed, firstRanged, freeLimbs, newlyExhausted, cost } = this.#actionCost({ ap, limbs, ranged });
     const current = sys.ap?.value ?? 0;
@@ -399,8 +406,9 @@ export class AbilityUse {
     // so undo refunds exactly what left the pool, not what the action nominally cost.
     const spent = Math.min(cost, current);
     const log = sys.actionLog.map(logEntry);
-    log.push({ label, key, choice, ap: cost, spent, exhausted: newlyExhausted, refund: {} });
+    log.push({ label, key, choice, ap: cost, spent, exhausted: newlyExhausted, refund: {}, auto: !!auto });
     const update = { 'system.ap.value': current - spent, 'system.actionLog': log };
+    if (key === MOVE_KEY) update['system.combatState.moveCredit'] = (sys.combatState?.moveCredit ?? 0) + (sys.speed?.value ?? 0);
     for (const slot of newlyExhausted) update[`system.exhaustion.${slot}`] = true;
     if (mmUsed) update['flags.sacadia.turnFlags.muscleMemory'] = true;
     if (firstRanged) update['flags.sacadia.turnFlags.rangedAttacked'] = true;
@@ -418,6 +426,39 @@ export class AbilityUse {
     }
     await this.actor.update(update);
     return true;
+  }
+
+  /**
+   * Undo a row of the turn's log (the last by default): refund the AP it took, clear the limb slots it set, give back
+   * what else it took from this sheet (helpers/use-refund.mjs), and drop the row. The refund is what the row itself
+   * deducted (`spent`), so it can't return more than the turn began with, and it isn't capped at Max: a turn may start
+   * above it (Call of Fury's AP), and a row that took nothing must not take that away. A Move's cover for the turn's movement goes with it, unless `keepCredit`: the row was charged for a drag
+   * and is being forgiven, so the feet it paid for stay paid.
+   * @param {number} [index]
+   * @param {{keepCredit?: boolean}} [options]
+   * @returns {Promise<object|null>} The row undone, or null when there was none.
+   */
+  async undoAction(index, { keepCredit = false } = {}) {
+    const sys = this.actor.system;
+    const log = sys.actionLog.map(logEntry);
+    if (!log.length) return null;
+    const idx = index != null ? Number(index) : log.length - 1;
+    const [entry] = log.splice(idx, 1);
+    if (!entry) return null;
+    const update = {
+      // Refund only what was actually deducted (`spent`), so undoing an over-budget action never
+      // returns AP that was never spent.
+      'system.ap.value': (sys.ap?.value ?? 0) + entry.spent,
+      'system.actionLog': log,
+    };
+    for (const slot of entry.exhausted) update[`system.exhaustion.${slot}`] = false;
+    // And what else the use took from this sheet: pool points, Lore Points, its once-per count, a consumed Boost.
+    const back = refundUpdate(entry.refund, { pools: sys.classPools ?? {}, lore: sys.lorePoints ?? null, armed: sys.armedBoosts ?? [], boostsUsed: sys.boostsUsed ?? [] });
+    Object.assign(update, back.set);
+    for (const path of back.unset) update[path] = deleteKey();
+    if (entry.key === MOVE_KEY && !keepCredit) update['system.combatState.moveCredit'] = Math.max(0, (sys.combatState?.moveCredit ?? 0) - (sys.speed?.value ?? 0));
+    await this.actor.update(update);
+    return entry;
   }
 
   /**
@@ -1815,7 +1856,7 @@ export class AbilityUse {
             // Infallible (Lore): "any attack you attempt that would miss hits instead".
             autoHit: !!act.autoHit || (this.actor.system.bonuses?.autoHit ?? 0) > 0 || (ownedSet.has('mastery_crossbow') && weapon?.system.weaponType === 'crossbow'
               && ((this.actor.system.actionLog ?? []).at(-1)?.ap ?? 0) >= 4
-              && !!(fullOptions['target:surrounded'] || Array.from(game.user.targets ?? [])[0]?.actor?.statuses?.has('cornered') || this.actor.statuses?.has('height'))),
+              && !!(fullOptions['target:surrounded'] || Array.from(game.user.targets ?? [])[0]?.actor?.statuses?.has('cornered') || this.#heightApplies())),
             weaponType: weapon?.system.weaponType ?? '',
             // The activity's own on-hit inflicts plus any attack-rider passive's (Bowling Bolt → Prone).
             inflict: [
@@ -3270,13 +3311,24 @@ export class AbilityUse {
   }
 
   /**
-   * Whether this actor's Height gives its attacks 1X advantage right now (book p.254): it has the Height status, and
-   * the first creature targeted has no Low Ground ("Creatures do not get advantage to hit you when they have height
-   * advantage"). One reading for the roll and for the prompt that precedes it.
+   * Whether this actor's Height gives its attacks 1X advantage right now (book p.254), against the first creature
+   * targeted: where either token has an elevation, its own stands 5ft or more above the target's
+   * (`CONFIG.SACADIA.heightFeet`); on a map without elevation, it has the Height status and the target doesn't; and
+   * the target has no Low Ground ("Creatures do not get advantage to hit you when they have height advantage"). The
+   * rule is helpers/height.mjs. One reading for the roll and for the prompt that precedes it.
    */
   #heightApplies() {
-    if (!this.actor.statuses?.has('height')) return false;
-    return !Array.from(game.user.targets ?? [])[0]?.actor?.items?.some((i) => i.flags?.sacadia?.catalogId === 'low_ground');
+    const target = Array.from(game.user.targets ?? [])[0];
+    const mine = this.actor.token ?? this.actor.getActiveTokens?.()?.[0]?.document ?? null;
+    const both = !!mine && !!target?.document;
+    // A token's elevation follows its animation, as its x and y do: the stored value is where it stands.
+    const stands = (doc) => doc._source?.elevation ?? doc.elevation;
+    return hasHeight({
+      status: !!this.actor.statuses?.has('height'), targetStatus: !!target?.actor?.statuses?.has('height'),
+      lowGround: !!target?.actor?.items?.some((i) => i.flags?.sacadia?.catalogId === 'low_ground'),
+      elevation: both ? stands(mine) : null, targetElevation: both ? stands(target.document) : null,
+      feet: CONFIG.SACADIA.heightFeet,
+    });
   }
 
   /**

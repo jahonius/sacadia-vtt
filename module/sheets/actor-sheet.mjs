@@ -8,7 +8,6 @@ import { actorCheckDc } from '../rules/damage.mjs';
 import { staleItems, refreshItems } from '../helpers/refresh.mjs';
 import { rebuildWeaponAttacks, isVersatile } from '../helpers/weapon-attacks.mjs';
 import { deleteKey } from '../helpers/update-ops.mjs';
-import { logEntry, refundUpdate } from '../helpers/use-refund.mjs';
 import { resetActionEconomy } from '../rules/turn.mjs';
 import { shortRest, fitfulRest } from '../rules/rest.mjs';
 import { LongRest } from '../apps/long-rest.mjs';
@@ -18,7 +17,8 @@ import { toggleLight, useGoods, buyItem, goodsOf, isLightSource, isLanternAddOn 
 import { silverRate } from '../rules/downtime.mjs';
 import { rollInitiative } from '../rules/initiative.mjs';
 import { AbilityUse } from '../rules/ability-use.mjs';
-import { promptCheckSpends } from '../helpers/conditions.mjs';
+import { promptCheckSpends, applyConditionDeltas } from '../helpers/conditions.mjs';
+import { reachFeet, elevationAfter } from '../helpers/height.mjs';
 import { gearId, confirmWarn } from '../helpers/actor-utils.mjs';
 import { REND_KEYS } from '../helpers/rend.mjs';
 import { advantageText, cardHead, postRollCard, signed, traitEmblem } from '../helpers/chat-cards.mjs';
@@ -1371,10 +1371,103 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       if (picked) await this.#use.spendAction({ label: picked.label, ap: picked.ap, limbs: picked.limbs, key: 'basic:other' });
       return;
     }
+    // Climb and Drop move the token up or down: how far is asked first.
+    if (target.dataset.basic === 'climb' || target.dataset.basic === 'drop') return this.#climbOrDrop(target.dataset.basic);
     const preset = CONFIG.SACADIA.basicActions[target.dataset.basic];
     // Keyed `basic:<id>` so a turn's basic actions are countable / gateable (`self:used:basic:fiveFootAdjust`,
     // `@combat.basic.fiveFootAdjust` — Glidestep, Whisperglide).
     if (preset) await this.#use.spendAction({ label: game.i18n.localize(preset.label), ap: preset.ap, limbs: preset.limbs, key: `basic:${target.dataset.basic}` });
+  }
+
+  /**
+   * Climb and Drop (book p.237) change how high the token stands, and Height is read from that (helpers/height.mjs):
+   * ask how far, pay the action, then set the token's elevation. A Climb goes up, or down a wall; a Drop goes down,
+   * and one further than 5 × Finesse is a fall: Prone, with the damage left to the Gamemaster. Without a token on
+   * the scene the action is only logged. Which level of a map a token is on stays Foundry's (its stairs).
+   * @param {'climb'|'drop'} key
+   */
+  async #climbOrDrop(key) {
+    const preset = CONFIG.SACADIA.basicActions[key];
+    const tokenDoc = this.actor.token ?? this.actor.getActiveTokens?.()?.[0]?.document ?? null;
+    const reach = reachFeet(key, this.actor.system.stats?.[key === 'climb' ? 'power' : 'finesse']?.value ?? 0);
+    // The stored elevation: the document's own follows its animation.
+    const from = tokenDoc ? Number(tokenDoc._source?.elevation ?? tokenDoc.elevation) || 0 : null;
+    const picked = await SacadiaActorSheet.#elevationDialog({ action: key, reach, elevation: from, name: this.actor.name });
+    if (!picked) return;
+    if (!(await this.#use.spendAction({ label: game.i18n.localize(preset.label), ap: preset.ap, limbs: preset.limbs, key: `basic:${key}` }))) return;
+    if (!tokenDoc) return;
+    const after = elevationAfter({ action: key, feet: picked.feet, elevation: from, down: picked.down, reach });
+    if (after.elevation !== from) await tokenDoc.update({ elevation: after.elevation });
+    if (!after.fell) return;
+    await applyConditionDeltas(this.actor, [{ condition: 'prone', amount: 1, self: true }]);
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ token: tokenDoc }),
+      content: `<div class="sacadia chat-card note-card fall-note">${foundry.utils.escapeHTML(game.i18n.format('SACADIA.Elevation.Fell', { name: tokenDoc.name, feet: picked.feet, over: after.over }))}</div>` });
+  }
+
+  /**
+   * Ask how far a Climb or a Drop goes, in 5ft steps, and for a Climb which way. The line under it says where the
+   * token ends up, and when that is further than the action reaches.
+   * @param {{action: 'climb'|'drop', reach: number, elevation: number|null, name: string}} o  `elevation` null: no token.
+   * @returns {Promise<{feet: number, down: boolean}|null>} null when closed.
+   */
+  static async #elevationDialog({ action, reach, elevation, name }) {
+    const loc = (k) => game.i18n.localize(k);
+    const esc = foundry.utils.escapeHTML;
+    const climb = action === 'climb';
+    const start = reach > 0 ? reach : 5;
+    const read = (root) => ({
+      feet: Math.max(0, Math.round(Number(root.querySelector('[name="feet"]').value) || 0)),
+      down: !climb || root.querySelector('.limb-pick[data-way="down"]')?.getAttribute('aria-pressed') === 'true',
+    });
+    const ways = climb ? `<div class="sp-block"><span class="sac-label">${loc('SACADIA.Elevation.Way')}</span><div class="limb-picks">
+        <button type="button" class="limb-pick" data-way="up" aria-pressed="true">${loc('SACADIA.Elevation.Up')}</button>
+        <button type="button" class="limb-pick" data-way="down" aria-pressed="false">${loc('SACADIA.Elevation.Down')}</button></div></div>` : '';
+    const result = await sacDialog.wait({
+      window: { title: loc(climb ? 'SACADIA.BasicAction.Climb' : 'SACADIA.BasicAction.Drop') },
+      position: { width: 380 },
+      content: `<div class="sac-prompt roll-prompt other-prompt elevation-prompt">
+        <div class="sp-row"><span class="sac-label">${loc('SACADIA.Elevation.Feet')}</span>
+          <div class="adv-stepper">
+            <button type="button" class="step" data-step="-5" aria-label="${loc('SACADIA.Elevation.Less')}"><i class="fa-solid fa-minus"></i></button>
+            <output class="adv-value">${start}ft</output>
+            <button type="button" class="step" data-step="5" aria-label="${loc('SACADIA.Elevation.More')}"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <input type="hidden" name="feet" value="${start}"/></div>
+        ${ways}
+        <div class="sp-summary"></div>
+      </div>`,
+      buttons: [{ action: 'go', label: loc(climb ? 'SACADIA.BasicAction.Climb' : 'SACADIA.BasicAction.Drop'), icon: `fa-solid ${climb ? 'fa-arrows-up-down' : 'fa-arrow-down-long'}`, default: true,
+        callback: (event, button, dialog) => read(dialog.element) }],
+      render: (event, dialog) => {
+        const root = dialog.element;
+        const feet = root.querySelector('[name="feet"]');
+        const update = () => {
+          const now = read(root);
+          root.querySelector('.adv-value').textContent = `${now.feet}ft`;
+          const after = elevationAfter({ action, feet: now.feet, elevation: elevation ?? 0, down: now.down, reach });
+          const lines = [elevation == null ? game.i18n.format('SACADIA.Elevation.NoToken', { name: esc(name) })
+            : game.i18n.format('SACADIA.Elevation.FromTo', { from: `<b>${elevation}</b>`, to: `<b>${after.elevation}</b>` })];
+          lines.push(game.i18n.format(`SACADIA.Elevation.${climb ? 'Climb' : 'Drop'}${after.over ? 'Over' : 'Reach'}`, { reach, over: after.over }));
+          root.querySelector('.sp-summary').innerHTML = lines.join('<br>');
+          root.querySelector('.sp-summary').classList.toggle('warn', after.over > 0);
+        };
+        root.querySelectorAll('.adv-stepper .step').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          feet.value = String(Math.max(5, (Number(feet.value) || 0) + Number(b.dataset.step)));
+          update();
+        }));
+        root.querySelectorAll('.limb-pick').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          root.querySelectorAll('.limb-pick').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+          update();
+        }));
+        update();
+      },
+      rejectClose: false,
+    });
+    if (result == null || result === false) return null;
+    // A stubbed answer (tests) may be a bare value: the action's full reach, a Climb going up.
+    return typeof result === 'object' ? result : { feet: start, down: !climb };
   }
 
   /**
@@ -1452,24 +1545,11 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * then drop it from the log. Defaults to the last entry.
    */
   static async #onUndoAction(event, target) {
-    const sys = this.actor.system;
-    const log = sys.actionLog.map(logEntry);
-    if (!log.length) return;
+    const log = this.actor.system.actionLog ?? [];
     const idx = target.dataset.index != null ? Number(target.dataset.index) : log.length - 1;
-    const [entry] = log.splice(idx, 1);
-    if (!entry) return;
-    const update = {
-      // Refund only what was actually deducted (`spent`), so undoing an over-budget action never
-      // returns AP that was never spent.
-      'system.ap.value': Math.min(sys.ap?.max ?? 0, (sys.ap?.value ?? 0) + entry.spent),
-      'system.actionLog': log,
-    };
-    for (const slot of entry.exhausted) update[`system.exhaustion.${slot}`] = false;
-    // And what else the use took from this sheet: pool points, Lore Points, its once-per count, a consumed Boost.
-    const back = refundUpdate(entry.refund, { pools: sys.classPools ?? {}, lore: sys.lorePoints ?? null, armed: sys.armedBoosts ?? [], boostsUsed: sys.boostsUsed ?? [] });
-    Object.assign(update, back.set);
-    for (const path of back.unset) update[path] = deleteKey();
-    await this.actor.update(update);
+    // A Move the system charged for a drag, undone here, is forgiven: the feet it paid for stay paid, so the next
+    // step isn't charged again. (Foundry's own undo, Ctrl+Z, takes the move back and the charge with it.)
+    await this.#use.undoAction(idx, { keepCredit: !!log[idx]?.auto });
   }
 
   /** Reset the turn economy manually: AP back to Max, all limbs un-exhausted, log cleared (rules/turn.mjs). */
