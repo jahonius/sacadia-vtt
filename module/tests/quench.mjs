@@ -687,6 +687,7 @@ function registerBatches(quench) {
           await until(() => up() === 0 && fighter.statuses.has('prone'), { what: `the fall to land Prone on the ground (${up()})` });
           const note = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /fall-note/.test(m.content)), { what: "the fall's note" });
           assert.match(note.content, /drops 10ft, 5ft further than a Drop allows/, 'the table is told how far past a Drop it was');
+          assert.match(note.content, /a 10ft fall is 1D6 Bludgeoning \(p\.245\)/, "with the book's dice for a fall that far");
         } finally {
           stub.restore();
           stub = stubDialogs((kind) => (kind === 'wait' ? 0 : true));

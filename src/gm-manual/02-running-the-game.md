@@ -58,6 +58,12 @@ creature's turn, and anything a macro, a paste or the token's own configuration 
 **Climb** and **Drop** on a sheet ask how far and change the token's elevation. They don't change which level of a
 map the token is on: that stays with the stairs.
 
+**Falls.** A Drop that goes further than 5 × Finesse leaves the creature Prone and posts the rulebook's dice for a
+fall that far (p.245): the feet over ten, squared and rounded down, in the dice of the faller's size (D6 for a Medium
+hero, two dice types more for a monster). Whether it takes them is yours to rule. To run a fall yourself, a script
+macro does it for the selected token: `game.sacadia.fall(token, { feet: 40 })` lands it Prone and rolls and applies
+the damage as Bludgeoning. `{ feet: 40, formula: '6d6' }` rolls your dice instead, and `formula: ''` none.
+
 **Enemy moves and reactions.** When a creature moves in combat, the creatures opposed to it are reminded of the
 basic reactions that move opens for them (Don't Leave, Reaction Attack, Ticket to Enter, Base Clobber, Grab), by
 their gear and by where the move started and ended. The players' manual lists them under Reactions.

@@ -41,6 +41,7 @@ import { onApplyCondition, onApplyHp, onCallOfTheDying, onCritSelf, onGiveEffect
 import { onPostRoll } from './rules/reactions.mjs';
 import { markSaveButton, onSaveRoll, zoneDamage, zoneSaveCard } from './rules/saves.mjs';
 import { ASK_TOOL, askCheckTool, askForCheck } from './rules/ask-check.mjs';
+import { fall, fallFormula } from './rules/fall.mjs';
 import { reapOrphanGrants, removeSacadiaEffects } from './rules/grants.mjs';
 import { reconcileBasicGrants, reconcileProfessionGrants, refreshWorldItems, refreshableActors } from './rules/world.mjs';
 import { adoptOrigin, moveHeritageHp, queueIdentity, reconcileIdentityGrants } from './rules/identity.mjs';
@@ -71,6 +72,10 @@ Hooks.once('init', function () {
     // Ask for a check (GM): a Trait Check for the creatures targeted, selected, or the party. A macro can pass what to
     // ask, and `{ prompt: false }` to post it without the dialog.
     askForCheck,
+    // A fall (p.245): `fall(token, { feet })` lands a creature Prone and rolls the book's damage for its size;
+    // `{ formula }` rolls something else ('' for none). `fallFormula(actor, feet)` only says what the book's dice are.
+    fall,
+    fallFormula,
   };
   // The Gamemaster's Ask for a Check button, with the tokens' tools.
   Hooks.on('getSceneControlButtons', (controls) => {

@@ -664,6 +664,11 @@
       "Lore": "Lore",
       "Basic": "Basic Actions & Reactions"
     },
+    "Fall": {
+      "Label": "A {feet}ft fall",
+      "LabelBare": "A fall",
+      "BadFormula": "\"{formula}\" isn't dice Foundry can roll: {name} takes no falling damage."
+    },
     "MoveCharge": {
       "Short": "{name} moved further than their AP pays for: this Move costs {cost} AP and they had {had}. Undo the move (Ctrl+Z), or the GM rules on it.",
       "Stuck": "{name} moved with a Move Speed of 0. Nothing was charged.",
@@ -1434,7 +1439,8 @@
       "ClimbOver": "{over}ft further than a Climb's {reach}ft (5 × Power).",
       "DropReach": "A Drop goes up to {reach}ft (5 × Finesse).",
       "DropOver": "{over}ft further than a Drop's {reach}ft (5 × Finesse): a fall. Prone, and falling damage.",
-      "Fell": "{name} drops {feet}ft, {over}ft further than a Drop allows: Prone, and the falling damage is the GM's to rule."
+      "Fell": "{name} drops {feet}ft, {over}ft further than a Drop allows: Prone. By the book a {feet}ft fall is {dice} Bludgeoning (p.245); what it takes is the GM's to rule.",
+      "FellShort": "{name} drops {feet}ft, {over}ft further than a Drop allows: Prone. A fall that short does no damage by the book (p.245)."
     },
     "Other": {
       "Title": "Another action",

@@ -519,8 +519,32 @@ export function registerAdventure(quench) {
         const span = (wall) => Math.min(wall.c[0], wall.c[2]) >= x0 && Math.max(wall.c[0], wall.c[2]) <= x1;
         const faces = () => scene.walls.filter((x) => x.levels.has(ground.id) && span(x) && x.c[1] === x.c[3]);
         assert.ok(faces().length > 0, 'the faces are there before');
+        // Honnasusara stands on the stretch that comes down; Manchuthara, east of it, doesn't.
+        const honna = tokenOf('Honnasusara');
+        const manchu = tokenOf('Manchuthara');
+        const post = at(1000, 1700);
+        await moveTo(honna, 1000, 1700, { level: top.id, elevation: 40 });
+        await until(() => honna._source.x === post.x && honna._source.level === top.id && honna.actor.statuses.has('height'), { timeout: 10000, what: 'Honnasusara on the stretch, with Height' });
+        await honna.actor.update({ 'system.health.value': honna.actor.system.health.max });
+        const hp = honna.actor.system.health.value;
+        assert.equal(game.sacadia.fallFormula(honna.actor, 40), '16d6', "the book's dice for a Medium hero falling 40ft");
+        assert.equal(game.sacadia.fallFormula(w.actor, 40), '32d10', 'and for a Gigantic monster: 2D6 a step, two dice types up');
+        const said = game.messages.size;
+        const asked = stub.calls.length;
         await macro.execute();
         await until(() => !faces().some((x) => [north, south].includes(x.c[1])), { what: 'the faces in the hole to go' });
+        // She was listed with her dice, and comes down with the wall: on the Ground, Prone, hurt, her Height gone.
+        assert.deepEqual(stub.calls.slice(asked).map((c) => c.title), ['The wall comes down'], 'the Gamemaster is shown who falls');
+        await until(() => honna._source.level === ground.id && honna.actor.statuses.has('prone') && honna.actor.system.health.value < hp
+          && !honna.actor.statuses.has('height'), { timeout: 15000, what: 'Honnasusara to fall with the wall' });
+        assert.deepEqual([honna._source.x, honna._source.y, honna._source.elevation], [post.x, post.y, 0], 'straight down');
+        assert.deepEqual([manchu._source.level, manchu._source.elevation], [top.id, 40], 'Manchuthara stays on the wall top');
+        const lost = hp - honna.actor.system.health.value;
+        const fell = scene.getFlag('sacadia', 'breached')?.at(-1)?.fell;
+        assert.deepEqual(fell?.map((f) => [f.id, f.damage, f.prone]), [[honna.id, lost, true]], 'the scene keeps who fell and what it cost');
+        const cards = game.messages.contents.slice(said);
+        assert.ok(cards.some((m) => /A 40ft fall/.test(m.content) && m.rolls[0]?.formula === '16d6'), 'the fall is rolled on a card: 16D6');
+        assert.ok(cards.some((m) => /Honnasusara<\/strong> comes down with it/.test(m.content)), 'and the breach says who fell');
         assert.notOk(scene.walls.some((x) => x.door), 'the gate in the hole is smashed');
         for (const x of [x0, x1]) {
           assert.ok(scene.walls.some((v) => v.levels.has(ground.id) && v.c[0] === x && v.c[2] === x), `the hole's side at ${x} (Ground)`);
@@ -533,9 +557,19 @@ export function registerAdventure(quench) {
         await until(() => !scene.getFlag('sacadia', 'breached')?.length && scene.walls.size === before, { what: 'the wall to be repaired' });
         assert.deepEqual(scene.walls.map((x) => JSON.stringify(x.toObject())).sort(), whole, 'every piece is back as it was');
         assert.ok(scene.walls.some((x) => x.door), 'the gate is back');
+        // And her with it: back on the wall top, whole and standing.
+        await until(() => honna._source.level === top.id && honna.actor.system.health.value === hp && !honna.actor.statuses.has('prone'),
+          { timeout: 15000, what: 'the fall to be undone' });
+        assert.deepEqual([honna._source.x, honna._source.y, honna._source.elevation], [post.x, post.y, 40]);
+        // Back to her post, clear of the stretch: the second breach has nobody to ask about.
+        await moveTo(honna, 700, 1700, { level: top.id, elevation: 40 });
+        await until(() => honna._source.x === at(700, 0).x, { what: 'Honnasusara back at her post' });
+        const again = stub.calls.length;
         await select(w);
         await macro.execute();
         await until(() => !faces().some((x) => [north, south].includes(x.c[1])), { what: 'the faces in the hole to go again' });
+        assert.equal(stub.calls.length, again, 'nobody on the stretch: no question');
+        assert.deepEqual(scene.getFlag('sacadia', 'breached')?.at(-1)?.fell, []);
         canvas.tokens.releaseAll();
       });
 

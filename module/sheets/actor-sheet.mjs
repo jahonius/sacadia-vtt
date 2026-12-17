@@ -19,6 +19,7 @@ import { rollInitiative } from '../rules/initiative.mjs';
 import { AbilityUse } from '../rules/ability-use.mjs';
 import { promptCheckSpends, applyConditionDeltas } from '../helpers/conditions.mjs';
 import { reachFeet, elevationAfter } from '../helpers/height.mjs';
+import { fallFormula } from '../rules/fall.mjs';
 import { gearId, confirmWarn } from '../helpers/actor-utils.mjs';
 import { REND_KEYS } from '../helpers/rend.mjs';
 import { advantageText, cardHead, postRollCard, signed, traitEmblem } from '../helpers/chat-cards.mjs';
@@ -1382,7 +1383,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   /**
    * Climb and Drop (book p.237) change how high the token stands, and Height is read from that (helpers/height.mjs):
    * ask how far, pay the action, then set the token's elevation. A Climb goes up, or down a wall; a Drop goes down,
-   * and one further than 5 × Finesse is a fall: Prone, with the damage left to the Gamemaster. Without a token on
+   * and one further than 5 × Finesse is a fall: Prone, with the book's dice quoted and the damage left to the Gamemaster. Without a token on
    * the scene the action is only logged. Which level of a map a token is on stays Foundry's (its stairs).
    * @param {'climb'|'drop'} key
    */
@@ -1400,8 +1401,10 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     if (after.elevation !== from) await tokenDoc.update({ elevation: after.elevation });
     if (!after.fell) return;
     await applyConditionDeltas(this.actor, [{ condition: 'prone', amount: 1, self: true }]);
+    const dice = fallFormula(this.actor, picked.feet);
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ token: tokenDoc }),
-      content: `<div class="sacadia chat-card note-card fall-note">${foundry.utils.escapeHTML(game.i18n.format('SACADIA.Elevation.Fell', { name: tokenDoc.name, feet: picked.feet, over: after.over }))}</div>` });
+      content: `<div class="sacadia chat-card note-card fall-note">${foundry.utils.escapeHTML(game.i18n.format(dice ? 'SACADIA.Elevation.Fell' : 'SACADIA.Elevation.FellShort',
+        { name: tokenDoc.name, feet: picked.feet, over: after.over, dice: dice.toUpperCase() }))}</div>` });
   }
 
   /**

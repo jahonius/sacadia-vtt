@@ -63,3 +63,36 @@ export function elevationAfter({ action, feet = 0, elevation = 0, down = false, 
   const over = Math.max(0, d - Math.max(0, Number(reach) || 0));
   return { elevation: (Number(elevation) || 0) + (action === 'drop' || down ? -d : d), over, fell: action === 'drop' && over > 0 };
 }
+
+/**
+ * Falling (p.245). "Measure how far you fall (in feet) · Divide by 10ft · Square that distance · Floor that number to
+ * calculate X", then the size's dice, X times over, up to the size's cap. The table's dice by size are the dice ladder
+ * from 1D2 (Tiny) up, with a flat 1 for a Minuscule creature; "the damage dice dealt to monsters (rather than players)
+ * should be increased by 2 dice types (e.g., medium sized monsters take XD10 damage, not XD6)".
+ */
+export const FALL_CAPS = [10, 36, 50, 64, 100, 100, 100, 100];
+
+/** The dice ladder the fall table walks (`CONFIG.SACADIA.diceLadder` carries the same one for the system). */
+const FALL_LADDER = [{ count: 1, die: 2 }, { count: 1, die: 4 }, { count: 1, die: 6 }, { count: 1, die: 8 }, { count: 1, die: 10 },
+  { count: 2, die: 6 }, { count: 2, die: 8 }, { count: 2, die: 10 }, { count: 3, die: 8 }, { count: 3, die: 10 }];
+
+/**
+ * The damage of a fall, Bludgeoning.
+ * @param {object} o
+ * @param {number} o.feet            How far it falls.
+ * @param {number} [o.sizeIndex]     0 Minuscule … 3 Medium … 7 Colossal.
+ * @param {boolean} [o.monster]      Not a player's character: two dice types up.
+ * @param {Array<{count:number, die:number}>} [o.ladder]
+ * @returns {{ x: number, count: number, die: number, formula: string }} `formula` is '' for a fall too short to hurt;
+ *   `die` 0 means a flat `count`.
+ */
+export function fallDamage({ feet = 0, sizeIndex = 3, monster = false, ladder = FALL_LADDER } = {}) {
+  const size = Math.max(0, Math.min(FALL_CAPS.length - 1, Math.round(Number(sizeIndex) || 0)));
+  const tens = Math.max(0, Number(feet) || 0) / 10;
+  const x = Math.min(FALL_CAPS[size], Math.floor(tens * tens));
+  if (!x) return { x: 0, count: 0, die: 0, formula: '' };
+  const step = size - 1 + (monster ? 2 : 0);
+  if (step < 0) return { x, count: x, die: 0, formula: String(x) };
+  const rung = ladder[Math.min(step, ladder.length - 1)];
+  return { x, count: x * rung.count, die: rung.die, formula: `${x * rung.count}d${rung.die}` };
+}

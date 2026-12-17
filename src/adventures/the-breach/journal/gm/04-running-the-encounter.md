@@ -41,7 +41,11 @@ Wanabbul starts at the top of the map, about 50ft north of the wall: two or thre
 
 ### Act two: the Breach
 
-Wanabbul tears through the wall in a single turn, leaving a wide hole that stops anyone crossing east or west along the wall top. Select his token and run the **Breach Chuni's Wall** macro to open the hole on the map. Point this out to your players as soon as it happens:
+Wanabbul tears through the wall in a single turn, leaving a wide hole that stops anyone crossing east or west along the wall top. Select his token and run the **Breach Chuni's Wall** macro to open the hole on the map.
+
+Anyone standing on that stretch of the wall top comes down with it. The macro lists them before it does anything, each with the rulebook's falling damage for the 40ft drop (16D6 for a Medium hero). Change the dice or clear them, and untick anyone you rule leapt clear; those left ticked land on the ground below, Prone, and take the damage. **Repair Chuni's Wall** undoes the last breach, and puts back anyone who fell and hasn't moved since, healed of the fall.
+
+Point this out to your players as soon as it happens:
 
 - Two characters on the western wall can jump down onto the tents below without taking damage (they land Prone). A third would be stuck on the wall, or would have to jump onto Wanabbul.
 - The hay bales on the east side work the same way. Each tent and hay pile breaks after one use.
@@ -50,7 +54,7 @@ Wanabbul tears through the wall in a single turn, leaving a wide hole that stops
 
 **Grabbed!** A character in Wanabbul's hand who loses all their Pin can cling to him (DC 15 Finesse Check) or drop to the ground (6D6 damage). His **Drop** Boost lets him let go of them as part of another action; they can react with the same DC 15 Finesse Check to cling on.
 
-*Fall damage.* The one-shot's 6D6 for a fall from Wanabbul's grip is gentler than the rulebook's general rule (v1.2 p.245: a 40ft fall is 16D6 for a Medium creature). It's deliberate, so keep it. Full falls from the wall top use the book rule unless the faller lands in hay or a tent.
+*Fall damage.* The one-shot's 6D6 for a fall from Wanabbul's grip is gentler than the rulebook's general rule (v1.2 p.245: a 40ft fall is 16D6 for a Medium creature). It's deliberate, so keep it. Full falls from the wall top use the book rule unless the faller lands in hay or a tent; the Breach macro offers the book's dice, and you can type 6D6 over them if you'd rather keep the one-shot's falls alike.
 
 ## Pacing notes
 
