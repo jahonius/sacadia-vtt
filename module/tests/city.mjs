@@ -1150,9 +1150,9 @@ export function registerCity(quench) {
       });
 
       it('the button comes with the map\'s first hex: with the tokens\' tools, for everyone, and with the GM\'s; the panel waits for stats', async () => {
-        // No hex here yet: only Inspect, which starts a map. The road and township tools and the button need one.
+        // No hex here yet: only Inspect and the paint tool, which start a map. The road and township tools and the button need one.
         assert.notExists(ui.controls.controls.tokens.tools.sacadiaStats, 'no map, no button');
-        assert.sameMembers(Object.keys(ui.controls.controls.sacadiaHexes.tools), ['inspect']);
+        assert.sameMembers(Object.keys(ui.controls.controls.sacadiaHexes.tools), ['inspect', 'paint']);
         assert.notExists(button());
         assert.lengthOf(layer().drawnStats.hexes, 0);
         assert.notExists(panel(), 'no stats here yet');
@@ -1161,7 +1161,7 @@ export function registerCity(quench) {
         const { controls } = ui.controls;
         assert.isTrue(controls.tokens.tools.sacadiaStats.toggle);
         assert.notStrictEqual(controls.tokens.tools.sacadiaStats.visible, false);
-        assert.sameMembers(Object.keys(controls.sacadiaHexes.tools), ['inspect', 'road', 'township', 'sacadiaStats']);
+        assert.sameMembers(Object.keys(controls.sacadiaHexes.tools), ['inspect', 'road', 'township', 'paint', 'sacadiaStats']);
         assert.equal(ui.controls.control?.name, 'tokens', 'and the GM stays on the tool they had');
         await until(panel, { what: 'the panel to open with the first stats' });
       });
@@ -1441,6 +1441,72 @@ export function registerCity(quench) {
         assert.deepEqual([...new Set(said)], [game.i18n.localize('SACADIA.City.PaintHow')]);
         assert.equal(township().hexes.length, 2, 'nothing painted');
         await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+      });
+
+      it('the paint tool: its palette chooses a property and a value; a click sets it on a hex, a drag on every hex crossed', async () => {
+        const palette = () => document.getElementById('sacadia-hex-paint');
+        const pick = (name, value) => {
+          const f = palette().querySelector(`[name="${name}"]`);
+          f.value = String(value);
+          f.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        const base = (o) => api().hexAt(o, scene).base ?? {};
+        const ROW = [{ i: 6, j: 2 }, { i: 6, j: 3 }, { i: 6, j: 4 }, { i: 6, j: 5 }];
+        // The real mouse where the board shows; by hand, what the mouse would have the layer do.
+        const mouse = async (steps) => {
+          if (foundry.nue?.Tour?.tourInProgress) await foundry.nue.Tour.activeTour?.exit();
+          await window.__quenchMouse(steps);
+          await sleep(400);
+        };
+        const client = (o) => {
+          const c = canvas.clientCoordinatesFromCanvas(centre(o));
+          assert.equal(document.elementFromPoint(c.x, c.y), canvas.app.view, `the board shows at hex ${o.i}, ${o.j}`);
+          return c;
+        };
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'paint' });
+        await until(() => palette() && layer().active, { what: 'the palette to open with the tool' });
+        foundry.applications.instances.get('sacadia-hex-paint').setPosition({ left: window.innerWidth - 330, top: 70 });
+        assert.equal(palette().querySelector('[name="key"]').value, 'terrain', 'Terrain is what it paints first');
+        assert.notMatch(palette().closest('.application').textContent, /SACADIA\./, 'every word of it is in the language file');
+        assert.deepEqual([...palette().querySelectorAll('[name="value"] option')].map((o) => o.value), ['', 'open', 'hills', 'forest', 'jungle', 'mountains', 'swamp']);
+        pick('value', 'swamp');
+        await until(() => api().brush().value === 'swamp' && palette().querySelector('.hx-swatch'), { what: 'the brush to hold Swamp' });
+        // A click.
+        if (window.__quenchMouse) { const c = client(ROW[0]); await mouse([['move', c.x, c.y, { steps: 4 }], ['down', { button: 'left' }], ['up', { button: 'left' }]]); }
+        else await layer().paintCells([ROW[0]]);
+        await until(() => base(ROW[0]).terrain === 'swamp', { what: 'the hex clicked to be swamp' });
+        assert.notOk(base(ROW[1]).terrain, 'and only that one');
+        // A drag across three more.
+        if (window.__quenchMouse) {
+          const [from, to] = [client(ROW[1]), client(ROW[3])];
+          await mouse([['move', from.x, from.y, { steps: 4 }], ['down', { button: 'left' }], ['move', to.x, to.y, { steps: 12 }], ['up', { button: 'left' }]]);
+        } else {
+          await layer().paintCells([ROW[1]]);
+          layer()._onDragLeftStart({ interactionData: { origin: centre(ROW[1]), destination: centre(ROW[2]) } });
+          layer()._onDragLeftMove({ interactionData: { destination: centre(ROW[3]) } });
+          layer()._onDragLeftDrop({});
+        }
+        await until(() => ROW.every((o) => base(o).terrain === 'swamp'), { what: 'every hex the drag crossed to be swamp' });
+        assert.isNull(layer().stroke, 'the stroke is over');
+        await shot('city-paint-terrain');
+        // Another property, a number, as a range: each hex gets a whole number from it.
+        pick('key', 'arableCap');
+        await until(() => api().brush().key === 'arableCap' && palette().querySelector('[name="to"]'), { what: 'the brush to take the other property' });
+        assert.equal(api().brush().value, '', "the last property's value isn't carried over");
+        pick('value', 2);
+        pick('to', 5);
+        await until(() => api().brush().to === 5 || api().brush().to === '5', { what: 'the range' });
+        await layer().paintCells(ROW);
+        await until(() => ROW.every((o) => Number.isInteger(base(o).arableCap)), { what: 'the hexes to get their numbers' });
+        for (const o of ROW) assert.isTrue(base(o).arableCap >= 2 && base(o).arableCap <= 5, `hex ${o.i}, ${o.j}: ${base(o).arableCap} is within 2 to 5`);
+        assert.equal(base(ROW[0]).terrain, 'swamp', 'and its terrain is untouched');
+        // Clearing, then a right-click to put the brush down.
+        api().brush({ key: 'terrain', value: '' });
+        await layer().paintCells([ROW[0]]);
+        await until(() => base(ROW[0]).terrain === '', { what: 'the terrain to be cleared' });
+        layer()._onClickRight();
+        await until(() => ui.controls.tool?.name === 'inspect' && !palette(), { what: 'the tool put down and its palette closed' });
+        await api().paintHexes(ROW, { terrain: '', arableCap: 0 });
       });
 
       it('the GM sees it outlined in pieces with its name, while the hex control is on', async () => {

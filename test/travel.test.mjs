@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { METHODS, dailyHexes, dailySupply, isLaden, pxPerHex, pathLength, pointAt, subpath } from "../module/helpers/travel.mjs";
+import { METHODS, HEX_TERRAIN, dailyHexes, dailySupply, hexesThrough, isLaden, pxPerHex, pathLength, pointAt, subpath, terrainModifier } from "../module/helpers/travel.mjs";
 
 test("travel: a day's hexes are the method's speed on that road (p.287)", () => {
   assert.equal(dailyHexes({ method: "foot", road: "offRoad" }), 3);
@@ -46,4 +46,28 @@ test("travel: a stretch of a route between two distances along it", () => {
   assert.deepEqual(subpath(route, 5, 15), [{ x: 5, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 5 }], "keeps the corner");
   assert.deepEqual(subpath(route, 2, 6), [{ x: 2, y: 0 }, { x: 6, y: 0 }]);
   assert.deepEqual(pointAt(route, 99), { x: 10, y: 10 }, "past the end is the end");
+});
+
+test("terrain read off the map: the slowest terrain entered sets the day's speed (p.285)", () => {
+  assert.deepEqual(hexesThrough(4, [0, 0, 0, 0]), { hexes: 4, worst: 0, stoppedBy: null }, "open ground all day");
+  assert.deepEqual(hexesThrough(4, [0, -1, 0, 0]), { hexes: 3, worst: -1, stoppedBy: 3 }, "hills on the way: a hex fewer");
+  assert.deepEqual(hexesThrough(4, [-1, -1, -1, -1]), { hexes: 3, worst: -1, stoppedBy: 3 }, "the same as choosing Hills by hand");
+  assert.deepEqual(hexesThrough(4, [-2, -2, -2]), { hexes: 2, worst: -2, stoppedBy: 2 });
+  assert.deepEqual(hexesThrough(4, []), { hexes: 4, worst: 0, stoppedBy: null }, "nothing painted ahead is open ground");
+});
+
+test("terrain read off the map: the party stops at the edge of what it has no day left for", () => {
+  assert.deepEqual(hexesThrough(4, [0, 0, -3, 0]), { hexes: 2, worst: 0, stoppedBy: 2 }, "two open hexes, then the swamp's edge");
+  assert.deepEqual(hexesThrough(4, [-3, 0, 0]), { hexes: 1, worst: -3, stoppedBy: 1 }, "from there, one hex a day through it");
+  assert.deepEqual(hexesThrough(4, [0, 0, 0, -3]), { hexes: 3, worst: 0, stoppedBy: 3 }, "a swamp at the end of the day isn't entered");
+  assert.deepEqual(hexesThrough(3, [-3]), { hexes: 0, worst: 0, stoppedBy: 0 }, "stuck: on foot off roads, a swamp can't be entered");
+  assert.deepEqual(hexesThrough(0, [0]), { hexes: 0, worst: 0, stoppedBy: null }, "no speed to begin with");
+});
+
+test("every hex terrain slows a day by what the book's table says", () => {
+  assert.deepEqual(Object.fromEntries(Object.entries(HEX_TERRAIN).map(([k, t]) => [k, t.modifier])),
+    { open: 0, hills: -1, forest: -1, jungle: -2, mountains: -2, swamp: -3 });
+  assert.equal(terrainModifier(""), 0);
+  assert.equal(terrainModifier("lava"), 0, "a terrain it doesn't know slows nothing");
+  assert.equal(terrainModifier("swamp"), -3);
 });

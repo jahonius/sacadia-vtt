@@ -46,3 +46,18 @@ A Long Rest is at least a week of safe, uninterrupted downtime. Press **Long** i
 
 Each Long Rest you may also swap up to one combat ability and one talent point for free (p.235): remove them from your
 sheet and spend the points again.
+
+## On the road
+
+When the party travels, each hero takes a role for the day (rulebook pp.288–290): Navigate, Observe, Scout, Divine
+Fates, Forage, Make Maps, Lead, Help or Prep the Fire. Tell the GM your role and the Talent you roll it with; the GM
+keeps both in the Travel Ledger.
+
+When the GM asks for the day's checks, your hero's roll opens on your screen with the role and the day named on it.
+The pace is on the roll already (going slowly helps a navigator and a scout; pushing it hinders them and a forager),
+and so is the advantage from a hero who helps you. If you closed the prompt, the card in chat has a **Roll** button
+for your hero. Your total is logged for the day, and the day's card says how each role came out.
+
+Once the GM names the day's Check DC you may still stop what you were doing to help an ally (your own role fails,
+their check gains your Proficiency), and the party may eat double the day's supply for +1 on every check (p.292).
+Tell the GM, who notes it in the ledger.

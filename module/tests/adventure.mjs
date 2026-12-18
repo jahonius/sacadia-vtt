@@ -10,7 +10,7 @@ import { reconcileIdentityGrants } from '../rules/identity.mjs';
 import { conditionImmune } from '../helpers/conditions.mjs';
 import { resetActionEconomy } from '../rules/turn.mjs';
 import { TravelLedger } from '../apps/travel-ledger.mjs';
-import { pxPerHex, pathLength } from '../helpers/travel.mjs';
+import { pxPerHex, pathLength, pointAt } from '../helpers/travel.mjs';
 
 /** The to-hit roll (the one with a d20) and the damage roll on an attack card. */
 function cardRolls(message) {
@@ -743,6 +743,108 @@ export function registerAdventure(quench) {
         assert.deepEqual(errors.errors, []);
       });
 
+      it('travel roles: the ledger asks for the day\'s checks, each hero\'s is rolled with the pace and their helper on it and logged, and the day says how they came out', async () => {
+        const ROOT = 'flags.sacadia.travel';
+        const travel = () => world.flags.sacadia.travel;
+        const ledger = new TravelLedger({ scene: world });
+        const form = () => document.getElementById(`sacadia-travel-${world.id}`);
+        const [sel, chu, hon, man] = ['Selthimor', 'Chunrudar', 'Honnasusara', 'Manchuthara'].map(actor);
+        const sight = hon.system.specialties.findIndex((x) => x.name === 'Sight');
+        const set = (name, value) => {
+          const f = form().querySelector(`[name="${name}"]`);
+          assert.exists(f, `the field ${name}`);
+          if (f.type === 'checkbox') f.checked = value; else f.value = String(value);
+          f.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        const before = foundry.utils.deepClone(travel());
+        // (The party is the heroes a player owns: for this test, these four at least.)
+        const owned = [sel, chu, hon, man].map((a) => ({ _id: a.id, 'ownership.default': a.ownership.default }));
+        try {
+          await Actor.updateDocuments(owned.map((o) => ({ _id: o._id, 'ownership.default': CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER })));
+          await world.update({ [`${ROOT}.pace`]: 'slow', [`${ROOT}.today.difficulty`]: 'simple' });
+          await ledger.render({ force: true });
+          await until(() => form()?.querySelector('.tl-party'), { what: "the ledger's roles" });
+          assert.isAtLeast(form().querySelectorAll('.tl-party tbody tr[data-actor]').length, 4, 'a row for each hero');
+          assert.isTrue(form().querySelector('[data-action="askRolls"]').disabled, 'nobody has a role: nothing to ask for');
+          // Roles: Selthimor navigates with Chunrudar's help, Honnasusara observes by Sight, Manchuthara leads.
+          set(`roles.${sel.id}.role`, 'navigate');
+          await until(() => travel().roles?.[sel.id]?.role === 'navigate' && form().querySelector(`[name="roles.${sel.id}.talent"]`), { what: "Selthimor's role" });
+          assert.deepEqual([...form().querySelectorAll(`[name="roles.${sel.id}.talent"] option`)].slice(0, 3).map((o) => o.value),
+            ['talent:survival', 'talent:tools', 'talent:perception'], "the book's Talents for it come first");
+          set(`roles.${chu.id}.role`, 'help');
+          await until(() => form().querySelector(`[name="roles.${chu.id}.helps"]`), { what: 'whom Chunrudar helps' });
+          set(`roles.${chu.id}.helps`, sel.id);
+          await until(() => travel().roles?.[chu.id]?.helps === sel.id, { what: 'Chunrudar to help Selthimor' });
+          set(`roles.${hon.id}.role`, 'observe');
+          await until(() => form().querySelector(`[name="roles.${hon.id}.talent"] option[value="specialty:${sight}"]`), { what: "Honnasusara's Sight among her Talents" });
+          set(`roles.${hon.id}.talent`, `specialty:${sight}`);
+          await until(() => travel().roles?.[hon.id]?.talent === `specialty:${sight}`, { what: 'Honnasusara to observe by Sight' });
+          set(`roles.${man.id}.role`, 'lead');
+          await until(() => travel().roles?.[man.id]?.role === 'lead' && !form().querySelector('[data-action="askRolls"]').disabled, { what: 'three checks to ask for' });
+          assert.match(form().querySelector('.tl-preview').textContent, /sightlines 5 hexes/, 'a slow pace sees 4, and an observer a hex more');
+          // The ask: one card with a button for each check. Nobody else is connected, so the prompts open here, and
+          // each check's card is logged as it lands.
+          const since = Date.now();
+          form().querySelector('[data-action="askRolls"]').click();
+          const ask = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && m.flags?.sacadia?.travelAsk), { what: 'the ask' });
+          assert.sameMembers(ask.flags.sacadia.travelAsk.actors, [sel.id, hon.id, man.id], 'the three who roll');
+          assert.match(ask.content, /Day 1: travel roles/);
+          assert.match(ask.content, /helps Selthimor/);
+          assert.equal((ask.content.match(/data-action="travelRoll"/g) ?? []).length, 3);
+          await until(() => [sel, hon, man].every((a) => travel().today?.rolls?.[a.id]), { timeout: 20000, what: 'the three checks to be logged' });
+          const cardOf = (a) => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && m.flags?.sacadia?.travelRoll?.actor === a.id);
+          const nav = cardOf(sel);
+          assert.match(nav.content, /Navigate, day 1/);
+          assert.match(nav.content, /Pace: Slow/, 'a slow pace is 1X advantage to navigate (p.291)');
+          assert.match(nav.content, /Help from Chunrudar/, 'and his helper another');
+          // (The dice rolled: one, and one more for each level of advantage or disadvantage, the hero's own included.)
+          const own = (a) => (a.system.advantage?.trait ?? 0) - (a.system.disadvantage?.trait ?? 0);
+          const [, talentKey] = travel().roles[sel.id].talent ? travel().roles[sel.id].talent.split(':') : [null, form().querySelector(`[name="roles.${sel.id}.talent"]`).value.split(':')[1]];
+          const trained = sel.system.talents[talentKey].proficient;
+          assert.equal(nav.rolls[0].dice[0].number, 1 + Math.abs(2 + (trained ? 0 : -1) + own(sel)), 'the pace and the helper: two levels of advantage (one fewer untrained)');
+          assert.deepEqual(travel().today.rolls[sel.id], { total: nav.rolls[0].total, d20: nav.rolls[0].dice[0].total, fates: [] }, 'logged as rolled');
+          assert.equal(cardOf(hon).rolls[0].dice[0].number, 1 + Math.abs(3 + own(hon)), 'Sight, rank 3: three levels of advantage');
+          await until(() => form().querySelectorAll('.tl-check b').length === 3 && form().querySelector('[data-action="askRolls"]').disabled, { what: 'the ledger to show them' });
+          // Known numbers for the rest: against DC 12, the leader's 14 adds half her Proficiency to the others.
+          await world.update({ [`${ROOT}.today.rolls`]: { [sel.id]: { total: 10, d20: 5, fates: [] }, [hon.id]: { total: 3, d20: 1, fates: [] }, [man.id]: { total: 14, d20: 9, fates: [] } } });
+          const lead = Math.ceil(man.getRollData().proficiency / 2);
+          const row = (a) => form().querySelector(`.tl-party tr[data-actor="${a.id}"]`);
+          await until(() => row(sel).querySelector('.tl-check b')?.textContent === String(10 + lead), { what: "the leader's bonus on Selthimor's check" });
+          assert.equal(!!row(sel).querySelector('.tl-check .fa-check'), 10 + lead >= 12);
+          assert.exists(row(hon).querySelector('.tl-check .fa-xmark'), 'Honnasusara is under the DC');
+          // A helping hand: Honnasusara stops to help Selthimor. Her role fails, his check gains her Proficiency.
+          set(`notes.hands.${hon.id}`, sel.id);
+          const hand = hon.getRollData().proficiency;
+          await until(() => row(sel).querySelector('.tl-check b')?.textContent === String(10 + lead + hand) && row(hon).classList.contains('stopped'), { what: 'the helping hand' });
+          assert.match(form().querySelector('.tl-preview').textContent, /sightlines 4 hexes/, 'nobody is observing any more');
+          // Doubling the supply: +1 to every check, and twice the food and water.
+          set('notes.supply', true);
+          await until(() => row(sel).querySelector('.tl-check b')?.textContent === String(11 + lead + hand), { what: 'the +1' });
+          assert.match(form().querySelector('.tl-preview').textContent, /eats 2 food, 2 water/);
+          const daySince = Date.now();
+          const day = await ledger.travelDay();
+          assert.deepEqual(day.roles.map((r) => [r.name, r.role, r.total, r.success]), [['Chunrudar', 'help', null, null], ['Honnasusara', 'observe', null, false],
+            ['Manchuthara', 'lead', 15, true], ['Selthimor', 'navigate', 11 + lead + hand, true]]);
+          assert.deepEqual([day.sightlines, day.doubled, day.ate, day.navigated], [4, true, { food: 2, water: 2 }, true]);
+          const card = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= daySince && /travel-card/.test(m.content) && /travel-role/.test(m.content)), { what: "the day's card" });
+          assert.match(card.content, /Navigate[\s\S]*Selthimor[\s\S]*fa-check/);
+          assert.match(card.content, /stopped to help/);
+          assert.match(card.content, /Supply doubled/);
+          assert.deepEqual([travel().today.rolls, travel().today.notes.hands, travel().today.notes.supply], [{}, {}, false], "the day's checks and notes went with it");
+          assert.equal(travel().roles[sel.id].role, 'navigate', 'the roles stay for tomorrow');
+          // Undo gives the day back as it stood.
+          await ledger.undoDay();
+          assert.deepEqual([Object.keys(travel().today.rolls).length, travel().today.notes.hands, travel().today.notes.supply], [3, { [hon.id]: sel.id }, true]);
+          assert.deepEqual(errors.errors, []);
+        } finally {
+          await ledger.close();
+          await Actor.updateDocuments(owned);
+          const whole = (v) => foundry.data.operators.ForcedReplacement.create(v);
+          await world.update({ [`${ROOT}.pace`]: before.pace, [`${ROOT}.today.difficulty`]: before.today.difficulty, [`${ROOT}.roles`]: whole({}),
+            [`${ROOT}.today.rolls`]: whole({}), [`${ROOT}.today.notes`]: whole({ supply: false, hands: {}, fire: {}, fate: null }) });
+        }
+      });
+
       it('the Travel Ledger walks the party along the road a day at a time (hexes, supply, a chat card, the world\'s clock); Undo and Start Over take days back', async () => {
         const indy = game.modules.get('indy-route')?.active ? game.modules.get('indy-route').api : null;
         const travel = () => world.flags.sacadia.travel;
@@ -782,6 +884,44 @@ export function registerAdventure(quench) {
           assert.deepEqual([travel().food, travel().water], [3, 2], 'all the supply back');
           await until(() => game.time.worldTime === clock, { what: 'the clock back where it was' });
           assert.equal(dayTiles(), 0);
+          // The map's terrain (City Building's hex property): a swamp over the far half of the road. The ledger reads
+          // it along the route, a hex of travel at a time: with the swamp three hexes ahead, two open hexes and then
+          // its edge; from there, a hex a day through it.
+          const per = pxPerHex(world.grid);
+          const way = world.flags['indy-route'].routes.find((r) => r.id === travel().routeId).points;
+          const city = game.sacadia.city;
+          const under = (hexesOut) => { const { i, j } = city.hexGrid(world).getOffset(pointAt(way, hexesOut * per)); return { i, j }; };
+          const swamp = new Map(Array.from({ length: 37 }, (x, n) => under(18 + n / 2)).map((o) => [`${o.i}_${o.j}`, o]));
+          await city.paintHexes([...swamp.values()], { terrain: 'swamp' }, world);
+          // (The map's hexes are far bigger than a hex of travel here: find where along the road the swamp begins.)
+          const first = Array.from({ length: 30 }, (x, n) => n + 1).find((n) => city.hexAt(under(n), world).base?.terrain === 'swamp');
+          assert.isAtLeast(first, 3, 'the road starts on open ground');
+          await world.setFlag('sacadia', 'travel', { travelled: (first - 3) * per, today: { weather: 0, terrain: 0 } });
+          await ledger.render({ force: true });
+          const form = await until(() => document.getElementById(`sacadia-travel-${world.id}`), { what: 'the ledger' });
+          await until(() => form.querySelector('[name="readTerrain"]')?.checked && form.querySelector('.tl-read'), { what: 'the ledger to read the map' });
+          assert.match(form.querySelector('.tl-read').textContent, /From the map: Open ground; stops at the edge of Swamp/);
+          assert.isNull(form.querySelector('[name="today.terrain"]'), 'the list is gone while the map is read');
+          assert.match(form.querySelector('.tl-preview').textContent, /2 hexes/);
+          const sinceSwamp = Date.now();
+          const edge = await ledger.travelDay();
+          assert.deepEqual([edge.hexes, edge.terrain, edge.read], [2, 0, { crossed: ['open'], stopped: 'swamp' }], 'the day stops at the swamp');
+          const edgeCard = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= sinceSwamp && /travel-card/.test(m.content)), { what: "that day's card" });
+          assert.match(edgeCard.content, /stops at the edge of Swamp/);
+          const wade = await ledger.travelDay();
+          assert.deepEqual([wade.hexes, wade.terrain, wade.read], [1, -3, { crossed: ['swamp'], stopped: '' }], 'a hex a day through it: 4 − 3');
+          await until(() => [...form.querySelectorAll('.tl-log tbody tr')].some((tr) => /Swamp/.test(tr.textContent)), { what: "the log to name the day's terrain" });
+          // Switched off, the day's terrain is the GM's to choose again.
+          form.querySelector('[name="readTerrain"]').checked = false;
+          form.querySelector('[name="readTerrain"]').dispatchEvent(new Event('change', { bubbles: true }));
+          await until(() => travel().readTerrain === false && form.querySelector('[name="today.terrain"]'), { what: 'the list to come back' });
+          const byHand = await ledger.travelDay();
+          assert.deepEqual([byHand.hexes, byHand.read], [4, null], 'in the swamp, but the GM says open ground');
+          await ledger.close();
+          await ledger.startOver({ confirm: false });
+          await world.unsetFlag('sacadia', 'hexMap');
+          await world.setFlag('sacadia', 'travel', { readTerrain: true });
+          await until(() => game.time.worldTime === clock && !world.flags.sacadia.hexMap, { what: 'the map and the clock as they were' });
           // The last day: the party arrives, a card of its own says so and names the battle map, and after that Travel Day
           // logs nothing (it used to log a "stuck" day, eat supply and move the clock).
           const road = world.flags['indy-route'].routes.find((r) => r.id === travel().routeId);

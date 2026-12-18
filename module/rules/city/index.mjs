@@ -28,7 +28,7 @@ import { roadList } from '../../helpers/hex-roads.mjs';
 import { citiesAt, cityList, cityStats, registerCityStat, unregisterCityStat } from '../../helpers/hex-cities.mjs';
 import { registerTownshipStat, townshipList, townshipStats, townshipsOf, unregisterTownshipStat } from '../../helpers/hex-townships.mjs';
 import { addBuilding, addRoad, addTownship, changeTownshipHexes, configureHexGrid, hasHexMap, hexGridOf, hexMapOf, hexRecordAt, linkCity, mapContextOf,
-  moveBuilding, pinCity, pinHex, pinTownship, placeHex, removeBuilding, removeRoad, removeTownship, resolveMapOf, roadCoursesOf, setCityBase,
+  moveBuilding, paintHexes, pinCity, pinHex, pinTownship, placeHex, removeBuilding, removeRoad, removeTownship, resolveMapOf, roadCoursesOf, setCityBase,
   setHexBase, setHexHidden, setTownshipBase, unpinCity, unpinHex, unpinTownship, updateBuilding, updateTownship } from './store.mjs';
 import { HexLayer, buildingView, roadView, territoryView, townshipView } from './hex-layer.mjs';
 import { OWNER, faction, factions, loadFactions, nexusActive, registerTownshipAction } from './factions.mjs';
@@ -36,6 +36,8 @@ import { loadLocations, location, locations, registerCityAction } from './locati
 import { HexInspector } from './hex-inspector.mjs';
 import { TownshipWindow, seedTownship, townshipName } from './township-window.mjs';
 import { showOnMap } from './show.mjs';
+import { HexPaint } from './hex-paint.mjs';
+import { HEX_TERRAIN } from '../../helpers/travel.mjs';
 import { STATS_TOOL, chooseStats, registerStatChoices, showStats, statView, statsChoice, statsShown, statsTool, syncStatsTool } from './map-stats.mjs';
 import { StatsPanel } from './stats-panel.mjs';
 
@@ -53,6 +55,12 @@ function registerFirstProperties() {
     label: 'SACADIA.City.Prop.TradeAccess', hint: 'SACADIA.City.Prop.TradeAccessHint', min: 0,
     derive: ({ base }) => base,
     map: { icon: 'fa-scale-balanced', color: '#ffd75e', shade: '#b06a00' },
+  });
+  // What the land is: the Travel Ledger reads it along the party's route for what slows the day (helpers/travel.mjs).
+  registerHexProperty('terrain', {
+    label: 'SACADIA.City.Prop.Terrain', hint: 'SACADIA.City.Prop.TerrainHint', type: 'string',
+    choices: () => Object.entries(HEX_TERRAIN).map(([value, t]) => ({ value, color: t.color,
+      label: t.modifier ? `${loc(t.label)} (${String(t.modifier).replace('-', '−')})` : loc(t.label) })),
   });
   // Who holds the hex: one of Augur: Nexus's organizations (its id). The GM's to set; no rule decides it yet.
   if (nexusActive()) {
@@ -200,6 +208,10 @@ export function registerCityBuilding() {
     hexGrid: (scene = canvas.scene) => hexGridOf(scene),
     placeHex: (offset, scene = canvas.scene) => placeHex(scene, offset),
     setHexBase: (offset, values, scene = canvas.scene) => setHexBase(scene, offset, values),
+    /** Set base values on many hexes at once (`{ <property>: value }`, or a function of the cell giving them). Returns their ids. */
+    paintHexes: (offsets, values, scene = canvas.scene) => paintHexes(scene, offsets, values),
+    /** The paint tool's brush: `brush({ key, value, to })` chooses what a click or a drag sets (`to`: a number's range). */
+    brush: (patch) => { if (patch) HexPaint.set(patch); return { ...HexPaint.brush }; },
     pinHex: (offset, key, value, scene = canvas.scene) => pinHex(scene, offset, key, value),
     unpinHex: (offset, key, scene = canvas.scene) => unpinHex(scene, offset, key),
     /** Hide a hex's stats from players on the map (and those of the cities in it), or show them. */
@@ -290,7 +302,8 @@ export function registerCityBuilding() {
     // controls once per scene). A GM on a tool that's going moves to Inspect.
     if (scene !== canvas.scene || !ui.controls?.controls || !game.settings.get('sacadia', 'cityBuilding')) return;
     if (!!ui.controls.controls.tokens?.tools?.[STATS_TOOL] === hasHexMap(scene)) return;
-    const stranded = ui.controls.control?.name === 'sacadiaHexes' && ui.controls.tool?.name !== 'inspect';
+    // (Inspect and the paint tool are there with or without a map.)
+    const stranded = ui.controls.control?.name === 'sacadiaHexes' && !['inspect', 'paint'].includes(ui.controls.tool?.name);
     ui.controls.render({ reset: true, ...(stranded ? { control: 'sacadiaHexes', tool: 'inspect' } : {}) });
   });
   // Nexus's organizations load with the world; when one changes (its color, its name, who may see it, or it's gone),

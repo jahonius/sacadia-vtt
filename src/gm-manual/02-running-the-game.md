@@ -118,6 +118,12 @@ Open it from a macro with `game.sacadia.travelLedger()` (The Breach has a **Trav
 - **Each day:** pick the road, the weather and the terrain, and the travel Check DC, then **Travel Day**. It
   works out the hexes and the supply eaten, moves the party along the route, and posts the day to chat. The
   world's clock moves on a day, for anything that keeps time by it (a calendar module, say).
+- **Terrain from the map:** you can paint the terrain onto the map once instead of choosing it each day. Turn on
+  **City Building** in the system's settings, open its control in the scene tools and take the **Paint** tool (the
+  bucket). In its palette choose **Terrain** and Hills, Forest, Jungle, Mountains or Swamp, then click a hex or drag
+  across several. Where the map has terrain, the ledger reads it along the route: the party is slowed by the slowest
+  terrain it enters that day, and stops at the edge of ground it has no day left for (p.285). The day's row shows
+  what it read. Untick **Read the terrain from the map's hexes** to choose the day's terrain yourself.
 - **With Indy Route,** the day's leg draws on the map, the party token rides it, and the leg stays on the map as a
   tile. Without it, the token moves to where the day ends.
 - **Arriving:** the day that reaches the end of the route posts an **Arrived** card after the day's own, and
@@ -125,7 +131,21 @@ Open it from a macro with `game.sacadia.travelLedger()` (The Breach has a **Trav
   logged. Pick a **Scene on arrival** in the journey and the card names it, with a button for you that activates it.
 - **Undo** and **Start Over** take days back, clock and all. The journey is kept on the scene, so it picks up where
   it left off.
-- **Travel checks** (navigating, scouting, foraging) are rolled at the table. The ledger logs each day's Check DC.
+- **Travel roles** (pp.288–292): the ledger lists the heroes your players own. Give each one a role for the day,
+  and the Talent they roll it with (the book's Talents for the role come first in the list; any other may be
+  chosen). Whoever helps names the hero they help. The roles stay from day to day until you change them.
+  - **Ask for today's checks** sends each roll to the hero's player, on their own screen. You get the prompt for a
+    hero whose player is away. The pace's advantage or disadvantage is on the roll already (p.291), and so is a
+    helper's. Each total is logged in the ledger against the day's Check DC, with a tick or a cross. The cross
+    by a logged check clears it, to roll it again.
+  - **Role notes** are the choices the book gives once the DC is known (p.292): a hero stops what they were doing
+    to give an ally a helping hand (their own role fails, the ally's check gains their Proficiency); a fire keeper
+    spends Fire Points on an ally's check; a diviner's D20 takes the place of an ally's; and the party may eat
+    double the day's supply for +1 on every check.
+  - **Travel Day** counts it all. An observer or a scout adds a hex to the sightlines. A leader who meets the DC
+    adds half their Proficiency to the others' checks. Foragers who succeed two days running save a food on the
+    second. The day's card says how each role came out, and **Undo** gives the day's checks back.
+  - The roles are rolled every day, which is this table's ruling: the book rolls them once for a journey (p.288).
 
 ## Shops
 

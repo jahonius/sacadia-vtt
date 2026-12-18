@@ -165,6 +165,48 @@ export async function setHexBase(scene, offset, values) {
   return writeHex(scene, offset, Object.fromEntries(Object.entries(update).map(([k, v]) => [`base.${k}`, v])));
 }
 
+/**
+ * Set base values on many hexes in one update (the paint tool): `values` is `{ <property>: value }`, or a function of a
+ * cell that gives them (one drawn from a range for each). Cells with no record get one. A cell with no data that's only
+ * given what it has anyway is left alone. Returns the ids of the hexes written.
+ */
+export async function paintHexes(scene, offsets, values) {
+  assertGM();
+  const props = new Map(hexProperties().map((p) => [p.key, p]));
+  const map = hexMapOf(scene);
+  const update = {};
+  const place = placing(map, update);
+  const seen = new Set();
+  const out = [];
+  for (const o of offsets ?? []) {
+    const key = offsetKey(o);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const given = (typeof values === 'function' ? values(o) : values) ?? {};
+    const clean = Object.entries(given).filter(([k]) => props.has(k)).map(([k, v]) => [k, coerce(props.get(k), v)]);
+    const held = map.ids[key];
+    if (!clean.length || (!held && clean.every(([k, v]) => v === props.get(k).base))) continue;
+    const id = place.idOf(o);
+    for (const [k, v] of clean) {
+      if (held) update[`${ROOT}.hexes.${id}.base.${k}`] = v;
+      else update[`${ROOT}.hexes.${id}`].base[k] = v; // its record, placed in this same update
+    }
+    out.push(id);
+  }
+  if (Object.keys(update).length) await scene.update(update);
+  return out;
+}
+
+/** The terrain (a helpers/travel.mjs HEX_TERRAIN key; '' when none is set) of the hex under a point on the scene. */
+export function terrainAt(scene, point) {
+  const { i, j } = hexGridOf(scene).getOffset(point);
+  const h = hexRecordAt(scene, { i, j });
+  return String(h.pins?.terrain ?? h.base?.terrain ?? '');
+}
+
+/** Whether any hex of the scene's map has a terrain set (the Travel Ledger reads the map only then). */
+export const hasTerrain = (scene) => Object.values(scene?.flags?.sacadia?.hexMap?.hexes ?? {}).some((h) => h?.pins?.terrain || h?.base?.terrain);
+
 /** Pin a property of the hex in a cell to a value (the GM's override of its derived value). Returns the hex's id. */
 export async function pinHex(scene, offset, key, value) {
   const prop = hexProperties().find((p) => p.key === key);

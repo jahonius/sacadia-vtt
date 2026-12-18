@@ -50,7 +50,7 @@ For each day:
 
 **Supply runs short on foot.** A traveller on foot carries only 5 supply, and the walk takes about nine days. Buy more at Valli Falls or Low Ballom (25 sc a supply, p.287): raise Food and Water in the ledger. Or let the players feel the road.
 
-**Travel checks are the players'.** The ledger logs each day's Check DC. Navigating, scouting and keeping watch are rolled at the table (pp.288–292). On a road the party can't get lost (p.297).
+**Travel roles are the players'.** In the ledger's **roles**, give each hero a role for the day and the Talent they roll it with (pp.288–290), then press **Ask for today's checks**: each player gets their hero's roll on their own screen, with the pace and any helper already on it, and the ledger logs the totals against the day's Check DC. The day's card says how each role came out. On a road the party can't get lost (p.297), so a failed Navigate costs nothing here.
 
 **Other journeys.** Draw a route with Indy Route's Route Manager (in the Drawing tools), then pick it in the ledger with a party token on the map. The ledger keeps its journey on the scene, so it picks up where it left off.
 

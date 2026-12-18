@@ -889,6 +889,17 @@
   font-weight: 400;
   color: var(--sac-text);
 }
+.application.sacadia-travel .tl-grid label .tl-read {
+  min-height: 1.75rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 4px;
+  background: var(--sac-inset);
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sac-text);
+}
 .application.sacadia-travel .tl-hint {
   margin: 0.4rem 0 0;
   font-size: 0.75rem;
@@ -995,6 +1006,149 @@
 }
 .application.sacadia-travel .tl-log tbody tr:first-child td {
   color: var(--sac-gold-hi);
+}
+
+.application.sacadia-travel .tl-party {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.application.sacadia-travel .tl-party thead th {
+  text-align: left;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  padding: 0.15rem 0.3rem;
+  border-bottom: 1px solid var(--sac-line-strong);
+}
+.application.sacadia-travel .tl-party thead th.num {
+  text-align: right;
+}
+.application.sacadia-travel .tl-party tbody th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--sac-text);
+  white-space: nowrap;
+}
+.application.sacadia-travel .tl-party tbody th, .application.sacadia-travel .tl-party td {
+  padding: 0.2rem 0.3rem;
+  border-bottom: 1px solid var(--sac-line);
+  vertical-align: middle;
+}
+.application.sacadia-travel .tl-party select {
+  width: 100%;
+  min-width: 5.5rem;
+  font-size: 0.82rem;
+}
+.application.sacadia-travel .tl-party td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.application.sacadia-travel .tl-party .tl-check b {
+  font-size: 0.95rem;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-travel .tl-party .ok {
+  color: #7fbf6a;
+}
+.application.sacadia-travel .tl-party .dim {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--sac-dim);
+}
+.application.sacadia-travel .tl-party tr.stopped th, .application.sacadia-travel .tl-party tr.stopped td:nth-child(-n+3) {
+  opacity: 0.55;
+}
+.application.sacadia-travel .tl-party .tl-clear {
+  width: 1.3rem;
+  height: 1.3rem;
+  min-height: 0;
+  padding: 0;
+  margin-left: 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--sac-dim);
+  line-height: 1;
+}
+.application.sacadia-travel .tl-party .tl-clear i {
+  margin: 0;
+  font-size: 0.7rem;
+}
+.application.sacadia-travel .tl-party .tl-clear:hover, .application.sacadia-travel .tl-party .tl-clear:focus-visible {
+  color: var(--sac-gold-hi);
+  box-shadow: none;
+}
+.application.sacadia-travel .tl-party .tl-notes {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-bottom: 0;
+}
+.application.sacadia-travel .tl-party tr:not(:last-child) .tl-notes {
+  box-shadow: inset 0 -1px 0 var(--sac-line);
+}
+.application.sacadia-travel .tl-party .tl-fire {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #e0934a;
+}
+.application.sacadia-travel .tl-party .tl-fire input[type=number] {
+  width: 3rem;
+  font-size: 0.82rem;
+}
+.application.sacadia-travel .tl-party .tl-fates td {
+  font-size: 0.8rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-travel .tl-party .tl-fates td select {
+  width: auto;
+  min-width: 3.5rem;
+  margin: 0 0.2rem;
+}
+.application.sacadia-travel .tl-party .tl-fates td i {
+  color: var(--sac-gold);
+}
+.application.sacadia-travel .tl-roles-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.45rem;
+}
+.application.sacadia-travel .tl-roles-foot label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-travel .tl-roles-foot button {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 0.7rem;
+}
+
+.sacadia.chat-card.travel-card .travel-roll {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 1.5rem;
+  margin-left: 0.4rem;
+  padding: 0 0.5rem;
+  font-size: 0.8rem;
+}
+.sacadia.chat-card.travel-card .travel-ask-how {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.sacadia.chat-card.travel-card .travel-role small {
+  color: var(--sac-dim);
+}
+.sacadia.chat-card.travel-card .ok {
+  color: #7fbf6a;
 }
 
 .application.sacadia-long-rest .window-content {
@@ -1655,6 +1809,62 @@
   color: var(--sac-dim);
 }
 .application.sacadia-city-stats .cs-empty {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+
+.application.sacadia-hex-paint .window-content {
+  padding: 0.6rem 0.7rem 0.7rem;
+}
+.application.sacadia-hex-paint .hex-paint {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hex-paint .hex-paint label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+}
+.application.sacadia-hex-paint .hex-paint label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sac-text);
+}
+.application.sacadia-hex-paint .hex-paint select, .application.sacadia-hex-paint .hex-paint input[type=number], .application.sacadia-hex-paint .hex-paint input[type=text] {
+  width: 100%;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.application.sacadia-hex-paint .hex-paint .hp-value {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.application.sacadia-hex-paint .hex-paint .hp-value .hx-swatch {
+  flex: 0 0 0.9rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.application.sacadia-hex-paint .hex-paint .hp-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.application.sacadia-hex-paint .hex-paint .hp-hint {
   margin: 0;
   font-size: 0.75rem;
   color: var(--sac-dim);

@@ -26,6 +26,7 @@ import { footGap, moveWindowOpens } from './helpers/move-reactions.mjs';
 import { postRollCard, styleInitiativeMessage } from './helpers/chat-cards.mjs';
 import { migratePicks } from './helpers/legacy-picks.mjs';
 import { TravelLedger, onTravelArrive } from './apps/travel-ledger.mjs';
+import { bindTravelRoll, logTravelRoll, onTravelAsk } from './rules/travel-roles.mjs';
 import { PrepCheck } from './apps/prep-check.mjs';
 // Import DataModel classes
 import * as models from './data/_module.mjs';
@@ -709,6 +710,17 @@ Hooks.on('createChatMessage', (message) => {
   resolveRequests(message);
 });
 
+// Travel roles (rules/travel-roles.mjs): the day's ask opens each roller's prompt on their own client; the active
+// Gamemaster's logs each check as its card arrives; and an open ledger follows its journey.
+Hooks.on('createChatMessage', (message) => {
+  const s = message.flags?.sacadia;
+  if (s?.travelAsk) onTravelAsk(message).catch((e) => reportError('travel ask', e));
+  if ((s?.travelRoll || s?.travelFates) && game.users.activeGM === game.user) logTravelRoll(message);
+});
+Hooks.on('updateScene', (scene, changes) => {
+  if (foundry.utils.hasProperty(changes, 'flags.sacadia.travel')) TravelLedger.refresh(scene);
+});
+
 // Focus lifetime (helpers/focus.mjs): when an actor's Focus counters change, tear down what hung off any Focus that ended
 // (its anchor and the grants it gave, its mark, its zone and cloud layers) — whichever path ended it.
 Hooks.on('updateActor', (actor, changes) => {
@@ -833,6 +845,8 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   for (const btn of html.querySelectorAll('[data-action="callOfTheDying"]')) {
     btn.addEventListener('click', onCallOfTheDying);
   }
+  // The Travel Ledger's ask: a hero's Roll button is its owners', until the check is logged.
+  for (const btn of html.querySelectorAll('[data-action="travelRoll"]')) bindTravelRoll(btn);
   // The Travel Ledger's arrival card: activating the next scene is the GM's.
   for (const btn of html.querySelectorAll('[data-action="travelArrive"]')) {
     if (game.user.isGM) btn.addEventListener('click', onTravelArrive);

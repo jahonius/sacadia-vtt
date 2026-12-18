@@ -42,10 +42,18 @@
         <select name="today.road">{{selectOptions roads selected=st.today.road}}</select></label>
       <label>{{localize 'SACADIA.Travel.Weather.Label'}}
         <select name="today.weather">{{selectOptions weather selected=st.today.weather}}</select></label>
+      {{#if terrainRead}}
+      <label>{{localize 'SACADIA.Travel.Terrain.Label'}}
+        <span class="tl-read">{{#if terrainRead.crossed}}{{terrainRead.crossed}}{{/if}}{{#if terrainRead.stopped}}{{#if terrainRead.crossed}}; {{/if}}<b class="warn">{{terrainRead.stopped}}</b>{{/if}}</span></label>
+      {{else}}
       <label>{{localize 'SACADIA.Travel.Terrain.Label'}}
         <select name="today.terrain">{{selectOptions terrain selected=st.today.terrain}}</select></label>
+      {{/if}}
       <label>{{localize 'SACADIA.Travel.CheckDC'}}
         <select name="today.difficulty">{{selectOptions difficulties selected=st.today.difficulty}}</select></label>
+      {{#if mapTerrain}}
+      <label class="check wide" data-tooltip="{{localize 'SACADIA.Travel.ReadTerrainHint'}}"><input type="checkbox" name="readTerrain" {{checked st.readTerrain}}/> {{localize 'SACADIA.Travel.ReadTerrain'}}</label>
+      {{/if}}
       <label class="wide">{{localize 'SACADIA.Travel.Note'}}
         <input type="text" name="today.note" value="{{st.today.note}}" placeholder="{{localize 'SACADIA.Travel.NoteHint'}}"/></label>
     </div>
@@ -57,6 +65,52 @@
       <span>{{localize 'SACADIA.Travel.CheckDCn' n=preview.dc}}</span>
     </div>
   </fieldset>
+
+  {{#if roleRows.length}}
+  <fieldset class="tl-roles">
+    <legend>{{localize 'SACADIA.Travel.Roles.Legend' n=day}}</legend>
+    <table class="tl-party">
+      <thead><tr><th>{{localize 'SACADIA.Travel.Roles.Hero'}}</th><th>{{localize 'SACADIA.Travel.Roles.Role'}}</th><th>{{localize 'SACADIA.Travel.Roles.With'}}</th>
+        <th class="num">{{localize 'SACADIA.Travel.Roles.Check'}}</th><th data-tooltip="{{localize 'SACADIA.Travel.Roles.NotesHint'}}">{{localize 'SACADIA.Travel.Roles.Notes'}}</th></tr></thead>
+      <tbody>
+        {{#each roleRows as |r|}}
+        <tr data-actor="{{r.id}}" class="{{#if r.failed}}stopped{{/if}}">
+          <th scope="row">{{r.name}}</th>
+          <td><select name="roles.{{r.id}}.role" aria-label="{{localize 'SACADIA.Travel.Roles.Role'}}: {{r.name}}">{{selectOptions @root.roleOptions selected=r.role blank="—"}}</select></td>
+          <td>
+            {{#if r.rolled}}<select name="roles.{{r.id}}.talent" aria-label="{{localize 'SACADIA.Travel.Roles.With'}}: {{r.name}}">{{selectOptions r.talents selected=r.talent}}</select>{{/if}}
+            {{#if r.isHelp}}<select name="roles.{{r.id}}.helps" aria-label="{{localize 'SACADIA.Travel.Roles.Whom'}}: {{r.name}}">{{selectOptions r.allies selected=r.helps blank=(localize 'SACADIA.Travel.Roles.Whom')}}</select>{{/if}}
+            {{#if r.isFire}}<label class="tl-fire" data-tooltip="{{localize 'SACADIA.Travel.Roles.FirePointsHint'}}"><i class="fa-solid fa-fire"></i>
+              <input type="number" name="firePoints.{{r.id}}" value="{{r.firePoints}}" min="0" step="1" aria-label="{{localize 'SACADIA.Travel.Roles.FirePoints'}}: {{r.name}}"/></label>{{/if}}
+          </td>
+          <td class="num tl-check">
+            {{#if r.failed}}<span class="warn" data-tooltip="{{localize 'SACADIA.Travel.Roles.StoppedToHelp'}}"><i class="fa-solid fa-handshake-angle"></i></span>
+            {{else if r.logged}}<b {{#if r.bonusText}}data-tooltip="{{r.raw}} {{r.bonusText}}"{{/if}}>{{r.total}}</b>
+              {{#unless r.isDiviner}}{{#if r.success}}<i class="fa-solid fa-check ok"></i>{{else}}<i class="fa-solid fa-xmark warn"></i>{{/if}}{{/unless}}
+              <button type="button" class="tl-clear" data-action="clearRoll" data-actor="{{r.id}}" data-tooltip="{{localize 'SACADIA.Travel.Roles.Clear'}}" aria-label="{{localize 'SACADIA.Travel.Roles.Clear'}}: {{r.name}}"><i class="fa-solid fa-rotate-left"></i></button>
+            {{else if r.waiting}}<span class="dim">{{localize 'SACADIA.Travel.Roles.Waiting'}}</span>{{/if}}
+          </td>
+          <td class="tl-notes">
+            {{#if r.role}}<select name="notes.hands.{{r.id}}" data-tooltip="{{localize 'SACADIA.Travel.Roles.HandHint'}}" aria-label="{{localize 'SACADIA.Travel.Roles.Hand'}}: {{r.name}}">{{selectOptions r.allies selected=r.hand blank=(localize 'SACADIA.Travel.Roles.Hand')}}</select>{{/if}}
+            {{#if r.canFire}}<label class="tl-fire" data-tooltip="{{localize 'SACADIA.Travel.Roles.FireHint'}}"><i class="fa-solid fa-fire"></i>
+              <input type="number" name="notes.fire.{{r.id}}" value="{{r.fire}}" min="0" step="1" aria-label="{{localize 'SACADIA.Travel.Roles.FireOn'}}: {{r.name}}"/></label>{{/if}}
+          </td>
+        </tr>
+        {{#if r.fates}}
+        <tr class="tl-fates" data-actor="{{r.id}}"><td colspan="5"><i class="fa-solid fa-hand-sparkles"></i> {{localize 'SACADIA.Travel.Roles.FatesRolled' dice=r.fates.list}}:
+          <select name="notes.fate.die" aria-label="{{localize 'SACADIA.Travel.Roles.FateDie'}}">{{selectOptions r.fates.dice selected=r.fates.die}}</select>
+          {{localize 'SACADIA.Travel.Roles.FateFor'}}
+          <select name="notes.fate.ally" aria-label="{{localize 'SACADIA.Travel.Roles.FateAlly'}}">{{selectOptions r.allies selected=r.fates.ally blank=(localize 'SACADIA.Travel.Roles.Whom')}}</select></td></tr>
+        {{/if}}
+        {{/each}}
+      </tbody>
+    </table>
+    <div class="tl-roles-foot">
+      <label class="check" data-tooltip="{{localize 'SACADIA.Travel.Roles.SupplyHint'}}"><input type="checkbox" name="notes.supply" {{checked notes.supply}}/> {{localize 'SACADIA.Travel.Roles.Supply'}}</label>
+      <button type="button" data-action="askRolls" {{#unless waiting}}disabled{{/unless}}><i class="fa-solid fa-dice-d20"></i> {{localize 'SACADIA.Travel.Roles.Ask'}}</button>
+    </div>
+  </fieldset>
+  {{/if}}
 
   {{#if progress.arrived}}<p class="tl-arrived"><i class="fa-solid fa-flag-checkered"></i> {{arrivedNote}}</p>{{/if}}
   <footer class="tl-actions">

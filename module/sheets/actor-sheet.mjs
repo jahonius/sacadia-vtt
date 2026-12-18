@@ -1115,7 +1115,29 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   static async #onRoll(event, target) {
     event.preventDefault();
     const { rollType, key } = target.dataset;
+    return this.rollCheck(rollType, key);
+  }
+
+  /**
+   * Roll a Trait Check, a Talent Check or a specialized talent's, as its row on the sheet does: the prompt, then the
+   * card. A caller that asks for the check (the Travel Ledger's roles) can add advantage of its own, a line for the
+   * card, and flags for the card worked out from the roll.
+   * @param {'stat'|'talent'|'specialty'} rollType
+   * @param {string} key  The Trait, the Talent, or the specialty's index.
+   * @param {object} [o]
+   * @param {Array<{label: string, n: number}>} [o.standing]  Advantage it carries besides the sheet's own, by source.
+   * @param {string} [o.note]  A line for the card (what the check is for).
+   * @param {(roll: Roll) => object} [o.flags]  The card's flags, from the roll.
+   * @returns {Promise<{roll: Roll, total: number, d20: number}|null>} The roll, its total and the D20 that counted;
+   *   null when the prompt was closed (or the specialty has no talent).
+   */
+  async rollCheck(rollType, key, { standing: more = [], note = '', flags = null } = {}) {
     const actor = this.actor;
+    const moreNet = more.reduce((t, s) => t + (Number(s.n) || 0), 0);
+    const done = async (roll) => {
+      await this.#use.consumeRollGrants();
+      return { roll, total: roll.total, d20: roll.dice[0]?.total ?? 0 };
+    };
     const loc = (k) => game.i18n.localize(k);
     const tb = actor.system.bonuses?.trait ? ' + @traitBonus' : '';
     const minus = (n) => (n ? ` - ${n}` : '');
@@ -1132,17 +1154,16 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
 
     if (rollType === 'stat') {
       const title = loc(CONFIG.SACADIA.stats[key]);
-      const standing = standingAdvantage(actor, 'trait');
+      const standing = [...more, ...standingAdvantage(actor, 'trait')];
       const level = await AbilityUse.promptAdvantage(title, { img: CONFIG.SACADIA.statArt?.[key], sub: loc('SACADIA.Check.Trait'),
         parts: checkParts(key, true), standing });
-      if (level === null) return;
+      if (level === null) return null;
       const spend = await promptCheckSpends(actor, { ...(actor.system._rollOptions?.() ?? {}), [`self:checking:trait:${key}`]: true });
       const sb = spend.bonus ? ` + ${spend.bonus}` : '';
       const fumble = await this.#spendFumble();
       // Stat rolls are Trait Checks.
-      await this.#postCheck(` + @${key} + @proficiency${tb}${sb}${minus(fumble)}`,
-        { stat: key, title, tag: loc('SACADIA.Check.Trait'), net: level + spend.adv, spend, fumble, standing });
-      return this.#use.consumeRollGrants();
+      return done(await this.#postCheck(` + @${key} + @proficiency${tb}${sb}${minus(fumble)}`,
+        { stat: key, title, tag: loc('SACADIA.Check.Trait'), net: level + spend.adv + moreNet, spend, fumble, standing, flags, meta: [note] }));
     }
 
     if (rollType === 'talent') {
@@ -1158,44 +1179,43 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       const flat = extra.reduce((a, p) => a + p.value, 0);
       // Proficient is a straight d20 + Proficiency; without the talent it's 1X disadvantage "and also do not add
       // proficiency" (book p.146), on top of the chosen level and the actor's advantage/disadvantage sinks.
-      const standing = [...(proficient ? [] : [{ label: loc('SACADIA.Check.Untrained'), n: -1 }]), ...standingAdvantage(actor, 'trait')];
+      const standing = [...(proficient ? [] : [{ label: loc('SACADIA.Check.Untrained'), n: -1 }]), ...more, ...standingAdvantage(actor, 'trait')];
       const level = await AbilityUse.promptAdvantage(title, { img: CONFIG.SACADIA.statArt?.[talent.stat],
         sub: [loc('SACADIA.Check.Talent'), loc(CONFIG.SACADIA.stats[talent.stat]), proficient ? '' : loc('SACADIA.Check.Untrained')].filter(Boolean).join(' · '),
         parts: checkParts(talent.stat, proficient, extra), standing });
-      if (level === null) return;
+      if (level === null) return null;
       const fumble = await this.#spendFumble();
-      await this.#postCheck(` + @${talent.stat}${proficient ? ' + @proficiency' : ''}${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
-        stat: talent.stat, title, tag: loc('SACADIA.Check.Talent'), net: level + (proficient ? 0 : -1), proficient, fumble, standing,
-        meta: [loc(CONFIG.SACADIA.stats[talent.stat]), proficient ? '' : loc('SACADIA.Check.Untrained')],
+      return done(await this.#postCheck(` + @${talent.stat}${proficient ? ' + @proficiency' : ''}${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
+        stat: talent.stat, title, tag: loc('SACADIA.Check.Talent'), net: level + (proficient ? 0 : -1) + moreNet, proficient, fumble, standing, flags,
+        meta: [note, loc(CONFIG.SACADIA.stats[talent.stat]), proficient ? '' : loc('SACADIA.Check.Untrained')],
         extra: extra.map((p) => ({ label: p.label, value: signed(p.value) })),
-      });
-      return this.#use.consumeRollGrants();
+      }));
     }
 
     // A specialized talent: "make a general talent roll, but gain 1X advantage per level of specialization" (p.146).
     if (rollType === 'specialty') {
       const sp = actor.system.specialties?.[Number(key)];
       const talent = CONFIG.SACADIA.talents[sp?.talent];
-      if (!sp || !talent) return ui.notifications.warn(game.i18n.localize('SACADIA.Talent.SpecialtyNoTalent'));
+      if (!sp || !talent) { ui.notifications.warn(game.i18n.localize('SACADIA.Talent.SpecialtyNoTalent')); return null; }
       const label = `${loc(talent.label)}: ${sp.name}`;
       // A rank a cultural talent gives needs no general talent ("even if you do not have Economy").
       if (!sp.source && !(actor.system.talents?.[sp.talent]?.proficient)) ui.notifications.warn(game.i18n.format('SACADIA.Talent.SpecialtyNeedsGeneral', { name: label }));
       const extra = SacadiaActorSheet.#talentBonuses(actor, sp.talent);
       const flat = extra.reduce((a, p) => a + p.value, 0);
       const standing = [...((sp.rank ?? 0) ? [{ label: game.i18n.format('SACADIA.Check.SpecialtyRank', { name: sp.name || loc('SACADIA.Check.Specialty'), n: sp.rank }), n: sp.rank }] : []),
-        ...standingAdvantage(actor, 'trait')];
+        ...more, ...standingAdvantage(actor, 'trait')];
       const level = await AbilityUse.promptAdvantage(sp.name || loc(talent.label), { img: CONFIG.SACADIA.statArt?.[talent.stat],
         sub: game.i18n.format('SACADIA.Check.SpecialtyOf', { talent: loc(talent.label), trait: loc(CONFIG.SACADIA.stats[talent.stat]) }),
         parts: checkParts(talent.stat, true, extra), standing });
-      if (level === null) return;
+      if (level === null) return null;
       const fumble = await this.#spendFumble();
-      await this.#postCheck(` + @${talent.stat} + @proficiency${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
-        stat: talent.stat, title: sp.name || loc(talent.label), tag: loc('SACADIA.Check.Specialty'), net: level + (sp.rank ?? 0), fumble, standing,
-        meta: [game.i18n.format('SACADIA.Check.SpecialtyOf', { talent: loc(talent.label), trait: loc(CONFIG.SACADIA.stats[talent.stat]) })],
+      return done(await this.#postCheck(` + @${talent.stat} + @proficiency${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
+        stat: talent.stat, title: sp.name || loc(talent.label), tag: loc('SACADIA.Check.Specialty'), net: level + (sp.rank ?? 0) + moreNet, fumble, standing, flags,
+        meta: [note, game.i18n.format('SACADIA.Check.SpecialtyOf', { talent: loc(talent.label), trait: loc(CONFIG.SACADIA.stats[talent.stat]) })],
         extra: extra.map((p) => ({ label: p.label, value: signed(p.value) })),
-      });
-      return this.#use.consumeRollGrants();
+      }));
     }
+    return null;
   }
 
   /** Abilities' flat bonuses to a talent's checks (`flags.sacadia.talentBonus`: {wilderness: 2}), as roll parts. */
@@ -1209,8 +1229,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * card: the Trait's emblem, the advantage it rolled at, and a labeled chip for each part of the total and each source
    * of standing advantage (`standing`: [{label, n}]).
    * @param {string} tail  the formula after the d20 (" + @power + @proficiency …")
+   * @returns {Promise<Roll>} the roll, evaluated (`flags`: the card's, from the roll)
    */
-  async #postCheck(tail, { stat, title, tag, meta = [], net = 0, proficient = true, spend = null, fumble = 0, extra = [], standing = [] }) {
+  async #postCheck(tail, { stat, title, tag, meta = [], net = 0, proficient = true, spend = null, fumble = 0, extra = [], standing = [], flags = null }) {
     const sys = this.actor.system;
     const rd = this.actor.getRollData();
     const loc = (k) => game.i18n.localize(k);
@@ -1225,8 +1246,10 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     }
     // The advantage shown is what d20FromLevel rolls: the chosen level plus the actor's own Trait sinks.
     const shown = net + (sys.advantage?.trait ?? 0) - (sys.disadvantage?.trait ?? 0);
-    await postRollCard({ actor: this.actor, roll: new Roll(`${this.#use.d20FromLevel(net, 'trait')}${tail}`, rd),
-      ...traitEmblem(stat), title, tag, meta: [...meta, advantageText(shown)], parts });
+    const roll = await new Roll(`${this.#use.d20FromLevel(net, 'trait')}${tail}`, rd).evaluate();
+    await postRollCard({ actor: this.actor, roll, ...traitEmblem(stat), title, tag, meta: [...meta, advantageText(shown)], parts,
+      flags: flags ? flags(roll) : undefined });
+    return roll;
   }
 
   /**
