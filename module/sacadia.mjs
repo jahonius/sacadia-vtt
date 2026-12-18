@@ -26,8 +26,10 @@ import { footGap, moveWindowOpens } from './helpers/move-reactions.mjs';
 import { postRollCard, styleInitiativeMessage } from './helpers/chat-cards.mjs';
 import { migratePicks } from './helpers/legacy-picks.mjs';
 import { TravelLedger, onTravelArrive } from './apps/travel-ledger.mjs';
-import { bindTravelRoll, logTravelRoll, onTravelAsk } from './rules/travel-roles.mjs';
+import { bindTravelRoll, logTravelRoll, onTravelAsk, pruneTravelButtons } from './rules/travel-roles.mjs';
 import { PrepCheck } from './apps/prep-check.mjs';
+import { MapStage } from './apps/map-stage.mjs';
+import { STAGE_TOOL, newMapVersion, onSceneWeather, preloadMapVersions, setMapVersionImage, setWeather, showMapVersion, stageTool } from './rules/map-stage.mjs';
 // Import DataModel classes
 import * as models from './data/_module.mjs';
 // In-Foundry tests: registered only when the Quench module is active.
@@ -77,10 +79,22 @@ Hooks.once('init', function () {
     // `{ formula }` rolls something else ('' for none). `fallFormula(actor, feet)` only says what the book's dice are.
     fall,
     fallFormula,
+    // The map and its weather (GM): `mapStage()` opens the window. `setWeather({ weather, light })` sets the viewed
+    // scene's weather effect ('fog', 'rain', 'rainStorm', 'snow', 'blizzard', 'leaves', '' for none) and its light
+    // ('day', 'dusk', 'night'). `showMapVersion(name)` shows one of the map's kept versions; `newMapVersion(scene, name)`
+    // keeps the map as it stands as another; `setMapVersionImage(id, levelId, path)` gives one another picture.
+    mapStage: () => MapStage.open(),
+    setWeather,
+    showMapVersion,
+    newMapVersion,
+    setMapVersionImage,
   };
   // The Gamemaster's Ask for a Check button, with the tokens' tools.
   Hooks.on('getSceneControlButtons', (controls) => {
-    if (game.user.isGM && controls.tokens?.tools) controls.tokens.tools[ASK_TOOL] = askCheckTool(21);
+    if (game.user.isGM && controls.tokens?.tools) {
+      controls.tokens.tools[ASK_TOOL] = askCheckTool(21);
+      controls.tokens.tools[STAGE_TOOL] = stageTool(22, () => MapStage.open());
+    }
   });
   // City Building (phase 1): the hex layer, the per-hex store and the inspector; off until its world setting is on.
   registerCityBuilding();
@@ -718,7 +732,21 @@ Hooks.on('createChatMessage', (message) => {
   if ((s?.travelRoll || s?.travelFates) && game.users.activeGM === game.user) logTravelRoll(message);
 });
 Hooks.on('updateScene', (scene, changes) => {
-  if (foundry.utils.hasProperty(changes, 'flags.sacadia.travel')) TravelLedger.refresh(scene);
+  if (foundry.utils.hasProperty(changes, 'flags.sacadia.travel')) {
+    TravelLedger.refresh(scene);
+    pruneTravelButtons(scene);
+  }
+  // The map and its weather (rules/map-stage.mjs): a journey's day follows the scene's weather effect; the GM's
+  // window follows the scene.
+  onSceneWeather(scene, changes);
+  MapStage.refresh(scene);
+});
+// A level's picture changed (a map version shown, or given another): the window names it. Opening a map loads the
+// pictures of its other versions, so a swap doesn't wait for them.
+Hooks.on('updateLevel', (level) => MapStage.refresh(level.parent));
+Hooks.on('canvasReady', () => {
+  MapStage.refresh();
+  preloadMapVersions();
 });
 
 // Focus lifetime (helpers/focus.mjs): when an actor's Focus counters change, tear down what hung off any Focus that ended

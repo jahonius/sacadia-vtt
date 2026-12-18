@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { METHODS, HEX_TERRAIN, dailyHexes, dailySupply, hexesThrough, isLaden, pxPerHex, pathLength, pointAt, subpath, terrainModifier } from "../module/helpers/travel.mjs";
+import { METHODS, HEX_TERRAIN, SCENE_WEATHER, WEATHER, dailyHexes, dailySupply, hexesThrough, isLaden, pxPerHex, pathLength, pointAt, sceneWeatherModifier, subpath, terrainModifier } from "../module/helpers/travel.mjs";
 
 test("travel: a day's hexes are the method's speed on that road (p.287)", () => {
   assert.equal(dailyHexes({ method: "foot", road: "offRoad" }), 3);
@@ -70,4 +70,12 @@ test("every hex terrain slows a day by what the book's table says", () => {
   assert.equal(terrainModifier(""), 0);
   assert.equal(terrainModifier("lava"), 0, "a terrain it doesn't know slows nothing");
   assert.equal(terrainModifier("swamp"), -3);
+});
+
+test("sceneWeatherModifier: Foundry's weather effects by the book's table (p.291); a module's own is the GM's to judge", () => {
+  assert.deepEqual(['', 'leaves', 'fog', 'rain', 'rainStorm', 'snow', 'blizzard'].map(sceneWeatherModifier), [0, 0, -1, -1, -2, -2, -3]);
+  assert.equal(sceneWeatherModifier(null), 0);
+  assert.equal(sceneWeatherModifier(undefined), 0);
+  assert.equal(sceneWeatherModifier('acidRain'), null);
+  for (const effect of Object.keys(SCENE_WEATHER)) assert.ok(String(sceneWeatherModifier(effect)) in WEATHER, `${effect}: a weather the ledger lists`);
 });

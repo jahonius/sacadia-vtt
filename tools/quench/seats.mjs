@@ -347,6 +347,55 @@ export async function runSeats({ chromium, openGame }) {
       assert.ok(kept, "it is still in the player's hotbar slot");
     });
 
+    await check("travel roles: the GM asks for the day's checks, the roll opens on the player's own client with the pace on it, the GM's client logs it, and it can't be rolled twice", async () => {
+      // The journey is on the world map, which neither seat is viewing: the ask goes by chat. Only the player's hero is
+      // a player's, so she is the party.
+      const promptsBefore = await P(() => { window.seat.dice.d20 = 13; return window.seat.asked.length; });
+      const asked = await G(async ({ ids, HERO }) => {
+        const world = window.seatCreated.Scene.find((s) => s.flags.sacadia?.travel);
+        const { askTravelRolls } = await import(foundry.utils.getRoute('systems/sacadia/module/rules/travel-roles.mjs'));
+        await world.update({ 'flags.sacadia.travel.pace': 'slow', [`flags.sacadia.travel.roles.${ids.actors[HERO]}`]: { role: 'navigate', talent: 'talent:perception', helps: '' } });
+        const t = Date.now();
+        const card = await askTravelRolls(world);
+        return { t, world: world.id, card: card?.id ?? null, actors: card?.flags.sacadia.travelAsk.actors ?? [], gmAsked: window.seat.asked.length };
+      }, { ids, HERO });
+      assert.deepEqual(asked.actors, [ids.actors[HERO]], 'the ask names the hero who rolls');
+      const p = await P(async ({ ids, HERO, asked, promptsBefore }) => {
+        const { seat } = window;
+        const mine = await seat.until(() => seat.since(asked.t).find((m) => m.flags?.sacadia?.travelRoll?.actor === ids.actors[HERO]), "the player's check to be rolled");
+        const world = game.scenes.get(asked.world);
+        await seat.until(() => world.flags.sacadia.travel.today?.rolls?.[ids.actors[HERO]], "the GM's client to log it");
+        // The card's button for it is gone from the player's log; pressing the roll again by hand logs nothing more.
+        const { rollTravelRole } = await import(foundry.utils.getRoute('systems/sacadia/module/rules/travel-roles.mjs'));
+        const again = await rollTravelRole({ scene: asked.world, day: 1, actor: ids.actors[HERO] });
+        await seat.sleep(400);
+        // (The dice: one, and one more for each level of advantage or disadvantage left: the slow pace's level, one
+        // against it if she is untrained, and her own.)
+        const hero = game.actors.get(ids.actors[HERO]);
+        const levels = 1 + (hero.system.talents.perception.proficient ? 0 : -1) + (hero.system.advantage?.trait ?? 0) - (hero.system.disadvantage?.trait ?? 0);
+        return { author: mine.author?.name, note: /Navigate, day 1/.test(mine.content), pace: /Pace: Slow/.test(mine.content), dice: mine.rolls[0].dice[0].number,
+          expected: 1 + Math.abs(levels),
+          prompts: seat.asked.length - promptsBefore, logged: world.flags.sacadia.travel.today.rolls[ids.actors[HERO]], total: mine.rolls[0].total,
+          again, cards: seat.since(asked.t).filter((m) => m.flags?.sacadia?.travelRoll).length,
+          button: !!document.querySelector(`[data-message-id="${asked.card}"] [data-action="travelRoll"]`) };
+      }, { ids, HERO, asked, promptsBefore });
+      assert.equal(p.author, PLAYER, 'the player rolled it, on their own client');
+      assert.ok(p.note && p.pace, "the card names the role and the day, and the slow pace's advantage (p.291)");
+      assert.equal(p.dice, p.expected, 'the pace is on the dice rolled');
+      assert.ok(p.prompts >= 1, 'the prompt opened for the player');
+      assert.deepEqual(p.logged, { total: p.total, d20: 13, fates: [] }, "logged by the GM's client as rolled");
+      assert.deepEqual([p.again, p.cards, p.button], [null, 1, false], 'once logged it is not rolled again, and its button is gone');
+      const g = await G(async ({ ids, HERO, asked }) => {
+        const world = game.scenes.get(asked.world);
+        const out = { gmPrompts: window.seat.asked.length - asked.gmAsked, logged: world.flags.sacadia.travel.today.rolls[ids.actors[HERO]] };
+        const { deleteKey, replaceWith } = await import(foundry.utils.getRoute('systems/sacadia/module/helpers/update-ops.mjs'));
+        await world.update({ 'flags.sacadia.travel.pace': 'normal', 'flags.sacadia.travel.today.rolls': replaceWith({}), [`flags.sacadia.travel.roles.${ids.actors[HERO]}`]: deleteKey() });
+        return out;
+      }, { ids, HERO, asked });
+      assert.equal(g.gmPrompts, 0, 'the GM was not asked to roll it');
+      assert.deepEqual(g.logged, p.logged);
+    });
+
     await check("in combat, on their turn, the player's own drag is counted and paid for: the GM's client adds the feet and logs the free 5 Foot Adjust, and both seats read it", async () => {
       // The fight the adventure prepared, started as the table starts it: it is the one both trackers show, and the
       // system reads the combat the tracker shows.

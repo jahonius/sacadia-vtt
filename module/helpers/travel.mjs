@@ -32,6 +32,22 @@ export const PACES = {
 
 /** What slows a day (p.292), weather and terrain each. */
 export const WEATHER = { 0: 'SACADIA.Travel.Weather.Clear', '-1': 'SACADIA.Travel.Weather.Rain', '-2': 'SACADIA.Travel.Weather.Snow', '-3': 'SACADIA.Travel.Weather.Blizzard' };
+
+/**
+ * What Foundry's own weather effects (a scene's `weather`) do to a day's travel, by the book's table (p.291): storms,
+ * rain and thick fog −1; snow or heavy rainfall −2; blizzards −3. Clear skies and falling leaves slow nothing.
+ */
+export const SCENE_WEATHER = { '': 0, leaves: 0, fog: -1, rain: -1, rainStorm: -2, snow: -2, blizzard: -3 };
+
+/**
+ * The day's weather modifier for a scene's weather effect, or `null` for one the table doesn't cover (a module's own),
+ * which leaves the day's weather to the GM.
+ * @param {string|null|undefined} effect  the effect's id (`CONFIG.weatherEffects`), '' or nothing for clear skies
+ */
+export function sceneWeatherModifier(effect) {
+  const key = effect ?? '';
+  return Object.hasOwn(SCENE_WEATHER, key) ? SCENE_WEATHER[key] : null;
+}
 export const TERRAIN = { 0: 'SACADIA.Travel.Terrain.Open', '-1': 'SACADIA.Travel.Terrain.Hills', '-2': 'SACADIA.Travel.Terrain.Jungle', '-3': 'SACADIA.Travel.Terrain.Swamp' };
 
 /**

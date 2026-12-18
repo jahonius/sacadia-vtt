@@ -15,6 +15,30 @@ A picture and a grid are enough to play on. Walls, lights and levels can come la
 **Two floors:** a scene can have **Levels**, each with its own walls. *The Breach's* wall top is one, and its GM Guide
 explains the stairs and the jumps.
 
+## Versions of a map
+
+When a map changes in play (a wall comes down, a bridge burns, the inn is wrecked) you can keep each state as a
+**version** and swap between them in a click. Open **Map, Weather and Light** among the Token Controls (the cloud and
+moon) with the map in view.
+
+1. With the map as it first stands, type a name ("The wall whole") and press **Keep as a new version**.
+2. Type the next name ("The wall breached") and keep again. The new version starts as a copy and is now the one on
+   show, marked with an eye. Change it: give it another picture with the picture button on its row, delete the walls
+   that fall, add a rubble tile, move a light.
+3. Press **Show** on the first version to put the map back before the game.
+
+In play, press **Show** on the version you want. Everyone's map changes at once, and the pictures are loaded ahead of
+time so nobody waits for them.
+
+- **A version keeps** each level's pictures, and the walls, lights, sounds and tiles.
+- **What you change on the map belongs to the version on show.** It is kept for that version when you show another,
+  so each one comes back as you left it.
+- **What a swap leaves alone:** tokens stay where they stand. A door that both versions have stays as open or shut
+  as it is. Notes, drawings and regions (zones and traps) belong to no version, and neither do the markers Augur:
+  Nexus places or the days the Travel Ledger marks.
+- **Rename** a version by typing over its name. The bin forgets it; the map on show never changes when you do.
+- **From a macro:** `game.sacadia.showMapVersion('The wall breached')` shows a version by name, for a hotbar button.
+
 ## A trap or a zone
 
 A **Region** is an area of the map that does something. To make one:

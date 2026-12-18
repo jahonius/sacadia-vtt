@@ -191,6 +191,17 @@ export function bindTravelRoll(btn) {
 }
 
 /**
+ * The journey changed (every client): the ask cards' buttons for checks now logged, or for a day gone by, go from
+ * this client's chat log, so nobody presses one that has nothing left to roll.
+ */
+export function pruneTravelButtons(scene) {
+  for (const btn of document.querySelectorAll(`[data-action="travelRoll"][data-scene="${scene.id}"]`)) {
+    const { day, actor } = btn.dataset;
+    if (travelDayOf(scene) !== Number(day) || journey(scene).today?.rolls?.[actor]) btn.remove();
+  }
+}
+
+/**
  * A check's card arrived (the active Gamemaster's client): log it in the journey. The first check logged for a hero
  * stands (the ledger clears it to roll again); a card for another day, or from someone who doesn't own the hero, is
  * ignored.

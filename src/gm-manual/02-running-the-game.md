@@ -108,6 +108,23 @@ Importing again replaces them with fresh copies.
   modules, it adds the Tianqi and Ager's Demons, their people and cities, and a quest: who holds and rules each
   city, the Tianqi's three orders, and their war with Ager.
 
+## Weather and light
+
+**Map, Weather and Light** among the Token Controls (the cloud and moon) sets the scene's weather and its light in a
+click each: clear skies, fog, rain, a rain storm, snow, a blizzard or falling leaves, and day, dusk or night. These
+are Foundry's own weather effect and Darkness Level, the same ones as in the scene's settings, so every player sees
+the change at once. From a macro: `game.sacadia.setWeather({ weather: 'fog', light: 'night' })`.
+
+- **Night** is full darkness. On a map with token vision, heroes then see only by their lights and their own sight,
+  so light the map or use **Dusk**.
+- **On a scene with a journey,** the Travel Ledger takes the day's weather from the effect on show (p.291): fog or
+  rain slows the day by 1, a rain storm or snow by 2, a blizzard by 3. That holds whoever sets it: this window, the
+  scene's settings, or a calendar or weather module that sets the scene's weather effect. You can still change the
+  day's weather in the ledger afterwards.
+- The weather and the dark change no rolls. What fog and night do in a fight is yours to rule.
+
+The same window keeps **versions of a map** to swap between in play (see *Maps, Traps and Zones*).
+
 ## Travel
 
 The **Travel Ledger** runs Sacadia's travel rules (pp.283–297) a day at a time, on the scene the party travels.
@@ -117,7 +134,8 @@ Open it from a macro with `game.sacadia.travelLedger()` (The Breach has a **Trav
   destination, how they travel, their pace, and their food and water.
 - **Each day:** pick the road, the weather and the terrain, and the travel Check DC, then **Travel Day**. It
   works out the hexes and the supply eaten, moves the party along the route, and posts the day to chat. The
-  world's clock moves on a day, for anything that keeps time by it (a calendar module, say).
+  world's clock moves on a day, for anything that keeps time by it (a calendar module, say). The day's weather
+  follows the scene's weather effect when that changes (see Weather and light, above).
 - **Terrain from the map:** you can paint the terrain onto the map once instead of choosing it each day. Turn on
   **City Building** in the system's settings, open its control in the scene tools and take the **Paint** tool (the
   bucket). In its palette choose **Terrain** and Hills, Forest, Jungle, Mountains or Swamp, then click a hex or drag
