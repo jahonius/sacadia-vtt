@@ -121,6 +121,10 @@ the change at once. From a macro: `game.sacadia.setWeather({ weather: 'fog', lig
   rain slows the day by 1, a rain storm or snow by 2, a blizzard by 3. That holds whoever sets it: this window, the
   scene's settings, or a calendar or weather module that sets the scene's weather effect. You can still change the
   day's weather in the ledger afterwards.
+- **With the Calendaria module,** the day also follows Calendaria's weather for that scene: a drizzle, mist or wind
+  slows nothing; fog, rain, hail or a sandstorm slows the day by 1; snow, sleet or a heavy storm by 2; a blizzard by
+  3. The ledger says where the day's weather came from ("Calendaria: Rain"). Whichever changes last, the calendar or
+  the scene's effect, stands. A weather you pick in the ledger stands until the calendar's own weather changes.
 - The weather and the dark change no rolls. What fog and night do in a fight is yours to rule.
 
 The same window keeps **versions of a map** to swap between in play (see *Maps, Traps and Zones*).

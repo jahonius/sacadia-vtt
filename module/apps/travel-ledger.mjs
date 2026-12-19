@@ -54,7 +54,9 @@ const DEFAULTS = {
   // The party's roles ({ <actor>: { role, talent, helps } }), the fire keepers' Fire Points, and Forage's days running.
   roles: {}, firePoints: {}, forageStreak: 0,
   // `rolls`: the day's logged checks ({ <actor>: { total, d20, fates } }); `notes`: its Role Notes (see resolveRoles).
-  today: { road: 'dirtRoad', weather: 0, terrain: 0, difficulty: 'easy', note: '', rolls: {}, notes: { supply: false, hands: {}, fire: {}, fate: null } },
+  // `weatherFrom`: where the day's weather came from, when not from this form; `calendarSeen`: the calendar's weather the
+  // journey last took (rules/map-stage.mjs followCalendarWeather).
+  today: { road: 'dirtRoad', weather: 0, weatherFrom: '', calendarSeen: '', terrain: 0, difficulty: 'easy', note: '', rolls: {}, notes: { supply: false, hands: {}, fire: {}, fate: null } },
   travelled: 0, log: [],
 };
 const NO_NOTES = () => ({ supply: false, hands: {}, fire: {}, fate: null });
@@ -277,6 +279,8 @@ export class TravelLedger extends HandlebarsApplicationMixin(ApplicationV2) {
     // isn't being read. What isn't there is kept.
     if (form.elements.readTerrain) patch.readTerrain = !!data.readTerrain;
     if (form.elements['today.terrain']) patch.today.terrain = Number(data.today?.terrain) || 0;
+    // The weather chosen by hand is nobody else's any more (the scene's or the calendar's: rules/map-stage.mjs).
+    if (patch.today.weather !== (Number(this.state.today.weather) || 0)) patch.today.weatherFrom = '';
     // A different route starts the journey over (the log stays, for the record, until Start Over).
     if (patch.routeId !== this.state.routeId) patch.travelled = 0;
     const update = { [ROOT]: patch, ...this.#rolesUpdate(form, data) };

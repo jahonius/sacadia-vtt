@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { roadList, roadsOf, cleanRoad, roadCourse, roadCourses, crosses, dashes } from "../module/helpers/hex-roads.mjs";
+import { roadList, roadsOf, cleanRoad, roadCourse, roadCourses, crosses, dashes, bendAt, smoothPath, BEND_SNAP } from "../module/helpers/hex-roads.mjs";
 
 // A square-ish test grid: the line through the stops steps one cell at a time, columns first.
 const pathOf = (stops) => {
@@ -71,4 +71,66 @@ test("hex roads: dashes run on across corners, a set length with gaps between", 
   assert.deepEqual(bent[0], [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 4 }]);
   assert.deepEqual(bent[1], [{ x: 6, y: 9 }, { x: 6, y: 10 }]);
   assert.deepEqual(dashes([{ x: 0, y: 0 }], 10, 5), [], "a single point draws nothing");
+});
+
+test("hex roads: a waypoint sits where it was put in its hex, tidied; near the middle is the middle", () => {
+  assert.deepEqual(bendAt(0.31234, -0.2), [0.312, -0.2]);
+  assert.deepEqual(bendAt(0.9, -3), [0.5, -0.5], "never outside the hex");
+  assert.deepEqual(bendAt(0.03, 0.03), [0, 0], "close enough to the middle");
+  assert.deepEqual(bendAt(BEND_SNAP, 0), [BEND_SNAP, 0]);
+  assert.deepEqual(bendAt(undefined, "x"), [0, 0]);
+});
+
+test("hex roads: a road keeps where its waypoints sit, one for each, and nothing when they are all in the middle", () => {
+  const m = map();
+  assert.deepEqual(cleanRoad(m, { from: "mine", to: "city", via: ["hm", "hw"], at: [[0.2, -0.1], [0.01, 0]] }),
+    { from: "mine", to: "city", via: ["hm", "hw"], at: [[0.2, -0.1], [0, 0]] });
+  assert.deepEqual(cleanRoad(m, { from: "mine", to: "city", via: ["hw"], at: [[0.02, 0.01]] }), { from: "mine", to: "city", via: ["hw"] });
+  assert.deepEqual(cleanRoad(m, { from: "mine", to: "city", via: ["hm", "hw"], at: [[0.3, 0.3]] }).at, [[0.3, 0.3], [0, 0]], "one short: the rest in the middle");
+  m.roads.r4 = { from: "mine", to: "city", via: ["hm", "hw"], at: [[0.2, -0.1], [0, 0.25]] };
+  const listed = roadList(m).find((r) => r.id === "r4");
+  assert.deepEqual(listed.at, [[0.2, -0.1], [0, 0.25]]);
+  listed.at[0][0] = 9;
+  assert.equal(m.roads.r4.at[0][0], 0.2, "a copy");
+  assert.equal("at" in roadList(m)[0], false, "an old road has none");
+});
+
+test("hex roads: a course's stops say where they sit, each its own, also when a waypoint before them has no cell", () => {
+  const m = map();
+  m.hexes.hx = { i: 1, j: 1, base: {}, pins: {} };
+  m.ids["1_1"] = "hx";
+  m.roads.r4 = { from: "mine", to: "city", via: ["hx", "hm", "hw"], at: [[0.4, 0.4], [0, 0], [0, 0.25]] };
+  const road = () => roadList(m).find((r) => r.id === "r4");
+  assert.deepEqual(roadCourse(m, road(), pathOf).stops, [{ id: "ha", i: 0, j: 0 }, { id: "hx", i: 1, j: 1, at: [0.4, 0.4] }, { id: "hm", i: 0, j: 2 },
+    { id: "hw", i: 2, j: 2, at: [0, 0.25] }, { id: "hb", i: 0, j: 4 }]);
+  m.hexes.hx = { i: null, j: null, base: {}, pins: {} };
+  assert.deepEqual(roadCourse(m, road(), pathOf).stops.slice(1, -1), [{ id: "hm", i: 0, j: 2 }, { id: "hw", i: 2, j: 2, at: [0, 0.25] }]);
+});
+
+test("hex roads: the curve passes through every point, turns without corners, and two points stay a straight line", () => {
+  const line = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+  assert.deepEqual(smoothPath(line), line);
+  assert.deepEqual(smoothPath([{ x: 5, y: 5 }]), [{ x: 5, y: 5 }]);
+  // A right angle, with one leg twice the other.
+  const corner = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 200 }];
+  const curve = smoothPath(corner, 8);
+  assert.deepEqual(curve[0], corner[0]);
+  assert.deepEqual(curve.at(-1), corner[2]);
+  for (const p of corner) assert.ok(curve.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-9), `through ${p.x},${p.y}`);
+  const turns = [];
+  for (let k = 2; k < curve.length; k++) {
+    const a = Math.atan2(curve[k - 1].y - curve[k - 2].y, curve[k - 1].x - curve[k - 2].x);
+    const b = Math.atan2(curve[k].y - curve[k - 1].y, curve[k].x - curve[k - 1].x);
+    turns.push(Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))));
+  }
+  assert.ok(Math.max(...turns) < Math.PI / 8, `no corner sharper than a gentle turn (${(Math.max(...turns) * 180 / Math.PI).toFixed(1)}°)`);
+  assert.ok(curve.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  assert.ok(curve.every((p) => p.x > -30 && p.x < 130 && p.y > -30 && p.y < 230), "it doesn't swing wide of its points");
+  // The same point twice running is one point.
+  const doubled = smoothPath([corner[0], corner[1], corner[1], corner[2]], 8);
+  assert.ok(doubled.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  assert.equal(doubled.length, curve.length);
+  // Finer pieces for a finer step; dashes run along it.
+  assert.ok(smoothPath(corner, 4).length > curve.length);
+  assert.ok(dashes(curve, 14, 10).length > 8);
 });

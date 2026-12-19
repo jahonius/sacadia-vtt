@@ -29,7 +29,7 @@ import { TravelLedger, onTravelArrive } from './apps/travel-ledger.mjs';
 import { bindTravelRoll, logTravelRoll, onTravelAsk, pruneTravelButtons } from './rules/travel-roles.mjs';
 import { PrepCheck } from './apps/prep-check.mjs';
 import { MapStage } from './apps/map-stage.mjs';
-import { STAGE_TOOL, newMapVersion, onSceneWeather, preloadMapVersions, setMapVersionImage, setWeather, showMapVersion, stageTool } from './rules/map-stage.mjs';
+import { STAGE_TOOL, followCalendarWeather, newMapVersion, onSceneWeather, preloadMapVersions, setMapVersionImage, setWeather, showMapVersion, stageTool } from './rules/map-stage.mjs';
 // Import DataModel classes
 import * as models from './data/_module.mjs';
 // In-Foundry tests: registered only when the Quench module is active.
@@ -744,6 +744,10 @@ Hooks.on('updateScene', (scene, changes) => {
 // A level's picture changed (a map version shown, or given another): the window names it. Opening a map loads the
 // pictures of its other versions, so a swap doesn't wait for them.
 Hooks.on('updateLevel', (level) => MapStage.refresh(level.parent));
+// Calendaria's weather (rules/map-stage.mjs): a journey's day follows it, when it changes and once the calendar is up.
+const calendarWeather = () => followCalendarWeather().catch((err) => console.error('Sacadia | calendar weather', err));
+Hooks.on('calendaria.weatherChange', calendarWeather);
+Hooks.on('calendaria.ready', calendarWeather);
 Hooks.on('canvasReady', () => {
   MapStage.refresh();
   preloadMapVersions();

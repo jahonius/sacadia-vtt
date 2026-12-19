@@ -41,7 +41,8 @@
       <label>{{localize 'SACADIA.Travel.Road.Label'}}
         <select name="today.road">{{selectOptions roads selected=st.today.road}}</select></label>
       <label>{{localize 'SACADIA.Travel.Weather.Label'}}
-        <select name="today.weather">{{selectOptions weather selected=st.today.weather}}</select></label>
+        <select name="today.weather">{{selectOptions weather selected=st.today.weather}}</select>
+        {{#if st.today.weatherFrom}}<small class="tl-from" data-tooltip="{{localize 'SACADIA.Travel.WeatherFromHint'}}"><i class="fa-solid fa-cloud-sun"></i> {{st.today.weatherFrom}}</small>{{/if}}</label>
       {{#if terrainRead}}
       <label>{{localize 'SACADIA.Travel.Terrain.Label'}}
         <span class="tl-read">{{#if terrainRead.crossed}}{{terrainRead.crossed}}{{/if}}{{#if terrainRead.stopped}}{{#if terrainRead.crossed}}; {{/if}}<b class="warn">{{terrainRead.stopped}}</b>{{/if}}</span></label>

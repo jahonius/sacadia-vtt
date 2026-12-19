@@ -16,7 +16,7 @@ import { territories, offsetKey } from '../../helpers/hexmap.mjs';
 import { buildingList, buildingSlots, buildingType } from '../../helpers/hex-buildings.mjs';
 import { makeRoom, mapStats } from '../../helpers/hex-stats.mjs';
 import { cityStats } from '../../helpers/hex-cities.mjs';
-import { dashes } from '../../helpers/hex-roads.mjs';
+import { bendAt, dashes, smoothPath } from '../../helpers/hex-roads.mjs';
 import { townshipList, townshipStats } from '../../helpers/hex-townships.mjs';
 import { addRoad, changeTownshipHexes, hasHexMap, hexGridOf, hexIdAt, hexMapOf, mapContextOf, paintHexes, roadCoursesOf } from './store.mjs';
 import { HexPaint } from './hex-paint.mjs';
@@ -33,7 +33,17 @@ const SELECTED = { width: 4, color: 0xd4a53c, alpha: 1 };
 const TERRITORY = { fill: 0.42, band: 8, bandAlpha: 0.95, line: 2.5, lineColor: 0x14100a, lineAlpha: 0.9 };
 const BUILDING = { backdrop: 0x1a1208, backdropAlpha: 0.8, ring: 0xd4a53c, hiddenAlpha: 0.45, unknownIcon: 'icons/svg/hazard.svg' };
 /** Roads: dark dashes on a pale halo, in a hex of 100px (they scale with the grid). The road being laid is gold. */
-const ROAD = { width: 4, halo: 8, color: 0x3a2412, haloColor: 0xf2e6c9, haloAlpha: 0.6, dash: 14, gap: 10, hiddenAlpha: 0.45 };
+const ROAD = { width: 4, halo: 8, color: 0x3a2412, haloColor: 0xf2e6c9, haloAlpha: 0.6, dash: 14, gap: 10, hiddenAlpha: 0.45, step: 8 };
+
+/** How much bigger than in a 100px hex the roads are drawn on a grid. */
+const roadScale = (grid) => Math.min(grid.sizeX, grid.sizeY) / 100;
+
+/** Where a road's waypoint is drawn: its hex's middle, moved by where in the hex it sits (`at`, parts of the hex's size). */
+function bendPoint(grid, stop) {
+  const c = grid.getCenterPoint(stop);
+  const [dx, dy] = stop.at ?? [0, 0];
+  return { x: c.x + dx * grid.sizeX, y: c.y + dy * grid.sizeY };
+}
 const DRAFT = { color: 0xd4a53c, alpha: 0.95, cell: { width: 3, color: 0xd4a53c, alpha: 0.8 } };
 /** The paint tool: the brush's property on each hex (a choice in its color, a number deeper the higher it is), and the stroke being dragged. */
 const PAINT = { color: 0xd4a53c, choice: 0.5, low: 0.15, high: 0.65, stroke: { color: 0xffffff, alpha: 0.35 } };
@@ -144,10 +154,10 @@ export function buildingView(scene, user = game.user) {
 
 /**
  * What a user sees of the scene's roads: each between two buildings they see (so a road to a hidden building is the GM's
- * only, and dimmed), as the points it's drawn through (its ends' symbols and its waypoints' centres) and the cells it
- * crosses.
+ * only, and dimmed), as the points it passes through (its ends' symbols, and its waypoints where they sit in their
+ * hexes), the curve drawn through those points, and the cells it crosses.
  * @param {object[]} [buildings]  The buildings as buildingView gives them to this user, if already at hand.
- * @returns {Array<{id: string, from: string, to: string, hidden: boolean, points: Array<{x, y}>, cells: Array<{i, j}>}>}
+ * @returns {Array<{id: string, from: string, to: string, hidden: boolean, points: Array<{x, y}>, curve: Array<{x, y}>, cells: Array<{i, j}>}>}
  */
 export function roadView(scene, user = game.user, buildings = buildingView(scene, user)) {
   const grid = hexGridOf(scene);
@@ -156,9 +166,10 @@ export function roadView(scene, user = game.user, buildings = buildingView(scene
   for (const course of roadCoursesOf(scene)) {
     const [a, b] = [at.get(course.from), at.get(course.to)];
     if (!a || !b) continue;
-    const via = course.stops.slice(1, -1).map((s) => { const c = grid.getCenterPoint(s); return { x: c.x, y: c.y }; });
+    const via = course.stops.slice(1, -1).map((s) => bendPoint(grid, s));
+    const points = [{ x: a.x, y: a.y }, ...via, { x: b.x, y: b.y }];
     out.push({ id: course.id, from: course.from, to: course.to, hidden: a.hidden || b.hidden,
-      points: [{ x: a.x, y: a.y }, ...via, { x: b.x, y: b.y }], cells: course.cells });
+      points, curve: smoothPath(points, ROAD.step * roadScale(grid)), cells: course.cells });
   }
   return out;
 }
@@ -213,7 +224,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   /**
    * The road the GM is laying with the road tool: the building it starts at, the cells clicked for it to pass through,
    * and where the pointer is. Null when none is.
-   * @type {{from: string, via: Array<{i, j}>, pointer: {x, y}}|null}
+   * @type {{from: string, via: Array<{i, j, at?: [number, number]}>, pointer: {x, y}}|null}
    */
   roadDraft = null;
 
@@ -360,7 +371,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
   }
 
   /** How much bigger than in a 100px hex the roads are drawn on this grid. */
-  static #scale(grid) { return Math.min(grid.sizeX, grid.sizeY) / 100; }
+  static #scale(grid) { return roadScale(grid); }
 
   /**
    * The paint tool's view: each hex filled by the base value it holds of the brush's property (a choice in its color, a
@@ -394,7 +405,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
         const alpha = r.hidden ? ROAD.hiddenAlpha : 1;
         g.lineStyle(halo ? { ...line, width: ROAD.halo * k, color: ROAD.haloColor, alpha: ROAD.haloAlpha * alpha }
           : { ...line, width: ROAD.width * k, color: ROAD.color, alpha });
-        drawDashes(g, r.points, ROAD.dash * k, ROAD.gap * k);
+        drawDashes(g, r.curve, ROAD.dash * k, ROAD.gap * k);
       }
     }
   }
@@ -436,7 +447,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     }
   }
 
-  /** The road being laid: from its building through the cells clicked so far to the pointer, those cells outlined. */
+  /** The road being laid: from its building through the points clicked so far to the pointer, as the curve it will be, their cells outlined. */
   #drawDraft() {
     const g = this.#draft;
     if (!g || g.destroyed) return;
@@ -448,9 +459,9 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     const k = HexLayer.#scale(grid);
     g.lineStyle(DRAFT.cell);
     for (const o of d.via) g.drawPolygon(flat(grid.getVertices(o)));
-    const points = [{ x: start.x, y: start.y }, ...d.via.map((o) => grid.getCenterPoint(o)), d.pointer];
+    const points = [{ x: start.x, y: start.y }, ...d.via.map((o) => bendPoint(grid, o)), d.pointer];
     g.lineStyle({ width: ROAD.width * k, color: DRAFT.color, alpha: DRAFT.alpha, cap: PIXI.LINE_CAP.ROUND, join: PIXI.LINE_JOIN.ROUND });
-    drawDashes(g, points, ROAD.dash * k, ROAD.gap * k);
+    drawDashes(g, smoothPath(points, ROAD.step * k), ROAD.dash * k, ROAD.gap * k);
   }
 
   /**
@@ -527,11 +538,16 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
 
   /**
    * A click with the road tool, at a point on the canvas. With no road being laid, a click on a building starts one there.
-   * Then a click on another building finishes the road there (and records it), and a click anywhere else adds that hex
-   * for the road to pass through (a click on its own building does nothing).
+   * Then a click on another building finishes the road there (and records it), and a click anywhere else is a point for
+   * the road to pass through: the hex it is in, and where in that hex it is, so the road bends where it was clicked (a
+   * click on its own building does nothing). A click near a hex's middle is the middle, and so is any click with
+   * `centre` (Shift held).
+   * @param {{x: number, y: number}} point
+   * @param {object} [options]
+   * @param {boolean} [options.centre=false]  Pass through the middle of the hex, wherever in it the click was.
    * @returns {Promise<string|null>}  The new road's id when the click finished one.
    */
-  async roadClick(point) {
+  async roadClick(point, { centre = false } = {}) {
     if (!game.user.isGM || !canvas.scene) return null;
     const building = this.buildingAt(point);
     const draft = this.roadDraft;
@@ -556,8 +572,15 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
       }
     }
     const offset = this.offsetAt(point);
+    const grid = hexGridOf(canvas.scene);
+    const middle = grid.getCenterPoint(offset);
+    const at = centre ? [0, 0] : bendAt((point.x - middle.x) / grid.sizeX, (point.y - middle.y) / grid.sizeY);
     const last = draft.via.at(-1);
-    if (!last || last.i !== offset.i || last.j !== offset.j) draft.via.push(offset);
+    const [lx, ly] = last?.at ?? [0, 0];
+    // The same spot twice is one point; another spot in the same hex is another bend.
+    if (!last || last.i !== offset.i || last.j !== offset.j || lx !== at[0] || ly !== at[1]) {
+      draft.via.push(at[0] || at[1] ? { i: offset.i, j: offset.j, at } : offset);
+    }
     draft.pointer = { x: point.x, y: point.y };
     this.#drawDraft();
     return null;
@@ -701,7 +724,7 @@ export class HexLayer extends foundry.canvas.layers.InteractionLayer {
     if (!game.user.isGM) return;
     const point = event.getLocalPosition(canvas.stage);
     const tool = ui.controls.tool?.name;
-    if (tool === 'road') this.roadClick(point);
+    if (tool === 'road') this.roadClick(point, { centre: !!event.shiftKey });
     else if (tool === 'township') this.paintClick(point).catch((err) => ui.notifications.error(err.message));
     else if (tool === 'paint') this.paintCells([this.offsetAt(point)]).catch((err) => ui.notifications.error(err.message));
     else this.select(this.offsetAt(point));

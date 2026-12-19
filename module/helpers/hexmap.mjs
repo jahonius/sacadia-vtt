@@ -8,7 +8,7 @@
  *     the hex's stats on the map)
  *   grid:  { size, columns, even }  only when the scene's own grid isn't hexagonal (the overlay is then a grid of its own)
  *   buildings: { buildingId: { hex: hexId, type, name, hidden } }  (phase 3: helpers/hex-buildings.mjs)
- *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …] } }  (phase 4: helpers/hex-roads.mjs)
+ *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …], at?: [[dx, dy], …] } }  (phase 4: helpers/hex-roads.mjs)
  *   townships: { townshipId: { name, faction, hexes: [hexId, …], base, pins } }  (phase 6: helpers/hex-townships.mjs)
  * A hex's data keys on its minted id, never on its offset, so a re-sized or re-gridded map re-places the hexes
  * (remapHexes) without orphaning their data. A hex left without a cell keeps its data, with `i` and `j` null.

@@ -295,15 +295,16 @@ export async function removeBuilding(scene, id) {
 
 /**
  * Lay a road from one building to another (their ids), through the hexes in the cells given as waypoints (placing those
- * that have no record yet, in the same update). Returns the road's id.
- * @param {{from: string, to: string, via?: Array<{i: number, j: number}>}} road
+ * that have no record yet, in the same update). A waypoint may say where in its hex the road passes (`at`: how far
+ * from the middle, as a part of the hex's width and height); without it, through the middle. Returns the road's id.
+ * @param {{from: string, to: string, via?: Array<{i: number, j: number, at?: [number, number]}>}} road
  */
 export async function addRoad(scene, { from, to, via = [] }) {
   assertGM();
   const update = {};
   const place = placing(hexMapOf(scene), update);
   const viaIds = via.map(place.idOf);
-  const road = cleanRoad(place.map(), { from, to, via: viaIds });
+  const road = cleanRoad(place.map(), { from, to, via: viaIds, at: via.map((v) => v.at ?? [0, 0]) });
   const id = foundry.utils.randomID();
   update[`${ROOT}.roads.${id}`] = road;
   await scene.update(update);

@@ -117,6 +117,20 @@ export async function scrollingTextDone(timeout = 4000) {
 }
 
 /** Wait for the GM's handling of every card posted since `since` to finish (resolutions and their hooks). */
+/**
+ * View a scene and wait until the canvas has drawn it. A fresh world draws a starter scene of Foundry's own soon after it
+ * loads, and `Scene#view` does nothing while a draw is under way: so ask again whenever the canvas is idle on another.
+ */
+export async function viewScene(scene, { timeout = 45000, what = 'the canvas' } = {}) {
+  await scene.view();
+  const t0 = Date.now();
+  while (!(canvas.ready && !canvas.loading && canvas.scene?.id === scene.id)) {
+    if (Date.now() - t0 > timeout) throw new Error(`timed out waiting for ${what}`);
+    if (canvas.ready && !canvas.loading && canvas.scene?.id !== scene.id) await scene.view();
+    await sleep(200);
+  }
+}
+
 export async function settle(since) {
   await until(() => game.messages.contents.every((m) => (m.timestamp ?? 0) < since || !m.flags?.sacadia || m.flags.sacadia.handled
     || !Object.keys(m.flags.sacadia).some((k) => ['attack', 'grant', 'resist', 'tempHp', 'onUse', 'zone', 'heal', 'deltasOn', 'gainOn', 'pendingOn',

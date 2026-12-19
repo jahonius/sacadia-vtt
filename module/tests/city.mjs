@@ -14,7 +14,7 @@
  * turned on and off with the button, and hidden from players hex by hex. Everything it makes is deleted afterwards, its organizations and Locations too, and the setting is
  * put back as it was.
  */
-import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
+import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer, viewScene } from './support.mjs';
 
 /** Save a screenshot when the runner was started with QUENCH_SCREENSHOTS (the Quench window tucked away meanwhile). */
 async function shot(name) {
@@ -58,9 +58,10 @@ export function registerCity(quench) {
         scene = fx.track(await Scene.create({ name: `${PREFIX} Hex Map`, width: 1200, height: 1000,
           grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
         await scrollingTextDone();
-        await scene.view();
-        // A fresh world's first scene can take a while to draw (its shaders compile first).
-        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 45000, what: 'the canvas' });
+        // A fresh world's first scene can take a while to draw (its shaders compile first), and Foundry's own starter scene
+        // may be drawing when this asks.
+        await viewScene(scene);
+        await until(() => layer(), { what: 'the hex layer' });
       });
       after(async () => {
         await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
@@ -707,6 +708,68 @@ export function registerCity(quench) {
           await canvas.pan({ x: (c.x + m.x) / 2, y: (c.y + centre(W).y) / 2, scale: 1.2 });
           await shot('city-roads');
         }
+      });
+
+      it('a road bends where it is clicked: through that very spot in its hex, drawn as a curve; with Shift, through the middle of the hex', async () => {
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'road' });
+        await until(() => ui.controls.tool?.name === 'road', { what: 'the road tool' });
+        const [a, w, b] = [A, W, B].map(centre);
+        await canvas.pan({ x: (a.x + b.x) / 2, y: (a.y + w.y) / 2, scale: 1 });
+        await sleep(300);
+        const size = { x: canvas.grid.sizeX, y: canvas.grid.sizeY };
+        const V = { i: 5, j: 6 };
+        const off = (o, dx, dy) => ({ x: centre(o).x + dx * size.x, y: centre(o).y + dy * size.y });
+        // Two bends in the one hex, the road running on through it (in at its upper left, out at its lower right), and a third
+        // click off the middle of the next hex.
+        const [first, second, third] = [off(W, -0.2, -0.15), off(W, 0.25, 0.1), off(V, 0.2, 0.2)];
+        for (const [spot, o] of [[first, W], [second, W], [third, V]]) assert.isTrue(same(layer().offsetAt(spot), o), 'the spot is in its hex');
+        try {
+          await click({ x: drawnBuilding(city).x, y: drawnBuilding(city).y });
+          await click(first);
+          await click(second);
+          const via = layer().roadDraft.via;
+          assert.equal(via.length, 2, 'two bends in the one hex');
+          assert.isTrue(same(via[0], W) && same(via[1], W));
+          assert.approximately(via[0].at[0], -0.2, 0.03, 'where in the hex it was clicked, as a part of the hex');
+          assert.approximately(via[0].at[1], -0.15, 0.03);
+          // With Shift held (as the tool passes it on): the middle of the hex, wherever in it the click was.
+          await layer().roadClick(third, { centre: true });
+          assert.deepEqual(layer().roadDraft.via[2], V);
+          await click({ x: drawnBuilding(mine).x, y: drawnBuilding(mine).y });
+          const curved = await until(() => roads().find((x) => x.id !== road.id), { what: 'the second road' });
+          assert.deepEqual(curved.via, [hexId(W), hexId(W), hexId(V)], 'the hexes it passes through, for the rules');
+          assert.equal(curved.at.length, 3, 'and where in each');
+          assert.deepEqual(curved.at[2], [0, 0]);
+          const r = await until(() => drawnRoad(curved.id), { what: 'it on the map' });
+          for (const [k, spot] of [[1, first], [2, second]]) {
+            assert.approximately(r.points[k].x, spot.x, 3, 'through the very spot');
+            assert.approximately(r.points[k].y, spot.y, 3);
+          }
+          assert.deepEqual(r.points[3], centre(V));
+          // The curve: through every one of its points, in many more pieces, and never as sharp as the corners between them.
+          for (const pt of r.points) assert.isTrue(r.curve.some((q) => Math.hypot(q.x - pt.x, q.y - pt.y) < 0.01), 'the curve passes through the point');
+          const sharpest = (line) => {
+            let most = 0;
+            for (let k = 2; k < line.length; k++) {
+              const t0 = Math.atan2(line[k - 1].y - line[k - 2].y, line[k - 1].x - line[k - 2].x);
+              const t1 = Math.atan2(line[k].y - line[k - 1].y, line[k].x - line[k - 1].x);
+              most = Math.max(most, Math.abs(Math.atan2(Math.sin(t1 - t0), Math.cos(t1 - t0))));
+            }
+            return most;
+          };
+          assert.isAbove(r.curve.length, r.points.length * 4);
+          assert.isBelow(sharpest(r.curve), sharpest(r.points) / 2, 'no corners');
+          assert.isAbove(drawnRoad(road.id).curve.length, 3, 'the road through the middle of its hex is a curve too');
+          const course = api().roadCourses(scene).find((x) => x.id === curved.id);
+          assert.isTrue(course.cells.some((x) => same(x, W)) && course.cells.some((x) => same(x, V)), 'its course is the hexes, as before');
+          if (window.__quenchScreenshot) await shot('city-roads-curved');
+        } finally {
+          // Whatever happened above, the road being laid and the new road go, so the tests after this one start from one road.
+          layer().cancelRoad();
+          for (const x of roads().filter((x) => x.id !== road?.id)) await api().removeRoad(x.id, scene);
+        }
+        await until(() => roads().length === 1 && !layer().drawnRoads.some((x) => x.id !== road?.id), { what: 'it to go again' });
+        assert.deepEqual(errors.errors, []);
       });
 
       it('a rule sees the roads, with the cells each crosses', async () => {

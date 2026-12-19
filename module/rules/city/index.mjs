@@ -249,6 +249,7 @@ export function registerCityBuilding() {
     /** Each road's course on the current grid: the hexes it stops at and every cell it crosses (as the rules see them). */
     roadCourses: (scene = canvas.scene) => roadCoursesOf(scene),
     /** Lay a road from one building to another (their ids) through the hexes in the cells given. Returns its id. */
+    // (A waypoint is a cell `{ i, j }`; with `at: [dx, dy]`, where in the hex the road passes: parts of its width and height from the middle.)
     addRoad: (from, to, via = [], scene = canvas.scene) => addRoad(scene, { from, to, via }),
     removeRoad: (id, scene = canvas.scene) => removeRoad(scene, id),
     /** What a user sees of the roads (one to a hidden building for the GM only), the points each is drawn through. */

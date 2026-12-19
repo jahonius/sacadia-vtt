@@ -1354,7 +1354,7 @@
       "ChooseTownship": "Which township?",
       "NexusTownship": "{name} on the map: {stats}",
       "NexusTownships": "Townships on the map: {names}",
-      "RoadTool": "Lay a road: click a building, then the hexes it passes through, then the building it goes to (right-click or Escape to stop)",
+      "RoadTool": "Lay a road: click a building, then the points it passes through, then the building it goes to. It curves through where you click; hold Shift for the middle of a hex (right-click or Escape to stop)",
       "RoadStart": "A road starts at a building: click one.",
       "Roads": "Roads through this hex",
       "NoRoads": "No roads cross this hex.",
@@ -1516,6 +1516,9 @@
       "Road": { "Label": "Road", "OffRoad": "Off roads", "DirtRoad": "Dirt road", "StoneRoad": "Stone road" },
       "Pace": { "Label": "Pace", "Slow": "Slow", "Normal": "Normal", "Fast": "Pushing it" },
       "Weather": { "Label": "Weather", "Clear": "Clear", "Rain": "Storms, rain or fog", "Snow": "Snow or heavy rain", "Blizzard": "Blizzard" },
+      "WeatherFrom": "{source}: {weather}",
+      "WeatherScene": "The scene",
+      "WeatherFromHint": "The day's weather was taken from the scene's weather effect or from the calendar's weather. Choose another here and yours stands until that changes again.",
       "Terrain": { "Label": "Terrain", "Open": "Open", "Hills": "Hills or forest", "Jungle": "Jungle or mountain pass", "Swamp": "Swamp" },
       "Role": { "Navigate": "Navigate", "Observe": "Observe", "Scout": "Scout", "Divine": "Divine Fates", "Forage": "Forage", "Maps": "Make Maps", "Lead": "Lead", "Help": "Help", "Fire": "Prep the Fire" },
       "Roles": {

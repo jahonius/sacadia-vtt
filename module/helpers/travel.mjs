@@ -48,6 +48,26 @@ export function sceneWeatherModifier(effect) {
   const key = effect ?? '';
   return Object.hasOwn(SCENE_WEATHER, key) ? SCENE_WEATHER[key] : null;
 }
+
+/**
+ * What a calendar module's weather does to a day's travel, by the same table (p.291). It reads what the weather is,
+ * not what it is called, so a weather the GM made up counts too: Calendaria's weather has `precipitation` (`type`:
+ * rain, drizzle, snow, sleet, hail; `intensity` 0 to 1), `wind.speed` (0 to 5) and its preset's `id`.
+ * A blizzard is −3 (snow at its heaviest). Snow or sleet, or anything else falling hard, is −2. Steady rain or hail,
+ * a storm's wind, and fog are −1. A drizzle, a mist or a breeze slows nothing.
+ * @param {object|null} weather  Nothing is clear skies.
+ */
+export function calendarWeatherModifier(weather) {
+  if (!weather) return 0;
+  const type = weather.precipitation?.type ?? null;
+  const falling = type ? Number(weather.precipitation?.intensity) || 0 : 0;
+  const wind = Number(weather.wind?.speed) || 0;
+  const id = String(weather.id ?? '');
+  if (id === 'blizzard' || (type === 'snow' && falling >= 0.9)) return -3;
+  if (((type === 'snow' || type === 'sleet') && falling > 0) || falling >= 0.8) return -2;
+  if (falling >= 0.5 || wind >= 4 || /fog/.test(id)) return -1;
+  return 0;
+}
 export const TERRAIN = { 0: 'SACADIA.Travel.Terrain.Open', '-1': 'SACADIA.Travel.Terrain.Hills', '-2': 'SACADIA.Travel.Terrain.Jungle', '-3': 'SACADIA.Travel.Terrain.Swamp' };
 
 /**

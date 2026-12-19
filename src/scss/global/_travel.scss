@@ -19,6 +19,8 @@
     select, input[type="text"], input[type="number"] { font-size: 0.88rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
     &.wide { grid-column: 1 / -1; }
     &.check { flex-direction: row; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0; font-size: 0.85rem; font-weight: 400; color: var(--sac-text); }
+    // Where the day's weather came from, when it wasn't chosen here: the scene's effect, or the calendar's weather.
+    .tl-from { font-size: 0.72rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sac-dim); i { color: var(--sac-gold-lo); } }
     // The day's terrain as read off the map's hexes, where a list would be.
     .tl-read { min-height: 1.75rem; padding: 0.25rem 0.45rem; border-radius: 4px; background: var(--sac-inset); font-size: 0.85rem; font-weight: 400;
       letter-spacing: 0; text-transform: none; color: var(--sac-text); }

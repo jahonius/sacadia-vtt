@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { METHODS, HEX_TERRAIN, SCENE_WEATHER, WEATHER, dailyHexes, dailySupply, hexesThrough, isLaden, pxPerHex, pathLength, pointAt, sceneWeatherModifier, subpath, terrainModifier } from "../module/helpers/travel.mjs";
+import { METHODS, HEX_TERRAIN, SCENE_WEATHER, WEATHER, calendarWeatherModifier, dailyHexes, dailySupply, hexesThrough, isLaden, pxPerHex, pathLength, pointAt, sceneWeatherModifier, subpath, terrainModifier } from "../module/helpers/travel.mjs";
 
 test("travel: a day's hexes are the method's speed on that road (p.287)", () => {
   assert.equal(dailyHexes({ method: "foot", road: "offRoad" }), 3);
@@ -70,6 +70,27 @@ test("every hex terrain slows a day by what the book's table says", () => {
   assert.equal(terrainModifier(""), 0);
   assert.equal(terrainModifier("lava"), 0, "a terrain it doesn't know slows nothing");
   assert.equal(terrainModifier("swamp"), -3);
+});
+
+test("calendarWeatherModifier: Calendaria's weather by the book's table (p.291), read from what falls and how hard it blows", () => {
+  // Calendaria 1.4.12's own presets (id, wind speed, precipitation), as the server has them.
+  const preset = (id, speed, type = null, intensity = 0) => ({ id, label: `CALENDARIA.Common.${id}`, wind: { speed }, precipitation: { type, intensity } });
+  const cases = [
+    [preset('clear', 0), 0], [preset('overcast', 1), 0], [preset('drizzle', 0, 'drizzle', 0.2), 0], [preset('mist', 0), 0],
+    [preset('windy', 3), 0], [preset('sunshower', 1, 'rain', 0.3), 0],
+    [preset('fog', 0, 'drizzle', 0.1), -1], [preset('rolling-fog', 0), -1], [preset('rain', 2, 'rain', 0.6), -1],
+    [preset('hail', 3, 'hail', 0.7), -1], [preset('sandstorm', 4), -1], [preset('acid-rain', 1, 'rain', 0.6), -1],
+    [preset('snow', 1, 'snow', 0.5), -2], [preset('sleet', 2, 'sleet', 0.5), -2], [preset('thunderstorm', 4, 'rain', 0.9), -2],
+    [preset('monsoon', 4, 'rain', 1), -2], [preset('ice-storm', 4, 'hail', 0.8), -2],
+    [preset('blizzard', 5, 'snow', 1), -3],
+  ];
+  for (const [weather, want] of cases) assert.equal(calendarWeatherModifier(weather), want, weather.id);
+  assert.equal(calendarWeatherModifier(null), 0, 'no weather set is clear skies');
+  assert.equal(calendarWeatherModifier({}), 0);
+  // A weather the GM made up counts by what it is, not what it's called.
+  assert.equal(calendarWeatherModifier({ id: 'whiteout', precipitation: { type: 'snow', intensity: 0.95 } }), -3);
+  assert.equal(calendarWeatherModifier({ id: 'gale', wind: { speed: 5 } }), -1);
+  for (const [weather] of cases) assert.ok(String(calendarWeatherModifier(weather)) in WEATHER, `${weather.id}: a weather the ledger lists`);
 });
 
 test("sceneWeatherModifier: Foundry's weather effects by the book's table (p.291); a module's own is the GM's to judge", () => {

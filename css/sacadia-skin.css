@@ -889,6 +889,16 @@
   font-weight: 400;
   color: var(--sac-text);
 }
+.application.sacadia-travel .tl-grid label .tl-from {
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sac-dim);
+}
+.application.sacadia-travel .tl-grid label .tl-from i {
+  color: var(--sac-gold-lo);
+}
 .application.sacadia-travel .tl-grid label .tl-read {
   min-height: 1.75rem;
   padding: 0.25rem 0.45rem;

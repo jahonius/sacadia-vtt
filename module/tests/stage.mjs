@@ -8,6 +8,7 @@
 import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs } from './support.mjs';
 import { MapStage } from '../apps/map-stage.mjs';
 import { STAGE_TOOL, mapVersions } from '../rules/map-stage.mjs';
+import { deleteKey } from '../helpers/update-ops.mjs';
 
 /** Save a screenshot when the runner was started with QUENCH_SCREENSHOTS (the Quench window tucked away meanwhile). */
 async function shot(name) {
@@ -115,6 +116,54 @@ export function registerStage(quench) {
         await scene.unsetFlag('sacadia', 'travel');
         await scene.update({ weather: '' });
         await until(() => !stage().querySelector('.ms-weather .ms-hint'), { what: 'the window to drop the journey' });
+        assert.deepEqual(errors.errors, []);
+      });
+
+      it("a journey follows Calendaria's weather: each new one once, saying so; a weather chosen by hand stands until the calendar's changes", async () => {
+        const had = Object.getOwnPropertyDescriptor(globalThis, 'CALENDARIA');
+        let current = null;
+        // Calendaria as the server runs it (1.4.12): its weather manager gives the weather of a scene's zone, and a hook
+        // says when any zone's changed (and once the calendar is up).
+        globalThis.CALENDARIA = { managers: { WeatherManager: { getCurrentWeather: (zone, s) => (s?.id === scene.id ? current : null) } } };
+        const today = () => scene.flags.sacadia?.travel?.today ?? {};
+        const ledger = () => document.getElementById(`sacadia-travel-${scene.id}`);
+        const said = () => ledger()?.querySelector('.tl-from')?.textContent.trim() ?? '';
+        const calendar = (weather) => { current = weather; Hooks.callAll('calendaria.weatherChange', { current: weather, zoneId: 'quench' }); };
+        try {
+          // A journey on a route of two points, as Indy Route keeps one.
+          await scene.update({ 'flags.indy-route.routes': [{ id: 'quench', name: 'Quench road', points: [{ x: 100, y: 100 }, { x: 1100, y: 1100 }] }],
+            'flags.sacadia.travel': { routeId: 'quench', today: { weather: 0 } } });
+          await game.sacadia.travelLedger(scene);
+          await until(() => ledger()?.querySelector('select[name="today.weather"]'), { what: 'the ledger' });
+          calendar({ id: 'blizzard', label: 'Blizzard', setAt: 100, wind: { speed: 5 }, precipitation: { type: 'snow', intensity: 1 } });
+          await until(() => today().weather === -3 && said() === 'Calendaria: Blizzard', { what: "the calendar's blizzard on the day, and the ledger saying so" });
+          // The GM picks clear skies on the ledger: the day's weather is theirs.
+          const select = ledger().querySelector('select[name="today.weather"]');
+          select.value = '0';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          await until(() => today().weather === 0 && !today().weatherFrom && !said(), { what: "the GM's own weather" });
+          assert.equal(today().calendarSeen, 'blizzard@100', 'the calendar weather the journey last took is remembered');
+          // Calendaria says a weather changed (another zone's, or all at once), and the world loads again: the GM's stands.
+          Hooks.callAll('calendaria.weatherChange', { bulk: true });
+          Hooks.callAll('calendaria.ready');
+          await sleep(800);
+          assert.equal(today().weather, 0, "the GM's clear skies stand");
+          assert.equal(scene.flags.sacadia.travel.routeId, 'quench', 'the journey is as it was');
+          // The calendar's own weather changes: the day takes it.
+          calendar({ id: 'rain', label: 'Rain', setAt: 200, wind: { speed: 2 }, precipitation: { type: 'rain', intensity: 0.6 } });
+          await until(() => today().weather === -1 && said() === 'Calendaria: Rain', { what: "the calendar's rain" });
+          // Whichever changed last stands: now the scene's own weather effect.
+          await scene.update({ weather: 'snow' });
+          await until(() => today().weather === -2 && /^The scene: /.test(said()), { what: "the scene's snow, and the ledger saying so" });
+          // The calendar with no weather set leaves the day as it is.
+          calendar(null);
+          await sleep(500);
+          assert.equal(today().weather, -2);
+        } finally {
+          if (had) Object.defineProperty(globalThis, 'CALENDARIA', had); else delete globalThis.CALENDARIA;
+          await foundry.applications.instances.get(`sacadia-travel-${scene.id}`)?.close();
+          await scene.update({ 'flags.sacadia.travel': deleteKey(), 'flags.indy-route': deleteKey(), weather: '' });
+        }
         assert.deepEqual(errors.errors, []);
       });
 

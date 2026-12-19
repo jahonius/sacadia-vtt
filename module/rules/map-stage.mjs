@@ -10,9 +10,14 @@
  * Weather and light: the scene's own weather effect and darkness, set in one step. A scene with a journey on it takes
  * its day's weather from the effect shown (helpers/travel.mjs `sceneWeatherModifier`), whoever set it: this window,
  * the scene's own settings, or a module that sets the scene's weather.
+ *
+ * Calendaria (the calendar module, with weather of its own by climate zone, which it shows on scenes through FXMaster
+ * and not through the scene's weather effect): a journey takes its day's weather from Calendaria's too, read through
+ * its weather manager and its `calendaria.weatherChange` hook (`calendarWeatherModifier`). Whichever changed last
+ * stands, and the ledger says where the day's weather came from.
  */
 import { CARRIED, KINDS, LEVEL_KEYS, findVersion, freshName, kept, levelUpdates, listVersions, swapPlan, versionImages } from '../helpers/map-versions.mjs';
-import { sceneWeatherModifier } from '../helpers/travel.mjs';
+import { calendarWeatherModifier, sceneWeatherModifier } from '../helpers/travel.mjs';
 import { deleteKey, replaceWith } from '../helpers/update-ops.mjs';
 
 const ROOT = 'flags.sacadia.mapVersions';
@@ -197,8 +202,53 @@ export function onSceneWeather(scene, changes) {
   const travel = scene.flags?.sacadia?.travel;
   if (!travel?.routeId && !travel?.log?.length) return;
   const modifier = sceneWeatherModifier(scene.weather);
-  if (modifier === null || Number(travel.today?.weather ?? 0) === modifier) return;
-  scene.update({ 'flags.sacadia.travel.today.weather': modifier });
+  if (modifier === null) return;
+  const effect = scene.weather ? loc(CONFIG.weatherEffects[scene.weather]?.label ?? scene.weather) : loc('SACADIA.Stage.Clear');
+  const from = fmt('SACADIA.Travel.WeatherFrom', { source: loc('SACADIA.Travel.WeatherScene'), weather: effect });
+  if (Number(travel.today?.weather ?? 0) === modifier && (travel.today?.weatherFrom ?? '') === from) return;
+  scene.update({ 'flags.sacadia.travel.today.weather': modifier, 'flags.sacadia.travel.today.weatherFrom': from });
+}
+
+/**
+ * Calendaria's weather now for a scene (its climate zone's), or nothing: the module isn't on, or has no weather set.
+ * Read through its weather manager, which takes the scene; its public API reads the active scene's zone only.
+ */
+export function calendarWeatherFor(scene) {
+  const cal = globalThis.CALENDARIA;
+  if (!cal) return null;
+  try {
+    const manager = cal.managers?.WeatherManager;
+    const weather = manager?.getCurrentWeather ? manager.getCurrentWeather(undefined, scene) : cal.api?.getCurrentWeather?.();
+    return weather ?? null;
+  } catch (err) {
+    console.warn("Sacadia | couldn't read Calendaria's weather", err);
+    return null;
+  }
+}
+
+/** Which of the calendar's weathers this is: its kind, and when the GM set it (generated weather has no time). */
+export const calendarWeatherKey = (weather) => `${weather?.id ?? ''}@${weather?.setAt ?? ''}`;
+
+/**
+ * The calendar's weather changed (or the calendar just came up): each journey takes its day's weather from it (the
+ * active GM's client writes it). Only a weather the journey hasn't taken yet is taken (`today.calendarSeen`):
+ * Calendaria says its weather changed for any of its zones and each time the world loads, and a weather the GM chose by
+ * hand stands until the calendar's own changes. A calendar with no weather set leaves the day as it is.
+ */
+export async function followCalendarWeather() {
+  if (!globalThis.CALENDARIA || game.users.activeGM !== game.user) return;
+  for (const scene of game.scenes) {
+    const travel = scene.flags?.sacadia?.travel;
+    if (!travel?.routeId && !travel?.log?.length) continue;
+    const weather = calendarWeatherFor(scene);
+    if (!weather) continue;
+    const seen = calendarWeatherKey(weather);
+    if ((travel.today?.calendarSeen ?? '') === seen) continue;
+    const modifier = calendarWeatherModifier(weather);
+    const from = fmt('SACADIA.Travel.WeatherFrom', { source: 'Calendaria', weather: loc(String(weather.label ?? weather.id ?? '')) });
+    await scene.update({ 'flags.sacadia.travel.today.weather': modifier, 'flags.sacadia.travel.today.weatherFrom': from,
+      'flags.sacadia.travel.today.calendarSeen': seen });
+  }
 }
 
 /** Load the pictures of the versions not on show, so a swap doesn't wait for them (every client, as it opens the map). */
