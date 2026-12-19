@@ -1931,9 +1931,9 @@ export class AbilityUse {
         // Characters carry a per-slot Check DC object; NPCs a flat number.
         const cd = this.actor.system.checkDc;
         const baseDc = act.save.dc ?? (typeof cd === 'number' ? cd : cd?.primary) ?? 10;
-        // Who the check is for: the tokens targeted now. The card names them, and only they roll it (helpers/save-targets.mjs);
-        // with nothing targeted it stays open to whoever clicks.
-        const saveFor = Array.from(game.user.targets ?? []).filter((t) => t.document);
+        // Who the check is for: the tokens targeted now that it applies to (`#checkTargets`). The card names them, and only
+        // they roll it (helpers/save-targets.mjs); with none it stays open to whoever clicks.
+        const saveFor = this.#checkTargets(act, fullOptions);
         entry.save = {
           targets: targetsValue(saveFor.map((t) => t.document.uuid)),
           forNames: saveFor.map((t) => t.document.name).join(', '),
@@ -3241,12 +3241,31 @@ export class AbilityUse {
   }
 
   /**
+   * The creatures a check activity is for, among the tokens targeted: each target is read on its own against the
+   * activity's own conditions (Foe Transference's check is for an enemy only, never an ally targeted beside it), and
+   * only those on the other side from the user count when the activity says so (`save.who`: 'hostile'). Whether the
+   * activity runs at all is still the first target's to decide. None qualifying leaves the card open.
+   * @returns {Token[]}
+   */
+  #checkTargets(act, fullOptions) {
+    const targeted = Array.from(game.user.targets ?? []).filter((t) => t.document);
+    const atoms = [...(act.predicate ?? []), ...(act.save?.who === 'hostile' ? [{ atom: 'target:hostile' }] : [])];
+    if (!predicateAtoms(atoms).some((a) => /^!?target:/.test(a))) return targeted;
+    const own = Object.fromEntries(Object.entries(fullOptions).filter(([k]) => !k.startsWith('target:')));
+    return targeted.filter((t) => evaluatePredicate(atoms, { ...own, ...this.#targetOptionsFor(t) }));
+  }
+
+  /**
    * Roll-time target context (Layer A): the currently-targeted token's conditions/statuses as
    * `target:condition:<key>` roll options — leveled conditions carry their value, simple/status
    * conditions (surprised, prone, …) are `true`. Empty when nothing is targeted.
    */
   #targetOptions() {
-    const token = Array.from(game.user.targets ?? [])[0];
+    return this.#targetOptionsFor(Array.from(game.user.targets ?? [])[0]);
+  }
+
+  /** The same roll options for one targeted token (each target of a check is read on its own: `#checkTargets`). */
+  #targetOptionsFor(token) {
     const actor = token?.actor;
     if (!actor) return {};
     const o = {};

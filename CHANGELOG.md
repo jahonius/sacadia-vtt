@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.20
+
+Two follow-ups to the playtest of The Breach, both in the GM's ability editor.
+
+- **A check for enemies only.** A check has a new **Who rolls** setting: *Everyone targeted*, or *Only enemies
+  targeted*. For an ability that helps its user's allies and makes each enemy roll a check, target them all: the card
+  names only the enemies, and the allies aren't asked to roll. With no enemy targeted, the card is open to whoever
+  clicks. **Paste Stat Block** sets it when the check's sentence says "enemy" or "enemies" (but not "ally or enemy").
+- **A check that only applies to some targets names only those.** Every creature targeted is now checked on its own,
+  not just the first one. An ally targeted next to the enemy for Foe Transference is no longer asked to roll.
+- **Siege engines of your own.** The ability editor has a **Crew** box on any ability that isn't a hero's own. Tick
+  **Worked by a crew** and using the ability asks which hero works it and charges that hero, as The Breach's engines
+  do. It starts at 1 AP and both arms; change the AP and the limbs there. Set the ability's own AP cost to 0. The GM
+  Manual's Combats page says how.
+
 ## 0.3.19
 
 The changes from the owner's playtest of The Breach. Import The Breach again after updating to get its new macros and

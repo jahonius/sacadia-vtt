@@ -30,6 +30,7 @@ Three buttons add what the system can run. An ability can have several.
 | Only below half Health | **Limits → Only when** |
 | It can't miss | Tick **Always hits** |
 | A check against a fixed number (DC 15) | Type it in **Check DC**. Left empty, it's the creature's own. |
+| Allies gain something, and each enemy nearby makes a check | Target them all; on the check, **Who rolls: Only enemies targeted**. The allies aren't asked to roll. Paste Stat Block sets this when the check's sentence says "enemy" or "enemies". |
 | Two claws in one action | Press **+ Attack** twice. Each rolls on its own, against everyone targeted. |
 | A curse, a weakness, a mark: anything that isn't a condition | A **custom effect** (next page) |
 
@@ -42,10 +43,11 @@ Three buttons add what the system can run. An ability can have several.
 2. Press the ability's icon on its card.
 3. For an **attack**, the card says Hit or Miss and your private note has the numbers. Damage to heroes waits for your
    **Apply**.
-4. For a **check**, the card names the creatures you targeted, and only they can roll it, once each. Each of their
-   players presses **Roll Save** on the card. For a creature of yours, press it yourself: with several still to roll, it
-   asks which one. Used with nothing targeted, the card is open, and whoever presses it rolls for the token they have
-   selected.
+4. For a **check**, the card names the creatures you targeted, and only they can roll it, once each. A check set to
+   **Only enemies targeted** names only the creatures on the other side from yours. Each of their players presses
+   **Roll Save** on the card. For a creature of yours, press it yourself: with several still to roll, it asks which
+   one. Used with nothing targeted (or no enemy, for an enemies-only check), the card is open, and whoever presses it
+   rolls for the token they have selected.
 
 ## Phases and tricks
 

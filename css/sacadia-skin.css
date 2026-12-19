@@ -5073,6 +5073,15 @@
 .sacadia .limits .form-row .uses {
   flex-basis: 4rem;
 }
+.sacadia .ability-fields .crew .form-row input[type=number] {
+  flex: 0 0 4rem;
+}
+.sacadia .ability-fields .crew .hint {
+  margin: 0.3rem 0 0;
+  color: var(--sac-dim);
+  font-style: italic;
+  font-size: var(--sac-fs-sm);
+}
 .sacadia .inflict-parts {
   margin-top: 0.4rem;
 }

@@ -1,5 +1,9 @@
 import { prepareActiveEffectCategories } from '../helpers/effects.mjs';
 import { overStored } from '../helpers/form-merge.mjs';
+import { deleteKey } from '../helpers/update-ops.mjs';
+
+/** What a crewed step costs when the editor's Worked by a crew is first ticked: The Breach's engines' (1 AP, both arms). */
+const CREW_DEFAULT = Object.freeze({ ap: 1, limbs: ['twoArm'] });
 
 /** The requirement the Limits box offers by name; any other (build-authored) is kept as it is. */
 const BELOW_HALF = 'self:hp-below-half';
@@ -173,6 +177,13 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         if (context.onNpc && Object.keys(context.weaponChoices).length === 1) context.weaponChoices = null;
         context.boundWeapon = item.flags?.sacadia?.weapon ?? '';
       }
+
+      // A siege engine's step, paid by whoever works it (`flags.sacadia.crew`: {ap, limbs}; rules/ability-use.mjs
+      // #askCrew). Offered on any ability but a hero's own.
+      if (item.actor?.type !== 'character') {
+        const crew = item.flags?.sacadia?.crew;
+        context.crew = { on: !!crew, ap: crew?.ap ?? CREW_DEFAULT.ap, limbs: crew?.limbs ?? CREW_DEFAULT.limbs };
+      }
     }
 
     context.enrichedDescription = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
@@ -204,9 +215,12 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   _processFormData(event, form, formData) {
     const data = super._processFormData(event, form, formData);
     if (this.item.type !== 'ability') return data;
-    const { usageWhen, choiceConditions } = data;
+    const { usageWhen, choiceConditions, crewOn, crewAp, crewLimbs } = data;
     delete data.usageWhen;
     delete data.choiceConditions;
+    delete data.crewOn;
+    delete data.crewAp;
+    delete data.crewLimbs;
     const stored = this.item.system.toObject();
     for (const key of ['activities', 'modifiers']) if (data.system?.[key]) data.system[key] = overStored(stored[key], data.system[key]);
     if (usageWhen !== undefined && usageWhen !== 'custom') {
@@ -219,6 +233,18 @@ export class SacadiaItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       const options = [...stored.choice.options.filter((o) => picked.has(o.value)),
         ...[...picked].filter((v) => !was.has(v)).map((v) => ({ value: v, label: game.i18n.localize(CONFIG.SACADIA.conditions[v].label) }))];
       data.system.choice = { prompt: stored.choice.prompt || game.i18n.localize('SACADIA.Ability.ChoicePrompt'), options };
+    }
+    // Worked by a crew: the cost is drawn only once it's ticked, so ticking it starts from The Breach's (1 AP, both arms).
+    if (crewOn !== undefined) {
+      const was = this.item.flags?.sacadia?.crew;
+      if (!crewOn) {
+        if (was) foundry.utils.setProperty(data, 'flags.sacadia.crew', deleteKey());
+      } else {
+        const drawn = crewAp !== undefined;
+        const ap = Math.max(0, Math.round(Number(drawn ? crewAp : (was?.ap ?? CREW_DEFAULT.ap)) || 0));
+        const limbs = (drawn ? [crewLimbs ?? []].flat() : (was?.limbs ?? CREW_DEFAULT.limbs)).filter((l) => l in CONFIG.SACADIA.limbs);
+        foundry.utils.setProperty(data, 'flags.sacadia.crew', { ap, limbs });
+      }
     }
     return data;
   }

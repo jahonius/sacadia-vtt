@@ -33,7 +33,9 @@ async function formChanges(item) {
     const before = item.toObject();
     const after = item.clone(data, { keepId: true }).toObject();
     const flat = (o) => foundry.utils.flattenObject(JSON.parse(JSON.stringify(o)));
-    const [a, b] = [flat({ system: before.system, name: before.name }), flat({ system: after.system, name: after.name })];
+    // The crew's cost is a flag (`flags.sacadia.crew`), kept by the editor's Crew box like the rest.
+    const kept = (o) => ({ system: o.system, name: o.name, crew: o.flags?.sacadia?.crew ?? null });
+    const [a, b] = [flat(kept(before)), flat(kept(after))];
     return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !foundry.utils.equals(a[k], b[k]))
       .map((k) => `${k}: ${JSON.stringify(a[k])} → ${JSON.stringify(b[k])}`);
   } finally {
@@ -160,6 +162,75 @@ export function registerAuthoring(quench) {
         assert.deepEqual([act().attack.toHit, act().damage[0].formula, act().inflict[0].saveNegate, act().inflict[0].amount, item.system.usage.per], [7, '1d8+3', 'power', '2', 'combat']);
         assert.deepEqual(item.system.choice.options.map((o) => o.value).sort(), ['panic', 'taunt']);
         await sheet.close({ animate: false });
+      });
+
+      it("the Crew box: a siege engine's step ticked, costed and unticked in the editor, and never on a hero's own ability", async () => {
+        const npc = await fx.actor('Engine', 'npc');
+        const [item] = await npc.createEmbeddedDocuments('Item', [{ name: 'Wind the Arm', type: 'ability', system: { costs: { ap: 0 } } }]);
+        const sheet = item.sheet;
+        await sheet.render({ force: true });
+        const crew = () => item.flags.sacadia?.crew;
+        const change = async (name, value, done) => {
+          const el = await until(() => sheet.element.querySelector(`[name="${name}"]`), { what: name });
+          if (el.type === 'checkbox') el.checked = value; else el.value = value;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          await until(done, { what: `${name} = ${JSON.stringify(value)} (${JSON.stringify(crew())})` });
+          await sleep(150); // the editor redraws after each change
+        };
+        await until(() => sheet.element?.querySelector('[name="crewOn"]'), { what: 'the Crew box' });
+        assert.notOk(sheet.element.querySelector('[name="crewAp"]'), 'the cost is drawn only once it is ticked');
+        await change('crewOn', true, () => crew()?.ap === 1);
+        assert.deepEqual(crew(), { ap: 1, limbs: ['twoArm'] }, "ticked, it starts from The Breach's engines");
+        await change('crewAp', '2', () => crew()?.ap === 2);
+        await change('crewLimbs', ['oneArm', 'leg'], () => crew()?.limbs?.join() === 'oneArm,leg');
+        assert.equal(crew().ap, 2, 'the AP is kept when the limbs change');
+        await sheet.close({ animate: false });
+        assert.deepEqual(await formChanges(item), [], 'saving it untouched changes nothing');
+        await sheet.render({ force: true });
+        await change('crewOn', false, () => !crew());
+        assert.equal(item.system.costs.ap, 0, 'the step itself still costs nothing');
+        await sheet.close({ animate: false });
+
+        const hero = await fx.actor('Hand', 'character', { level: 5 });
+        const [own] = await hero.createEmbeddedDocuments('Item', [{ name: 'Own Step', type: 'ability' }]);
+        await own.sheet.render({ force: true });
+        await until(() => own.sheet.element?.querySelector('[name="system.costs.ap"]'), { what: "the hero's ability editor" });
+        assert.notOk(own.sheet.element.querySelector('[name="crewOn"]'), "no Crew box on a hero's own ability");
+        await own.sheet.close({ animate: false });
+      });
+
+      it('a check for enemies only: the card names the enemies targeted, not an ally targeted beside them', async () => {
+        const npc = await fx.actor('Shrieker', 'npc', { checkDc: 13 }, { prototypeToken: { actorLink: true, disposition: -1 } });
+        const ally = await fx.actor('Shrieker Kin', 'npc', {}, { prototypeToken: { actorLink: true, disposition: -1 } });
+        const hero = await fx.actor('Deafened', 'character', { level: 5 }, { prototypeToken: { actorLink: true, disposition: 1 } });
+        const { tok } = await arena(fx, [['npc', npc, 200, 200, -1], ['ally', ally, 300, 200, -1], ['hero', hero, 400, 200, 1]]);
+        const check = (who) => ({ type: 'save', save: { trait: 'courage', dc: 13, onSuccess: 'none', who }, damage: [{ count: '', formula: '3' }] });
+        const [mine, all] = await npc.createEmbeddedDocuments('Item', [
+          { name: 'Shriek', type: 'ability', system: { activities: [check('hostile')] } },
+          { name: 'Wail', type: 'ability', system: { activities: [check('')] } },
+        ]);
+        // The editor offers it, and keeps it.
+        await mine.sheet.render({ force: true });
+        const who = await until(() => mine.sheet.element?.querySelector('[name="system.activities.0.save.who"]'), { what: 'Who rolls' });
+        assert.equal(who.value, 'hostile');
+        await mine.sheet.close({ animate: false });
+        assert.deepEqual(await formChanges(mine), []);
+
+        const dialogs = stubDialogs(autoAnswer);
+        const cardFor = async (ability) => {
+          await npc.update({ 'system.ap.value': npc.system.ap.max, 'system.exhaustion.mind': false });
+          const since = Date.now();
+          await npc.sheet.useAbility(ability);
+          const card = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /data-action="rollSave"/.test(m.content)), { what: `${ability.name}'s card` });
+          return new DOMParser().parseFromString(card.content, 'text/html').querySelector('[data-action="rollSave"]').dataset.targets ?? '';
+        };
+        try {
+          target(tok.ally, tok.hero); // the ally first: it doesn't stop the ability
+          assert.equal(await cardFor(mine), tok.hero.uuid, 'only the enemy');
+          assert.deepEqual((await cardFor(all)).split(',').sort(), [tok.ally.uuid, tok.hero.uuid].sort(), 'everyone targeted');
+          target(tok.ally);
+          assert.equal(await cardFor(mine), '', 'only an ally targeted: the card is left open');
+        } finally { dialogs.restore(); target(); }
       });
 
       it("every custom effect key the GM is offered does something, on a character and on a creature", async () => {

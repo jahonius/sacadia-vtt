@@ -818,6 +818,10 @@
       "SaveDc": "Check DC",
       "SaveDcAuto": "its user's Check DC",
       "OnSuccess": "On a success",
+      "Who": "Who rolls",
+      "WhoEveryone": "Everyone targeted",
+      "WhoEnemies": "Only enemies targeted",
+      "WhoHint": "Only enemies: when the ability also targets allies (for a buff, say), only the creatures on the other side from its user are asked to roll. With no enemy targeted, the card is open to whoever clicks.",
       "SuccessNone": "No damage",
       "SuccessHalf": "Half damage",
       "ToHitAuto": "auto",
@@ -1441,7 +1445,12 @@
       "Action": "{engine}: {name}",
       "CardNote": "Crewed by {who}: {cost} AP, {limbs}.",
       "NoOne": "{name}: no character of yours is on this scene to crew it, so no one was charged.",
-      "OverspendWarn": "{who} has {current} AP, and crewing this ({label}) costs {cost}. Spend anyway?"
+      "OverspendWarn": "{who} has {current} AP, and crewing this ({label}) costs {cost}. Spend anyway?",
+      "Editor": "Crew",
+      "EditorOn": "Worked by a crew (a siege engine's step)",
+      "EditorAp": "AP for the crew member",
+      "EditorLimbs": "Limbs it uses",
+      "EditorHint": "Using it asks which hero works it and charges them, not the engine: a player's own hero without asking, and for the Gamemaster whoever's turn it is. Set the ability's own AP cost to 0."
     },
     "Elevation": {
       "Feet": "How far",

@@ -88,6 +88,9 @@ export default class SacadiaAbility extends SacadiaItemBase {
         // What a *successful* save does to the activity's damage: `none` (the check negates it — the book's
         // default "X Check negates") or `half` ("taking half damage on success"). A failed check takes it all.
         onSuccess: new fields.StringField({ required: true, blank: false, initial: 'none', choices: ['none', 'half'] }),
+        // Who among the creatures targeted makes the check: all of them (''), or only those on the other side from the
+        // user (`hostile`, the `target:hostile` test), so an ally targeted for the ability's other part isn't asked.
+        who: new fields.StringField({ required: true, blank: true, initial: '', choices: ['', 'hostile'] }),
         // Life drain: the caster gains temp HP equal to this fraction of the save damage dealt (Vampiric Weapon: ½).
         drain: new fields.NumberField({ required: false, nullable: true, initial: null, min: 0 }),
         // Prestige save extensions (checks, reduce mode, caster gains, per-failure deltas, save-gated grants …),
