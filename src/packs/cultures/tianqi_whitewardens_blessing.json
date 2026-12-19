@@ -32,6 +32,30 @@
     },
     "activities": [],
     "modifiers": [],
+    "grant": {
+      "scope": "ally",
+      "label": "Whitewarden’s Blessing",
+      "duration": {
+        "type": "consumed",
+        "on": "attack"
+      },
+      "spend": {
+        "resource": "madness",
+        "max": "@madness"
+      },
+      "changes": [
+        {
+          "key": "system.advantage.toHit",
+          "mode": 2,
+          "value": "@spent"
+        },
+        {
+          "key": "system.bonuses.unchargedAdvantage",
+          "mode": 2,
+          "value": "@spent"
+        }
+      ]
+    },
     "madness": {
       "insaneOnly": false,
       "prereq": 5,
@@ -45,7 +69,7 @@
       "catalogId": "tianqi_whitewardens_blessing",
       "transcribed": true,
       "culture": "tianqi",
-      "buildHash": "d32508bd8d80"
+      "buildHash": "d10514acf5cf"
     }
   }
 }

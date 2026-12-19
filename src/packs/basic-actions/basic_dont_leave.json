@@ -35,7 +35,8 @@
         "inflict": []
       }
     ],
-    "modifiers": []
+    "modifiers": [],
+    "reactionTrigger": "move"
   },
   "effects": [],
   "flags": {
@@ -44,7 +45,8 @@
       "basic": true,
       "opportunity": true,
       "steadiedCrit": true,
-      "buildHash": "bd8e8718cde4"
+      "moveWindow": "within",
+      "buildHash": "618450e96276"
     }
   }
 }

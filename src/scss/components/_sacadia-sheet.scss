@@ -686,6 +686,10 @@
   flex-direction: column;
   gap: 0.7rem;
   margin-bottom: 0.7rem;
+  // Keeps the boxes' resize grips clear of the tab's scrollbar. Where scrollbars overlay the page (Firefox on Linux) they
+  // take no room and lie over the right edge of the tab's content: a box reaching that edge had its grip under the
+  // scrollbar, so a drag there scrolled the tab and the box never resized. In px, as scrollbars are (a thin one is 6px).
+  padding-right: 12px;
 }
 
 .bio-section {
@@ -718,9 +722,8 @@
     width: 100%;
     min-height: 2.6rem;
     height: 6rem;
-    // `!important` beats Foundry core's `textarea { resize: none }` — cross-layer, specificity alone
-    // can't, since our styles sit in `layer(system)`. `overflow: auto` keeps the grip active.
-    resize: vertical !important;
+    // Core's `textarea` rule allows the same; said here as the box depends on it. `overflow: auto` keeps the grip active.
+    resize: vertical;
     overflow: auto;
     padding: 0.35rem 0.45rem;
     background: var(--sac-inset);

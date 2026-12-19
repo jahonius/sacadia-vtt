@@ -1,5 +1,82 @@
 # Changelog
 
+## 0.3.19
+
+The changes from the owner's playtest of The Breach. Import The Breach again after updating to get its new macros and
+pages.
+
+**In combat**
+
+- **A drag on your own turn pays for the move.** The first 5ft is your 5 Foot Adjust; going further is a Move (1 AP, Legs),
+  and each further Move Speed is another. Only a drag or the arrow keys count, and only for the creature whose turn it is.
+  Ctrl+Z gives the feet back, and Undo on the turn log gives the AP back. Turn it off with the world setting **Charge Move
+  for a drag**. Movement is now counted for every mover, a player's own drag included.
+- **Height from elevation.** A token 5ft or more above its target has Height. On a map without elevation, the Height
+  condition decides as before. **Climb** and **Drop** ask how far and set the token's elevation; a Drop past 5 × Finesse
+  is a fall: Prone, and the rulebook's falling damage (p.245). Macros can use `game.sacadia.fall`.
+- **Condition checks with disadvantage follow the book** (p.258): extra dice, and the lowest counts. Nothing fails
+  without a roll.
+- **Save cards name who rolls.** Only the creatures a save was used on can roll it, once each; the GM can roll for any of
+  them.
+- **Ask for a Check:** a GM button among the Token Controls (or `game.sacadia.askForCheck()`) posts a Trait Check card for
+  the creatures targeted or selected, or the whole party, with a condition and damage on a failure.
+- **An enemy's check DC is hidden from players,** on the Roll Save button and on the result. You still see it.
+- **Basic reactions are offered** (Don't Leave, Reaction Attack, Ticket to Enter, Base Clobber, Grab) when an enemy's move
+  opens them, and basic actions exhaust the limbs the book prints (pp.237–239).
+- **Crossbow Charging** (p.184): each level of net advantage on the roll adds a dice type to the damage, up to 6. The roll
+  prompt says what it adds.
+- **Siege engines are paid for by their crew:** a player's hero, or the GM's pick, with a line in that hero's turn log.
+- **Undo gives back more:** pool points, Lore Points, a once-per use and a spent Boost.
+- **Smaller things:** the **Other** basic action asks what it is, its AP and the limbs it uses; an attack with nothing
+  targeted says so; a Boost's hotbar macro arms it; a weapon's die steps show in the roll tooltip; players' hotbar macros
+  are filed in a Players' Hotbar folder on your side.
+
+**Travel**
+
+- **Travel roles each day** (pp.288–292). The Travel Ledger lists the party with a role and a Talent each. **Ask for
+  today's checks** posts one card and opens each hero's roll on their player's screen, with the pace's advantage or
+  disadvantage and a helper's. Each role's result counts toward the day.
+- **Terrain from the map.** With City Building's new Terrain on the hexes, the day is slowed by the slowest terrain the
+  party enters, and stops at the edge of ground there is no day left for (p.285). A checkbox gives the choice back to you.
+- **The day's weather follows the scene,** from Foundry's weather effect on it or from the Calendaria module, by the
+  book's table (p.291). The ledger says where the weather came from, and a weather you pick there stands until it
+  changes again.
+- The day that ends the route posts an **Arrived** card naming the next scene.
+
+**Maps and weather**
+
+- **Map, Weather and Light** among the Token Controls (the cloud and moon) sets the scene's weather and its light in a
+  click each: clear skies, fog, rain, a rain storm, snow, a blizzard or falling leaves, and day, dusk or night.
+- **Versions of a map,** in the same window: keep the map as it stands under a name, change another, and swap between
+  them in play. Tokens, notes and drawings stay where they are, and a door stays as open as it was.
+- **Calendaria's weather on the scene.** With Calendaria, the active scene shows its weather with Foundry's own effect
+  where there is one, and leaves the other weathers to Calendaria's FXMaster effects. Sacadia asks you once to turn off
+  Calendaria's FXMaster effect for the weathers Foundry shows, so nothing shows twice. The world setting **Calendaria's
+  weather on the scene** turns it off.
+
+**City Building (preview)**
+
+- **Terrain and a Paint tool:** pick a property and a value (a number can be a range), then click or drag over hexes.
+- **Roads curve** through the points you click, keeping where in each hex you clicked. Shift-click goes through the hex's
+  middle. Old roads draw as gentle curves.
+- Its stats button and map tools show only on a scene with a hex map.
+
+**The Breach**
+
+- **The breach takes whoever stands on it down.** **Breach Chuni's Wall** lists the tokens on that stretch of wall with the
+  falling damage for each, for you to change or clear; those left ticked drop to the ground, Prone. **Repair Chuni's
+  Wall** puts back whoever fell and hasn't moved since, and heals the fall.
+- **Pour Oil** marks its target Oil-soaked until fire burns it off, and **Ignite** asks for an oil-soaked target.
+- The heroes show their Height from the start, the Wall Ballista has it, and the siege engines carry their crew.
+
+**Fixed**
+
+- **The Backstory boxes resize in Firefox.** Drag a box's bottom-right corner to make it taller; the sheet keeps that
+  height for you, per character. In Firefox on Linux the tab's scrollbar lay over that corner.
+- Undo no longer lowers AP to the maximum on a turn that began above it (Call of Fury).
+- Two check cards showed a translation key instead of the Trait's name.
+- A logged travel check's Roll button now leaves every player's chat, not just the roller's.
+
 ## 0.3.18
 
 Fixes for The Breach, from a run through its demo walkthrough. Import The Breach again after updating to get them.

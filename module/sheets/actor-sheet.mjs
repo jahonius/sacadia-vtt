@@ -1800,20 +1800,14 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   }
 
   /**
-   * Restore/persist each Backstory prompt box's height, and (attempt to) make it vertically
-   * resizable. Height is a per-user UI preference (never a document write, so a non-owner viewer can
-   * size their own view), keyed by actor + field in localStorage; saved only on `pointerup` — real
-   * user intent — so a programmatic restore or a hidden-tab (zero-height) layout never clobbers it.
-   *
-   * KNOWN ISSUE (see docs/KNOWN-ISSUES.md): the resize grip doesn't work in play despite the inline
-   * `important` below (which should beat Foundry core's `textarea { resize: none }` and its cascade
-   * layering). Left in place — persistence is ready for when the grip is fixed. Boxes scroll
-   * internally meanwhile, so long entries stay usable.
+   * Restore/persist each Backstory prompt box's height (dragged from its corner grip). Height is a
+   * per-user UI preference (never a document write, so a non-owner viewer can size their own view),
+   * keyed by actor + field in localStorage; saved only on `pointerup` — real user intent — so a
+   * programmatic restore or a hidden-tab (zero-height) layout never clobbers it.
    */
   #restoreBioSizes() {
     if (!this.element) return;
     for (const el of this.element.querySelectorAll('.bio-input[data-bio-field]')) {
-      el.style.setProperty('resize', 'vertical', 'important');
       const key = `sacadia.bioH.${this.actor.id}.${el.dataset.bioField}`;
       const saved = Number(localStorage.getItem(key));
       if (saved >= 40) el.style.height = `${saved}px`;

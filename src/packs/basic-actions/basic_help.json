@@ -11,7 +11,9 @@
       "ap": 1,
       "csp": 0,
       "madness": 0,
-      "limbs": []
+      "limbs": [
+        "body"
+      ]
     },
     "meta": {
       "profession": "",
@@ -46,7 +48,7 @@
     "sacadia": {
       "catalogId": "basic_help",
       "basic": true,
-      "buildHash": "40a264640a6e"
+      "buildHash": "dfb098b97e61"
     }
   }
 }

@@ -36,7 +36,8 @@
         "baseDamageOnly": true
       }
     ],
-    "modifiers": []
+    "modifiers": [],
+    "reactionTrigger": "move"
   },
   "effects": [],
   "flags": {
@@ -45,7 +46,8 @@
       "basic": true,
       "opportunity": true,
       "steadiedCrit": true,
-      "buildHash": "4d1def8599d0"
+      "moveWindow": "enter5",
+      "buildHash": "ba5d9fd47b52"
     }
   }
 }

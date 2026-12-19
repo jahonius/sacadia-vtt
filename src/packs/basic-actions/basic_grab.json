@@ -35,14 +35,16 @@
         "inflict": []
       }
     ],
-    "modifiers": []
+    "modifiers": [],
+    "reactionTrigger": "move"
   },
   "effects": [],
   "flags": {
     "sacadia": {
       "catalogId": "basic_grab",
       "basic": true,
-      "buildHash": "e559ceb3df1c"
+      "moveWindow": "grab",
+      "buildHash": "84d5788f3db5"
     }
   }
 }

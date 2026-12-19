@@ -3416,6 +3416,7 @@
   flex-direction: column;
   gap: 0.7rem;
   margin-bottom: 0.7rem;
+  padding-right: 12px;
 }
 .sacadia .bio-section .bio-head {
   display: flex;
@@ -3443,7 +3444,7 @@
   width: 100%;
   min-height: 2.6rem;
   height: 6rem;
-  resize: vertical !important;
+  resize: vertical;
   overflow: auto;
   padding: 0.35rem 0.45rem;
   background: var(--sac-inset);
