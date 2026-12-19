@@ -728,6 +728,16 @@ SACADIA.activityTypes = {
 };
 
 /**
+ * Who among the creatures targeted makes a check activity's check (`save.who`): all of them, or only those on the other
+ * side from the user.
+ * @type {Record<string, string>}
+ */
+SACADIA.checkWho = {
+  '': 'SACADIA.Activity.WhoEveryone',
+  hostile: 'SACADIA.Activity.WhoEnemies',
+};
+
+/**
  * Standard die denominations for structured damage parts (keys are the die sizes).
  * @type {Record<string, string>}
  */

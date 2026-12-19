@@ -41,6 +41,27 @@
       </div>
     </fieldset>
 
+    {{!-- A siege engine's step, paid by whoever works it (`flags.sacadia.crew`): not offered on a hero's own abilities. --}}
+    {{#if crew}}
+    <fieldset class="crew">
+      <legend>{{localize 'SACADIA.Crew.Editor'}}</legend>
+      <label class="check-row"><input type="checkbox" name="crewOn" {{checked crew.on}}/> <span>{{localize 'SACADIA.Crew.EditorOn'}}</span></label>
+      {{#if crew.on}}
+      <div class="form-row">
+        <label>{{localize 'SACADIA.Crew.EditorAp'}}</label>
+        <input type="number" name="crewAp" value="{{crew.ap}}" min="0" step="1"/>
+      </div>
+      <div class="form-row">
+        <label>{{localize 'SACADIA.Crew.EditorLimbs'}}</label>
+        <multi-checkbox name="crewLimbs">
+          {{selectOptions config.limbs selected=crew.limbs localize=true}}
+        </multi-checkbox>
+      </div>
+      <p class="hint">{{localize 'SACADIA.Crew.EditorHint'}}</p>
+      {{/if}}
+    </fieldset>
+    {{/if}}
+
     {{!-- How often it can be used, and only when. Going past a limit asks first; it never blocks. --}}
     <fieldset class="limits">
       <legend>{{localize 'SACADIA.Usage.Legend'}}</legend>
@@ -110,6 +131,10 @@
         <div class="form-row">
           <label>{{localize 'SACADIA.Activity.SaveDc'}}</label>
           <input type="number" name="system.activities.{{act.idx}}.save.dc" value="{{act.save.dc}}" placeholder="{{localize 'SACADIA.Activity.SaveDcAuto'}}" min="0"/>
+        </div>
+        <div class="form-row" data-tooltip="{{localize 'SACADIA.Activity.WhoHint'}}">
+          <label>{{localize 'SACADIA.Activity.Who'}}</label>
+          <select name="system.activities.{{act.idx}}.save.who">{{selectOptions @root.config.checkWho selected=act.save.who localize=true}}</select>
         </div>
         {{#if act.damage.length}}
         <div class="form-row">

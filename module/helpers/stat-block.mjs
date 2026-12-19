@@ -108,9 +108,11 @@ export function parseAbility(name, tags, description) {
     } else {
       const half = /\bhalf\b(?:\s+(?:as much|that|the|damage|of it))*\s+(?:on|if|with)\b/i.test(text);
       const dc = /\bdc\s*(\d+)/i.exec(s);
-      ability.activities.push({ type: 'save', label: '', save: { trait, dc: dc ? Number(dc[1]) : null, onSuccess: half ? 'half' : 'none' }, damage: damage ? [damage] : [],
-        inflict: inflict.map((i) => ({ ...i, stacks })) });
-      said.push(`${dc ? `DC ${dc[1]} ` : ''}${trait} check or ${[damage ? `${damage.formula} ${damage.type || 'damage'}` : '', gives].filter(Boolean).join(' and ')}${half ? ' (half on a success)' : ''}`);
+      // "Each enemy within 10ft …": only the creatures on the other side roll, whoever else is targeted ("ally or enemy": all).
+      const enemies = /\benem(?:y|ies)\b/i.test(s) && !/\b(?:all(?:y|ies)|friends?)\s*(?:,|or|and)\s*(?:an?\s+)?enem|\benem(?:y|ies)\s*(?:,|or|and)\s*(?:an?\s+)?(?:all(?:y|ies)|friends?)\b/i.test(s);
+      ability.activities.push({ type: 'save', label: '', save: { trait, dc: dc ? Number(dc[1]) : null, onSuccess: half ? 'half' : 'none', ...(enemies ? { who: 'hostile' } : {}) },
+        damage: damage ? [damage] : [], inflict: inflict.map((i) => ({ ...i, stacks })) });
+      said.push(`${dc ? `DC ${dc[1]} ` : ''}${trait} check${enemies ? ' (enemies only)' : ''} or ${[damage ? `${damage.formula} ${damage.type || 'damage'}` : '', gives].filter(Boolean).join(' and ')}${half ? ' (half on a success)' : ''}`);
     }
     break;
   }

@@ -59,6 +59,14 @@ test("a check or damage, halved on a success; and one of two conditions, picked 
   assert.deepEqual(p.activities[0].inflict, [{ condition: "@choice", amount: "4", stacks: false }]);
 });
 
+test("a check said to be for enemies is for enemies only, whoever else is targeted; one for creatures is for all", () => {
+  const roar = one("Each enemy within 20ft makes a Courage Check or gains 2 levels of Delirium. Allies within 20ft gain 1 AP.").activities[0];
+  assert.equal(roar.save.who, "hostile");
+  assert.equal(one("Enemies within 10ft must make a DC 14 Power check or be knocked Prone.").activities[0].save.who, "hostile");
+  assert.equal(one("All creatures within 30ft of you make a Power Check or are knocked Prone.").activities[0].save.who, undefined, "creatures: everyone targeted");
+  assert.equal(one("Each creature within 10ft, ally or enemy, makes a Power Check or is knocked Prone.").activities[0].save.who, undefined, "ally or enemy: everyone");
+});
+
 test("limits: once per combat, only below half Health; a passive that mentions half Health has none", () => {
   const u = one("Once per combat, every creature within 30ft of you makes Power Checks against 2 levels of Fatigue. Only use this when you have less than half health.").usage;
   assert.deepEqual([u.per, u.max, u.requires], ["combat", 1, [{ atom: "self:hp-below-half" }]]);

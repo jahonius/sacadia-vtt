@@ -1496,6 +1496,11 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
 }
 .form-row .uses, .form-row .to-hit { flex: 0 0 7rem; }
 .limits .form-row .uses { flex-basis: 4rem; }
+// Worked by a crew: the crew member's AP, the limbs, and a word on who pays.
+.ability-fields .crew {
+  .form-row input[type="number"] { flex: 0 0 4rem; }
+  .hint { margin: 0.3rem 0 0; color: var(--sac-dim); font-style: italic; font-size: var(--sac-fs-sm); }
+}
 .inflict-parts {
   margin-top: 0.4rem;
   .damage-head { display: flex; justify-content: space-between; font-size: var(--sac-fs-xs); opacity: 0.8; a { cursor: pointer; } }
