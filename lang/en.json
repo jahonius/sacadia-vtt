@@ -889,6 +889,10 @@
         "Name": "City Building (preview)",
         "Hint": "Hex maps for building settlements: the GM's City Building control puts a hex overlay on the scene, and clicking a hex shows and changes its properties. The hexes' stats show on the map, for players too. Still being built; the designer's rules aren't final."
       },
+      "CalendarSceneWeather": {
+        "Name": "Calendaria's weather on the scene",
+        "Hint": "With the Calendaria module: the active scene shows Calendaria's weather with Foundry's own weather effect where there is one (rain, a rain storm, snow, a blizzard, fog, falling leaves). Other weathers, and the fantasy ones, are left to Calendaria's FXMaster effects if you use them. A scene whose Calendaria settings turn weather effects off is left alone."
+      },
       "ChargeMove": {
         "Name": "Charge Move for a drag",
         "Hint": "In combat, a creature dragged on its own turn pays for it: the first 5ft is its free 5 Foot Adjust, going further is a Move (1 AP, Legs), and each further Move Speed is another. Moves out of turn are never charged. Off: movement is only counted, and players press Move themselves."
@@ -1606,6 +1610,12 @@
       "Clear": "Clear skies",
       "Slows": "Travel: {weather} (−{n})",
       "TravelHint": "This scene has a journey on it: the Travel Ledger takes the day's weather from the effect shown here.",
+      "CalendarHint": "While this scene is active it shows Calendaria's weather, with Foundry's effect where there is one. A pick here stands until the calendar's weather changes.",
+      "CalendarFx": {
+        "Title": "Calendaria's weather",
+        "Ask": "Calendaria plays an FXMaster effect for {n} weathers that Foundry's own effects show (rain, storms, snow, blizzards, fog, falling leaves), so the scene would show both. Set those weathers' FXMaster effect to None in Calendaria? FXMaster keeps the other weathers, and you can set each one again in Calendaria's Weather Editor.",
+        "Done": "Foundry's own effects show {n} of Calendaria's weathers from its next change of weather. FXMaster keeps the rest."
+      },
       "NoWeather": "There is no weather effect called {name}.",
       "Light": { "Label": "Light", "day": "Day", "dusk": "Dusk", "night": "Night" },
       "LightLocked": "This scene's darkness is locked (the scene's settings, Lighting).",

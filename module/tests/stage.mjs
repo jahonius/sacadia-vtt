@@ -1,11 +1,11 @@
 /**
  * The Map and Weather window (rules/map-stage.mjs, apps/map-stage.mjs) in a live world: the GM's button with the token
  * tools opens it; a click sets the scene's weather effect or its light; a scene with a journey takes its day's weather
- * from the effect, whoever set it; and the map's versions: the map kept as it stands, another kept and changed (a wall
+ * from the effect, whoever set it; Calendaria's weather on the active scene, with Foundry's effects; and the map's versions: the map kept as it stands, another kept and changed (a wall
  * out, a tile in, another picture), each shown again as it was left, with what both share untouched, a door as open as
  * it stood, and the tokens and the play's own pieces where they were. Everything it makes is deleted afterwards.
  */
-import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs } from './support.mjs';
+import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, viewScene } from './support.mjs';
 import { MapStage } from '../apps/map-stage.mjs';
 import { STAGE_TOOL, mapVersions } from '../rules/map-stage.mjs';
 import { deleteKey } from '../helpers/update-ops.mjs';
@@ -42,8 +42,7 @@ export function registerStage(quench) {
         stub = stubDialogs((kind) => (kind === 'wait' ? 0 : true));
         scene = fx.track(await Scene.create({ name: `${PREFIX} Stage`, width: 1200, height: 1200, grid: { size: 100, distance: 5 } }));
         await scrollingTextDone();
-        await scene.view();
-        await until(() => canvas.ready && canvas.scene?.id === scene.id, { timeout: 20000, what: 'the canvas' });
+        await viewScene(scene);
         level = scene.levels.contents[0];
         await scene.updateEmbeddedDocuments('Level', [{ _id: level.id, background: { src: WHOLE } }]);
         // (Found by where they stand: v14 doesn't always return created documents in the order they were asked for.)
@@ -163,6 +162,79 @@ export function registerStage(quench) {
           if (had) Object.defineProperty(globalThis, 'CALENDARIA', had); else delete globalThis.CALENDARIA;
           await foundry.applications.instances.get(`sacadia-travel-${scene.id}`)?.close();
           await scene.update({ 'flags.sacadia.travel': deleteKey(), 'flags.indy-route': deleteKey(), weather: '' });
+        }
+        assert.deepEqual(errors.errors, []);
+      });
+
+      it("the active scene shows Calendaria's weather with Foundry's own effect where there is one and none where FXMaster has it; a pick by hand stands until the calendar's changes", async () => {
+        const had = Object.getOwnPropertyDescriptor(globalThis, 'CALENDARIA');
+        const activeHad = Object.getOwnPropertyDescriptor(game.scenes, 'active');
+        let current = null;
+        globalThis.CALENDARIA = { managers: { WeatherManager: { getCurrentWeather: (zone, s) => (s?.id === scene.id ? current : null) } } };
+        // The scene stands in for the active one (activating it would move every client's canvas).
+        Object.defineProperty(game.scenes, 'active', { configurable: true, get: () => scene });
+        const calendar = (weather) => { current = weather; Hooks.callAll('calendaria.weatherChange', { current: weather, zoneId: 'quench' }); };
+        // A weather as Calendaria 1.4.12 gives it: its kind, wind, what falls and how hard, and when the GM set it.
+        const W = (id, category, speed, type, intensity, setAt) => ({ id, label: id[0].toUpperCase() + id.slice(1), category, setAt,
+          wind: { speed }, precipitation: { type, intensity } });
+        const shown = () => scene.flags.sacadia?.calendarShown ?? '';
+        const today = () => scene.flags.sacadia?.travel?.today ?? {};
+        try {
+          await scene.update({ weather: '', 'flags.indy-route.routes': [{ id: 'quench', name: 'Quench road', points: [{ x: 100, y: 100 }, { x: 1100, y: 1100 }] }],
+            'flags.sacadia.travel': { routeId: 'quench', today: { weather: 0 } } });
+          await until(() => stage().querySelector('.ms-calendar'), { what: "the window's word on Calendaria" });
+          calendar(W('blizzard', 'severe', 5, 'snow', 1, 100));
+          await until(() => scene.weather === 'blizzard' && shown() === 'blizzard@100', { what: "Foundry's blizzard" });
+          await until(() => today().weather === -3 && today().weatherFrom === 'Calendaria: Blizzard', { what: "the journey's day" });
+          // A drizzle shows as Foundry's rain, and the day still takes the calendar's drizzle (nothing), not the rain's −1.
+          calendar(W('drizzle', 'standard', 0, 'drizzle', 0.2, 200));
+          await until(() => scene.weather === 'rain' && shown() === 'drizzle@200', { what: "a drizzle as Foundry's rain" });
+          await until(() => today().weatherFrom === 'Calendaria: Drizzle', { what: "the calendar's drizzle on the day" });
+          await sleep(500);
+          assert.equal(today().weather, 0, "the calendar's drizzle, not the rain effect's −1");
+          assert.equal(today().weatherFrom, 'Calendaria: Drizzle');
+          // The GM picks clear skies in the window: it stands through Calendaria's other news and a reload.
+          stage().querySelector('[data-action="weather"][data-weather=""]').click();
+          await until(() => scene.weather === '', { what: "the GM's clear skies" });
+          Hooks.callAll('calendaria.weatherChange', { bulk: true });
+          Hooks.callAll('calendaria.ready');
+          await sleep(800);
+          assert.equal(scene.weather, '', "the GM's clear skies stand");
+          // Rain, then a sandstorm, which Foundry has no effect for: the scene shows none, FXMaster has it. A fantasy rain
+          // keeps FXMaster's look.
+          calendar(W('rain', 'standard', 2, 'rain', 0.6, 300));
+          await until(() => scene.weather === 'rain' && shown() === 'rain@300', { what: "the calendar's rain" });
+          calendar(W('sandstorm', 'environmental', 4, null, 0, 400));
+          await until(() => scene.weather === '' && shown() === 'sandstorm@400', { what: 'no effect for a sandstorm' });
+          calendar(W('blood-rain', 'fantasy', 1, 'rain', 0.7, 500));
+          await until(() => shown() === 'blood-rain@500', { what: 'the blood rain taken' });
+          assert.equal(scene.weather, '', "a fantasy rain is FXMaster's");
+          // The scene's own Calendaria settings turn its weather effects off: the calendar's effect goes, and no more come.
+          calendar(W('snow', 'standard', 1, 'snow', 0.5, 600));
+          await until(() => scene.weather === 'snow', { what: "the calendar's snow" });
+          await scene.update({ 'flags.calendaria.weatherFxOverride': 'off' });
+          await until(() => scene.weather === '' && !shown(), { what: "the calendar's snow taken away" });
+          await until(() => !stage().querySelector('.ms-calendar'), { what: 'the window to drop its word on Calendaria' });
+          calendar(W('fog', 'standard', 0, 'drizzle', 0.1, 700));
+          await sleep(800);
+          assert.equal(scene.weather, '', 'no weather effects on this scene');
+          // On again: the calendar's weather at once.
+          await scene.update({ 'flags.calendaria.weatherFxOverride': 'inherit' });
+          await until(() => scene.weather === 'fog' && shown() === 'fog@700', { what: "the calendar's fog" });
+          // The setting off: the scene's weather is the GM's. On again: the calendar's at once.
+          await game.settings.set('sacadia', 'calendarSceneWeather', false);
+          calendar(W('hurricane', 'severe', 5, 'rain', 1, 800));
+          await sleep(800);
+          assert.equal(scene.weather, 'fog', 'the setting off leaves the scene alone');
+          await game.settings.set('sacadia', 'calendarSceneWeather', true);
+          await until(() => scene.weather === 'rainStorm' && shown() === 'hurricane@800', { what: "the hurricane as Foundry's rain storm" });
+        } finally {
+          if (had) Object.defineProperty(globalThis, 'CALENDARIA', had); else delete globalThis.CALENDARIA;
+          if (activeHad) Object.defineProperty(game.scenes, 'active', activeHad); else delete game.scenes.active;
+          if (!game.settings.get('sacadia', 'calendarSceneWeather')) await game.settings.set('sacadia', 'calendarSceneWeather', true);
+          await game.settings.set('sacadia', 'calendarFxAsked', false);
+          await scene.update({ 'flags.sacadia.travel': deleteKey(), 'flags.sacadia.calendarShown': deleteKey(), 'flags.indy-route': deleteKey(),
+            'flags.calendaria': deleteKey(), weather: '' });
         }
         assert.deepEqual(errors.errors, []);
       });

@@ -29,7 +29,7 @@ import { TravelLedger, onTravelArrive } from './apps/travel-ledger.mjs';
 import { bindTravelRoll, logTravelRoll, onTravelAsk, pruneTravelButtons } from './rules/travel-roles.mjs';
 import { PrepCheck } from './apps/prep-check.mjs';
 import { MapStage } from './apps/map-stage.mjs';
-import { STAGE_TOOL, followCalendarWeather, newMapVersion, onSceneWeather, preloadMapVersions, setMapVersionImage, setWeather, showMapVersion, stageTool } from './rules/map-stage.mjs';
+import { STAGE_TOOL, followCalendarWeather, newMapVersion, offerCalendarFx, onCalendarSceneSwitch, onSceneWeather, preloadMapVersions, setMapVersionImage, setWeather, showCalendarWeather, showMapVersion, stageTool } from './rules/map-stage.mjs';
 // Import DataModel classes
 import * as models from './data/_module.mjs';
 // In-Foundry tests: registered only when the Quench module is active.
@@ -166,6 +166,27 @@ Hooks.once('init', function () {
     type: Boolean,
     default: true,
   });
+
+  // With Calendaria: the active scene shows its weather with Foundry's own effect where there is one (rules/map-stage.mjs
+  // showCalendarWeather); FXMaster, through Calendaria, has the rest. Turned on again, it shows the calendar's weather
+  // at once and asks again about Calendaria's FXMaster effects (offerCalendarFx).
+  game.settings.register('sacadia', 'calendarSceneWeather', {
+    name: 'SACADIA.Settings.CalendarSceneWeather.Name',
+    hint: 'SACADIA.Settings.CalendarSceneWeather.Hint',
+    scope: 'world',
+    config: !!game.modules.get('calendaria')?.active,
+    type: Boolean,
+    default: true,
+    onChange: (on) => {
+      if (!on || game.users.activeGM !== game.user) return;
+      (async () => {
+        await game.settings.set('sacadia', 'calendarFxAsked', false);
+        await showCalendarWeather(undefined, { force: true });
+        await offerCalendarFx();
+      })().catch((err) => console.error('Sacadia | calendar weather', err));
+    },
+  });
+  game.settings.register('sacadia', 'calendarFxAsked', { scope: 'world', config: false, type: Boolean, default: false });
 
   game.settings.register('sacadia', 'conditionStacking', {
     name: 'SACADIA.Settings.ConditionStacking.Name',
@@ -731,23 +752,36 @@ Hooks.on('createChatMessage', (message) => {
   if (s?.travelAsk) onTravelAsk(message).catch((e) => reportError('travel ask', e));
   if ((s?.travelRoll || s?.travelFates) && game.users.activeGM === game.user) logTravelRoll(message);
 });
-Hooks.on('updateScene', (scene, changes) => {
+Hooks.on('updateScene', (scene, changes, options) => {
   if (foundry.utils.hasProperty(changes, 'flags.sacadia.travel')) {
     TravelLedger.refresh(scene);
     pruneTravelButtons(scene);
   }
   // The map and its weather (rules/map-stage.mjs): a journey's day follows the scene's weather effect; the GM's
-  // window follows the scene.
-  onSceneWeather(scene, changes);
+  // window follows the scene. A scene made active shows Calendaria's weather, unless its Calendaria settings say not.
+  onSceneWeather(scene, changes, options);
   MapStage.refresh(scene);
+  if (changes.active === true) calendarWeather(scene);
+  else if (foundry.utils.hasProperty(changes, 'flags.calendaria.weatherFxOverride')) {
+    onCalendarSceneSwitch(scene).catch((err) => console.error('Sacadia | calendar weather', err));
+  }
 });
 // A level's picture changed (a map version shown, or given another): the window names it. Opening a map loads the
 // pictures of its other versions, so a swap doesn't wait for them.
 Hooks.on('updateLevel', (level) => MapStage.refresh(level.parent));
-// Calendaria's weather (rules/map-stage.mjs): a journey's day follows it, when it changes and once the calendar is up.
-const calendarWeather = () => followCalendarWeather().catch((err) => console.error('Sacadia | calendar weather', err));
-Hooks.on('calendaria.weatherChange', calendarWeather);
-Hooks.on('calendaria.ready', calendarWeather);
+// Calendaria's weather (rules/map-stage.mjs): a journey's day follows it, and the active scene shows it with Foundry's
+// own effects, when it changes and once the calendar is up. Up, it asks once about Calendaria's FXMaster effects.
+function calendarWeather(scene) {
+  (async () => {
+    await followCalendarWeather();
+    await showCalendarWeather(scene?.documentName === 'Scene' ? scene : undefined);
+  })().catch((err) => console.error('Sacadia | calendar weather', err));
+}
+Hooks.on('calendaria.weatherChange', () => calendarWeather());
+Hooks.on('calendaria.ready', () => {
+  calendarWeather();
+  offerCalendarFx().catch((err) => console.error('Sacadia | calendar weather', err));
+});
 Hooks.on('canvasReady', () => {
   MapStage.refresh();
   preloadMapVersions();

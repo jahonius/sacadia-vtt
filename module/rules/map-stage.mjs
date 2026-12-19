@@ -11,13 +11,15 @@
  * its day's weather from the effect shown (helpers/travel.mjs `sceneWeatherModifier`), whoever set it: this window,
  * the scene's own settings, or a module that sets the scene's weather.
  *
- * Calendaria (the calendar module, with weather of its own by climate zone, which it shows on scenes through FXMaster
- * and not through the scene's weather effect): a journey takes its day's weather from Calendaria's too, read through
- * its weather manager and its `calendaria.weatherChange` hook (`calendarWeatherModifier`). Whichever changed last
- * stands, and the ledger says where the day's weather came from.
+ * Calendaria (the calendar module, with weather of its own by climate zone): a journey takes its day's weather from
+ * Calendaria's too, read through its weather manager and its `calendaria.weatherChange` hook (`calendarWeatherModifier`).
+ * Whichever changed last stands, and the ledger says where the day's weather came from. The active scene shows
+ * Calendaria's weather with Foundry's own effect where there is one (`showCalendarWeather`); Calendaria shows weather
+ * only through FXMaster, which is left the weathers Foundry has no effect for (`offerCalendarFx`).
  */
 import { CARRIED, KINDS, LEVEL_KEYS, findVersion, freshName, kept, levelUpdates, listVersions, swapPlan, versionImages } from '../helpers/map-versions.mjs';
 import { calendarWeatherModifier, sceneWeatherModifier } from '../helpers/travel.mjs';
+import { calendarSceneEffect, foundryWeatherOverrides } from '../helpers/calendar-weather.mjs';
 import { deleteKey, replaceWith } from '../helpers/update-ops.mjs';
 
 const ROOT = 'flags.sacadia.mapVersions';
@@ -195,10 +197,11 @@ export async function setWeather({ weather, light } = {}, scene = canvas.scene) 
 
 /**
  * A scene's weather changed: a journey on it takes its day's weather from the effect on show (the active GM's client
- * writes it). An effect the book's table doesn't cover leaves the day as the GM set it.
+ * writes it). An effect the book's table doesn't cover leaves the day as the GM set it. The effect Calendaria's weather
+ * put on the scene doesn't: the journey takes that weather from the calendar itself, which says more than the effect.
  */
-export function onSceneWeather(scene, changes) {
-  if (!('weather' in changes) || game.users.activeGM !== game.user) return;
+export function onSceneWeather(scene, changes, options = {}) {
+  if (!('weather' in changes) || options.sacadiaCalendar || game.users.activeGM !== game.user) return;
   const travel = scene.flags?.sacadia?.travel;
   if (!travel?.routeId && !travel?.log?.length) return;
   const modifier = sceneWeatherModifier(scene.weather);
@@ -249,6 +252,85 @@ export async function followCalendarWeather() {
     await scene.update({ 'flags.sacadia.travel.today.weather': modifier, 'flags.sacadia.travel.today.weatherFrom': from,
       'flags.sacadia.travel.today.calendarSeen': seen });
   }
+}
+
+/**
+ * Calendaria's weather shows on this scene with Foundry's own effects: the setting (Calendaria's weather on the scene)
+ * is on, and the scene's own Calendaria settings don't turn its weather effects off.
+ */
+export function calendarShowsOn(scene) {
+  return !!scene && !!globalThis.CALENDARIA && !!game.settings.get('sacadia', 'calendarSceneWeather')
+    && scene.flags?.calendaria?.weatherFxOverride !== 'off';
+}
+
+/**
+ * Calendaria's weather on the active scene, with Foundry's own effect (`calendarSceneEffect`): rain, a rain storm,
+ * snow, a blizzard, fog or falling leaves, and none for a weather Foundry has no effect for (FXMaster's, through
+ * Calendaria). The active GM's client sets it, when the calendar's weather changes or comes up and when another scene
+ * becomes active, as Calendaria does with FXMaster. Only a weather the scene hasn't shown yet is put on it
+ * (`flags.sacadia.calendarShown`), so an effect the GM picks by hand stands until the calendar's weather changes;
+ * `force` puts it on anyway. A calendar with no weather set leaves the scene as it is.
+ * @param {Scene} [scene]
+ * @param {{force?: boolean}} [options]
+ */
+export async function showCalendarWeather(scene = game.scenes.active, { force = false } = {}) {
+  if (game.users.activeGM !== game.user || !calendarShowsOn(scene)) return null;
+  const weather = calendarWeatherFor(scene);
+  if (!weather) return null;
+  const seen = calendarWeatherKey(weather);
+  if (!force && (scene.flags?.sacadia?.calendarShown ?? '') === seen) return null;
+  let effect = calendarSceneEffect(weather);
+  if (effect && !CONFIG.weatherEffects[effect]) effect = '';
+  const patch = { 'flags.sacadia.calendarShown': seen };
+  if ((scene.weather ?? '') !== effect) patch.weather = effect;
+  return scene.update(patch, { sacadiaCalendar: true });
+}
+
+/**
+ * The active scene's own Calendaria settings turned its weather effects off or on again: off takes away the effect
+ * the calendar put there (one the GM chose stays); on puts the calendar's weather on it.
+ */
+export async function onCalendarSceneSwitch(scene) {
+  if (game.users.activeGM !== game.user || scene !== game.scenes.active || !globalThis.CALENDARIA) return null;
+  if (calendarShowsOn(scene)) return showCalendarWeather(scene, { force: true });
+  const shown = scene.flags?.sacadia?.calendarShown;
+  if (!shown) return null;
+  const weather = calendarWeatherFor(scene);
+  const ours = calendarWeatherKey(weather) === shown && (scene.weather ?? '') === calendarSceneEffect(weather);
+  return scene.update({ 'flags.sacadia.calendarShown': deleteKey(), ...(ours && scene.weather ? { weather: '' } : {}) },
+    { sacadiaCalendar: true });
+}
+
+/**
+ * Calendaria plays an FXMaster effect for its weathers too (its FXMaster option), so a weather Foundry's effects show
+ * would show twice. Once, the active GM is asked to set those weathers' FXMaster effect to None in Calendaria
+ * (`foundryWeatherOverrides`, as its Weather Editor would, where each can be set again); FXMaster keeps the rest. Asked
+ * again only when the setting is turned off and on.
+ */
+export async function offerCalendarFx() {
+  const manager = globalThis.CALENDARIA?.managers?.WeatherManager;
+  if (!manager || game.users.activeGM !== game.user || !game.modules.get('fxmaster')?.active) return null;
+  if (!game.settings.get('sacadia', 'calendarSceneWeather') || game.settings.get('sacadia', 'calendarFxAsked')) return null;
+  let plan;
+  try {
+    if (!game.settings.get('calendaria', 'fxmasterEnabled')) return null;
+    plan = foundryWeatherOverrides(manager.getAllPresets?.() ?? [], game.settings.get('calendaria', 'weatherVisualOverrides'));
+  } catch (err) {
+    console.warn("Sacadia | couldn't read Calendaria's weathers", err);
+    return null;
+  }
+  if (!plan.changed.length) return null;
+  const yes = await foundry.applications.api.DialogV2.confirm({
+    window: { title: loc('SACADIA.Stage.CalendarFx.Title'), icon: 'fa-solid fa-cloud-sun-rain' },
+    content: `<p>${fmt('SACADIA.Stage.CalendarFx.Ask', { n: plan.changed.length })}</p>`,
+    rejectClose: false,
+  });
+  if (yes === null) return null;
+  await game.settings.set('sacadia', 'calendarFxAsked', true);
+  if (!yes) return false;
+  await game.settings.set('calendaria', 'weatherVisualOverrides', plan.overrides);
+  ui.notifications.info(fmt('SACADIA.Stage.CalendarFx.Done', { n: plan.changed.length }));
+  return plan.changed;
 }
 
 /** Load the pictures of the versions not on show, so a swap doesn't wait for them (every client, as it opens the map). */

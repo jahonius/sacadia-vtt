@@ -14,6 +14,8 @@
   - *Additive:* a house rule where new levels add to existing ones.
 - **Charge Move for a drag** (on by default): in combat, a creature dragged on its own turn pays for the move
   (under Turns, below). Off, movement is only counted and everyone presses Move themselves.
+- **Calendaria's weather on the scene** (on by default; shown only with the Calendaria module): the active scene
+  shows Calendaria's weather with Foundry's own weather effects (under Weather and light, below).
 
 Players never see NPC defenses, DR, or Health in any resolution mode.
 
@@ -125,6 +127,14 @@ the change at once. From a macro: `game.sacadia.setWeather({ weather: 'fog', lig
   slows nothing; fog, rain, hail or a sandstorm slows the day by 1; snow, sleet or a heavy storm by 2; a blizzard by
   3. The ledger says where the day's weather came from ("Calendaria: Rain"). Whichever changes last, the calendar or
   the scene's effect, stands. A weather you pick in the ledger stands until the calendar's own weather changes.
+- **Calendaria's weather on the scene.** The active scene also shows Calendaria's weather with Foundry's own effect
+  where there is one: drizzle, rain, sleet and light hail as rain; thunderstorms, hurricanes, monsoons and heavy hail
+  as a rain storm; snow; a blizzard; fog and mist; autumn leaves. Other weathers (cloud, wind, heat, sandstorms, ash)
+  and the fantasy ones have no Foundry effect, so they're left to Calendaria's FXMaster effects, if its FXMaster
+  option is on. So that a weather doesn't show twice, Sacadia asks you once to set those weathers' FXMaster effect to
+  None in Calendaria. You can set each one again in Calendaria's Weather Editor. A weather you pick in **Map, Weather
+  and Light** stands until the calendar's weather changes. A scene whose Calendaria settings turn weather effects off
+  is left alone. The game setting **Calendaria's weather on the scene** turns it all off.
 - The weather and the dark change no rolls. What fog and night do in a fight is yours to rule.
 
 The same window keeps **versions of a map** to swap between in play (see *Maps, Traps and Zones*).

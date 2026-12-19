@@ -3,7 +3,7 @@
  * effect and light in a click each, and the map's versions: keep the map as it stands as a new one, show another, give
  * one another picture. rules/map-stage.mjs does the work; this draws it and redraws when the scene changes.
  */
-import { LIGHTS, deleteMapVersion, mapVersions, newMapVersion, renameMapVersion, setMapVersionImage, setWeather, showMapVersion } from '../rules/map-stage.mjs';
+import { LIGHTS, calendarShowsOn, deleteMapVersion, mapVersions, newMapVersion, renameMapVersion, setMapVersionImage, setWeather, showMapVersion } from '../rules/map-stage.mjs';
 import { sceneWeatherModifier, WEATHER } from '../helpers/travel.mjs';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -69,6 +69,7 @@ export class MapStage extends HandlebarsApplicationMixin(ApplicationV2) {
       ...context,
       weather: effects.map(([id, label]) => ({ id, label: loc(label), icon: WEATHER_ICONS[id] ?? 'fa-solid fa-cloud', active: (scene.weather ?? '') === id, hint: slow(id) })),
       travels,
+      calendar: calendarShowsOn(scene),
       lights: Object.entries(LIGHTS).map(([id, level]) => ({ id, label: loc(`SACADIA.Stage.Light.${id}`), icon: LIGHT_ICONS[id], active: Math.abs(darkness - level) < 0.01 })),
       lightLocked: scene.environment.darknessLock,
       versions: list.map((v) => ({
