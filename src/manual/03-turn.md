@@ -26,12 +26,42 @@ you've already exhausted, it costs **+1 AP**. The **Abilities** tab shows:
 
 - your **AP** (the ↺ button resets your turn if you need to fix a mistake);
 - which limbs are exhausted;
-- the **actions you've taken this turn**, each with an **Undo** that refunds its AP and limb.
+- the **actions you've taken this turn**, each with an **Undo** that gives back what it took from your sheet: its AP
+  and limbs, the pool points and Lore Points it spent, its once-per count, and a Boost it used up. What it did to
+  anyone else (damage, conditions, AP given away) stays, and the Gamemaster's notes have the buttons for those.
 
 The **Basic Actions** buttons (Move, 5ft Adjust, Climb, Drop, Hurdle, Disengage, Switch Item, Steady, Hide,
 Make Trait Check, and so on) spend AP and limbs for actions that aren't abilities. A button with a d20 (**Attack**,
 **Kick**, **Rend Armor**, **Help**) uses your own ability of that name, the same as clicking its card: it rolls and
 pays once. With more than one weapon at hand, Attack asks which attack to make.
+
+Each button exhausts the limb the rulebook prints beside the action (pp.237–239): **Move** and **Kick** use Legs;
+**Climb**, **Drop**, **Disengage**, **Switch Item**, **Steady**, **Hide**, **Help** and **Make Trait Check** use Body,
+so a second one of those in a turn costs +1 AP; the two Boosts, **5ft Adjust** and **Hurdle**, exhaust nothing.
+**Other** is for anything else: it asks what you're doing, how many AP it costs and which limbs it exhausts, and
+shows the cost before you spend it.
+
+**Moving your token pays for itself.** In combat, on your own turn, dragging your token (or stepping it with the
+arrow keys) is your movement, and the sheet logs it for you:
+
+- The first 5ft of your turn is your free **5ft Adjust**.
+- Go further and the whole trip is a **Move** (1 AP, Legs). The Adjust comes back out of the log, since you can't
+  do both in a turn.
+- One Move covers your Move Speed, with as many stops along it as you like. A foot past that is another Move,
+  which costs 2 AP because your Legs are spent.
+- Difficult terrain counts double.
+
+A row the system logged has footprints beside it. To take a step back, press **Ctrl+Z** on the map: the token
+returns and what it cost comes back. **Undo** on the row in your turn log does something else: it gives the AP back
+and keeps the feet paid for, which is how the Gamemaster forgives a move (a push that happened on your turn, say).
+If you press **Move** first, the drag that follows is covered by it. If you have a second 5ft Adjust in a turn
+(Glidestep), press **5ft Adjust** before you step. Moving outside your turn costs nothing. If you move further
+than your AP pays for, the move still happens, and you and the Gamemaster get a whisper saying so. The Gamemaster
+can switch all of this off, and then you press Move yourself.
+
+**Climb** and **Drop** ask how far and move your token up or down. A Climb goes up to 5 × your Power in feet (at
+least 5ft), up a wall or down it. A Drop goes down up to 5 × your Finesse. Dropping further than that is a fall:
+you land Prone and the Gamemaster rules the damage. How high you stand matters for **Height** (see *Conditions*).
 
 The abilities are listed in the order you reach for them: **Active**, **Reactions & Boosts**, **Lore**, **Basic
 Actions & Reactions**, then **Passive**. Click a heading (or the Basic Actions heading) to fold that section away;
@@ -70,12 +100,22 @@ Close Quarter allow one on certain reactions, and Boosted Attack / Boost Stack a
 divine-weapon attack. If more Boosts are armed than the action allows, you choose which to spend. A
 Boost whose condition isn't met stays armed.
 
+A Boost dragged to your macro bar arms the same way: press its macro to arm it, and again to disarm it. A
+note says which, and nothing is posted to chat until the action it rides.
+
 ## Reactions
 
 You have one reaction per round, shown as pips in the header. Some abilities give you more. When a
 reaction becomes possible (an ally is hit, an enemy moves next to you, an attack is about to land on
 you), the system whispers you a reminder or shows buttons on the GM's resolution card.
 Reaction-tagged abilities spend your reaction when you use them.
+
+When an enemy moves in combat, the basic reactions are offered to whoever could take them, from where the
+move started and ended: **Don't Leave** when the enemy was within 5ft of you, **Reaction Attack** when it left
+your melee weapon's reach, **Ticket to Enter** when it came within 10ft of your long weapon, **Base Clobber**
+when it closed to 5ft of your ranged weapon, and **Grab** when it moved off from 5ft while you're Steadied. Your allies' moves offer none.
+The reminder reads only where the move began and ended, so a path that dips in and out of reach is yours to
+call.
 
 ## Focus
 

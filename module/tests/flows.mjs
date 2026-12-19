@@ -251,6 +251,32 @@ export function registerFlows(quench) {
         assert.deepEqual([...fighter.system.armedBoosts], []);
       });
 
+      it('an attack with nothing targeted says so, to the roller and on the card, and asks the GM for nothing', async () => {
+        target();
+        const said = [];
+        const warn = ui.notifications.warn;
+        ui.notifications.warn = (message, options) => { said.push(String(message)); return warn.call(ui.notifications, message, options); };
+        const since = Date.now();
+        try { await fighter.sheet.useAbility(attack); } finally { ui.notifications.warn = warn; }
+        const card = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /card-notarget/.test(m.content)),
+          { what: 'the card with its no-target line' });
+        assert.ok(said.some((s) => /nothing is targeted/.test(s)), `the roller is warned (${said.join(' | ') || 'nothing said'})`);
+        assert.equal(card.flags?.sacadia?.attack, undefined, 'no attack is sent to the GM to resolve');
+        assert.ok(card.rolls.length > 0, 'the roll is still posted');
+      });
+
+      it("a Boost's hotbar macro arms it as a click on its card does, posts no card, and a second press disarms it", async () => {
+        const glide = fighter.items.find((i) => i.flags?.sacadia?.catalogId === 'bd_whisperglide') ?? (await give(fighter, 'bd_whisperglide'))[0];
+        await fighter.update({ 'system.armedBoosts': [], 'system.boostsUsed': [] });
+        const since = Date.now();
+        game.sacadia.rollItemMacro(glide.uuid);
+        await until(() => fighter.system.armedBoosts.includes('bd_whisperglide'), { what: 'the macro to arm the Boost' });
+        await sleep(300);
+        assert.equal(game.messages.contents.filter((m) => (m.timestamp ?? 0) >= since).length, 0, 'no card is posted');
+        game.sacadia.rollItemMacro(glide.uuid);
+        await until(() => !fighter.system.armedBoosts.includes('bd_whisperglide'), { what: 'a second press to disarm it' });
+      });
+
       it('a no-roll effect gives the target its condition through the GM', async () => {
         const [sluggish] = await give(fighter, 'that_sluggish_feeling');
         await fighter.update({ 'system.reaction.value': 1 });
@@ -259,6 +285,46 @@ export function registerFlows(quench) {
         await fighter.sheet.useAbility(sluggish);
         await settle(since);
         await until(() => actors.victim.system.conditions.slowed.value > 0, { timeout: 15000, what: 'Slowed on the target' });
+      });
+
+      it("Ask for a Check: the GM's targets roll it against the enemy selected, its DC is marked as the GM's, and a failure brings its condition", async () => {
+        const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
+        const dc = actors.blocker.system.checkDc;
+        await actors.blocker.update({ 'system.checkDc': 40 }); // nothing the fighter rolls passes
+        await fighter.update({ 'system.conditions.pinned.value': 0 });
+        target(tok.fighter);
+        canvas.tokens.releaseAll();
+        canvas.tokens.get(tok.blocker.id).control({ releaseOthers: true });
+        await until(() => canvas.tokens.controlled.length === 1 && game.user.targets.size === 1, { what: 'one enemy selected and the fighter targeted' });
+        const tool = ui.controls.controls.tokens.tools.sacadiaAskCheck;
+        assert.ok(tool?.button && tool.visible !== false, "the GM's button is with the tokens' tools");
+        // The dialog opens with the roster's reading of the table; the stub presses Ask on it as it stands.
+        const card = await game.sacadia.askForCheck({ what: 'The rope bridge', trait: 'finesse', condition: 'pinned', level: 2 });
+        assert.ok(card, 'a card was posted');
+        const button = parse(card.content).querySelector('[data-action="rollSave"]');
+        assert.deepEqual([button.dataset.trait, button.dataset.dc, button.dataset.secretdc], ['finesse', '40', '1'], "the enemy's Check DC, kept from the players");
+        assert.equal(button.dataset.targets, tok.fighter.uuid, 'only the fighter rolls it');
+        assert.equal(button.dataset.caster, actors.blocker.uuid, 'against the enemy that was selected');
+        assert.match(card.content, /The rope bridge/);
+        assert.match(card.content.replace(/<[^>]+>/g, ' '), /Finesse Check against [^,]*Blocker, for [^.]*Fighter\. On a failure: Pinned 2\./);
+        // The GM's own view keeps the number.
+        const shown = await until(() => document.querySelector(`[data-message-id="${card.id}"] [data-action="rollSave"]`), { what: 'the card in the chat log' });
+        assert.match(shown.textContent, /Check DC 40/);
+        const since = Date.now();
+        shown.click();
+        const result = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /save-card/.test(m.content)), { timeout: 15000, what: 'the check card' });
+        await until(() => fighter.system.conditions.pinned.value === 2, { what: `Pinned 2 on the fighter (has ${fighter.system.conditions.pinned.value})` });
+        assert.match(result.content, /class="gm-secret">Check DC 40</, "the result's DC is marked for the GM alone");
+        assert.equal(result.flags.sacadia.saveOf.saver, fighter.uuid, 'and the card knows the fighter has rolled');
+        // Without the dialog, for a macro: the DC shown, a named roller, no condition.
+        const open = await game.sacadia.askForCheck({ trait: 'power', dc: 9, who: [tok.victim.uuid], showDc: true }, { prompt: false });
+        const b2 = parse(open.content).querySelector('[data-action="rollSave"]');
+        assert.deepEqual([b2.dataset.trait, b2.dataset.dc, b2.dataset.secretdc, b2.dataset.targets, b2.dataset.caster], ['power', '9', '0', tok.victim.uuid, '']);
+        // Nothing to roll is refused.
+        assert.isNull(await game.sacadia.askForCheck({ trait: 'luck', who: [tok.victim.uuid] }, { prompt: false }));
+        await actors.blocker.update({ 'system.checkDc': dc });
+        await fighter.update({ 'system.conditions.pinned.value': 0 });
+        canvas.tokens.releaseAll();
       });
 
       it('a kill sets off kill triggers (Killing Frenzy banks a Surprised next target)', async () => {
@@ -274,6 +340,159 @@ export function registerFlows(quench) {
         await until(() => oracle.statuses.has('insane'), { what: 'Insanity' });
         await oracle.update({ 'system.conditions.madness.value': 0 });
         await until(() => !oracle.statuses.has('insane') && oracle.system.conditions.fatigue.value > 0, { what: 'Insanity to end with Fatigue' });
+      });
+
+      // Last in the batch: it starts a combat and walks the Blocker about.
+      it("an enemy's move is counted in feet, undone with Foundry's undo, and reminds the creature beside it of the basic reactions it opens, and of none when it opens none", async () => {
+        if (!fighter.items.some((i) => i.flags?.sacadia?.catalogId === 'basic_reaction_attack')) await give(fighter, 'basic_dont_leave', 'basic_reaction_attack', 'basic_ticket_to_enter');
+        const basics = fighter.items.filter((i) => ['basic_dont_leave', 'basic_reaction_attack', 'basic_ticket_to_enter'].includes(i.flags?.sacadia?.catalogId));
+        assert.deepEqual(basics.map((i) => [i.system.reactionTrigger, i.flags.sacadia.moveWindow]).sort(), [['move', 'enter10'], ['move', 'leave'], ['move', 'within']],
+          'the basic reactions carry the move they answer');
+        const combat = fx.track(await Combat.create({ scene: canvas.scene.id, active: true }));
+        await combat.createEmbeddedDocuments('Combatant', [{ tokenId: tok.fighter.id, sceneId: canvas.scene.id, actorId: fighter.id }]);
+        await combat.startCombat();
+        await until(() => game.combat?.started, { what: 'the combat' });
+        await fighter.update({ 'system.reaction.value': 1 });
+        const home = { x: tok.blocker.x, y: tok.blocker.y };
+        const size = canvas.grid.size;
+        /** Move the Blocker to a square (in squares from the Fighter) and return the reactions the Fighter is reminded of. */
+        const step = async (dx, dy) => {
+          const since = Date.now();
+          await tok.blocker.update({ x: tok.fighter.x + dx * size, y: tok.fighter.y + dy * size });
+          await sleep(700);
+          // Only the basic reactions: one a profession gave the Fighter earlier in this batch is offered on any move nearby.
+          const basic = new Set(fighter.items.filter((i) => i.flags?.sacadia?.moveWindow).map((i) => i.name));
+          return game.messages.contents.filter((m) => (m.timestamp ?? 0) >= since && /reaction-prompt/.test(m.content))
+            .flatMap((m) => [...m.content.matchAll(/class="reaction-opt">([^<]+)</g)].map((x) => x[1])).filter((n) => basic.has(n)).sort();
+        };
+        const counted = () => actors.blocker.system.combatState?.movedFeet ?? 0;
+        try {
+          await tok.blocker.update({ x: tok.fighter.x + size, y: tok.fighter.y });
+          await sleep(300);
+          const feet = counted();
+          assert.deepEqual(await step(1, 1), ["Don't Leave"], 'a step that stays beside the Fighter: a move within a short weapon\'s range');
+          assert.deepEqual(await step(3, 1), ["Don't Leave", 'Reaction Attack'], 'out of reach');
+          assert.deepEqual(await step(2, 1), [], 'from 15ft to 10ft: a dagger has no Ticket to Enter');
+          assert.deepEqual(await step(3, 1), [], 'and away again, from outside reach');
+          // Four moves of 5, 10, 5 and 5ft, each counted from Foundry's own measure of it; its undo gives the last one back.
+          await until(() => counted() === feet + 25, { what: `the Blocker's 25ft to be counted (${counted() - feet})` });
+          await canvas.tokens.undoHistory();
+          await until(() => tok.blocker._source.x === tok.fighter.x + 2 * size && counted() === feet + 20, { what: `the undone 5ft to come off (${counted() - feet})` });
+          await sleep(700);
+          // An ally of the Fighter's walking off is no one's opportunity.
+          await tok.blocker.update({ disposition: 1, x: tok.fighter.x + size, y: tok.fighter.y });
+          await sleep(300);
+          assert.deepEqual(await step(3, 0), [], 'an ally leaving');
+        } finally {
+          await tok.blocker.update({ disposition: -1, ...home });
+          await combat.delete();
+        }
+      });
+
+      it("a creature dragged on its own turn pays for it: 5ft is its free Adjust, further a Move, a Move Speed later another; Foundry's undo gives it back, a forgiven Move stays forgiven, and a move out of turn is free", async () => {
+        const combat = fx.track(await Combat.create({ scene: canvas.scene.id, active: true }));
+        await combat.createEmbeddedDocuments('Combatant', [
+          { tokenId: tok.fighter.id, sceneId: canvas.scene.id, actorId: fighter.id, initiative: 20 },
+          { tokenId: tok.blocker.id, sceneId: canvas.scene.id, actorId: actors.blocker.id, initiative: 10 }]);
+        await combat.startCombat();
+        await until(() => game.combat?.started, { what: 'the combat' });
+        const mine = combat.turns.findIndex((c) => c.tokenId === tok.fighter.id);
+        if (combat.turn !== mine) await combat.update({ turn: mine });
+        await until(() => game.combat.combatant?.tokenId === tok.fighter.id, { what: "the Fighter's turn" });
+        const home = { fighter: { x: tok.fighter.x, y: tok.fighter.y }, blocker: { x: tok.blocker.x, y: tok.blocker.y } };
+        const size = canvas.grid.size;
+        const row = home.fighter.y + 3 * size;
+        const cs = () => fighter.system.combatState;
+        const rows = () => fighter.system.actionLog.map((e) => `${e.key.replace('basic:', '')}${e.auto ? '*' : ''}:${e.spent}`).join(' ');
+        const state = () => `${cs().moveSpent}ft of ${cs().moveCredit}, ${fighter.system.ap.value} AP, [${rows()}]`;
+        /** Drag the Fighter to a square of its row (in squares from where it starts), as a player's drag is sent. */
+        const drag = (squares, doc = tok.fighter, y = row) => doc.move([{ x: home.fighter.x + squares * size, y }], { method: 'dragging' });
+        const settled = async (what, test) => { await until(test, { what: `${what} (${state()})` }); await sleep(250); };
+        try {
+          assert.equal(fighter.system.speed.value, 30, 'the Fighter moves 30ft');
+          // Put on its row by the Gamemaster, through the API: nobody's Move.
+          await tok.fighter.update({ x: home.fighter.x, y: row });
+          await sleep(500);
+          await resetActionEconomy(fighter);
+          await fighter.update({ 'system.ap.value': 3 });
+          assert.equal(state(), '0ft of 0, 3 AP, []', 'a move through the API costs nothing');
+
+          await drag(1);
+          await settled('the first 5ft', () => cs().moveSpent === 5 && fighter.system.actionLog.length === 1);
+          assert.equal(state(), '5ft of 0, 3 AP, [fiveFootAdjust*:0]', 'the first 5ft is a 5 Foot Adjust, free');
+          assert.equal(fighter.system.exhaustion.legs, false, 'which spends no limb');
+
+          await drag(2);
+          await settled('the second 5ft', () => cs().moveSpent === 10 && cs().moveCredit === 30);
+          assert.equal(state(), '10ft of 30, 2 AP, [move*:1]', 'going further makes it a Move, and the Adjust is taken back');
+          assert.equal(fighter.system.exhaustion.legs, true, 'a Move spends the Legs');
+
+          await drag(6);
+          await settled('30ft in all', () => cs().moveSpent === 30);
+          assert.equal(state(), '30ft of 30, 2 AP, [move*:1]', 'a Move split by a stop is still one Move');
+
+          await drag(7);
+          await settled('the 35th foot', () => cs().moveSpent === 35 && cs().moveCredit === 60);
+          assert.equal(state(), '35ft of 60, 0 AP, [move*:1 move*:2]', 'past the Move Speed is a second Move, 2 AP on spent Legs');
+
+          await canvas.tokens.undoHistory();
+          await settled('the undone step', () => cs().moveSpent === 30 && cs().moveCredit === 30);
+          assert.equal(state(), '30ft of 30, 2 AP, [move*:1]', "Foundry's undo takes the step back and its Move with it");
+
+          // Further than the AP pays for: it moves, the row says what it took, and whoever moved it is told.
+          await fighter.update({ 'system.ap.value': 1 });
+          const since = Date.now();
+          await drag(7);
+          await settled('the unaffordable Move', () => cs().moveCredit === 60);
+          assert.equal(state(), '35ft of 60, 0 AP, [move*:1 move*:1]', 'a Move it cannot pay takes what AP there is');
+          const note = await until(() => game.messages.contents.find((m) => (m.timestamp ?? 0) >= since && /move-charge-note/.test(m.content)), { what: 'the note that it was short' });
+          assert.match(note.content, /costs 2 AP and they had 1/, 'the note says what it cost and what was left');
+          assert.ok(note.whisper.length, 'whispered, to its owners and the Gamemaster');
+
+          // Forgiven from the turn log: the AP comes back and the feet stay paid, so the next step is not charged again.
+          await fighter.sheet.render(true);
+          const undo = await until(() => fighter.sheet.element?.querySelector('[data-action="undoAction"][data-index="1"]'), { what: 'the Undo button' });
+          assert.ok(fighter.sheet.element.querySelector('.log-entry .log-auto'), 'a row the system wrote is marked in the log');
+          undo.click();
+          await settled('the forgiven Move', () => fighter.system.actionLog.length === 1);
+          assert.equal(state(), '35ft of 60, 1 AP, [move*:1]', 'undone in the turn log, a charged Move keeps what it paid for');
+          await drag(8);
+          await settled('a step inside what was forgiven', () => cs().moveSpent === 40);
+          assert.equal(state(), '40ft of 60, 1 AP, [move*:1]', 'and the next step is free');
+          await fighter.sheet.close();
+
+          // A Move pressed on the palette covers a Move Speed like any other.
+          await resetActionEconomy(fighter);
+          await fighter.update({ 'system.ap.value': 3 });
+          await fighter.sheet.render(true);
+          (await until(() => fighter.sheet.element?.querySelector('[data-action="logBasicAction"][data-basic="move"]'), { what: 'the Move chip' })).click();
+          await settled('the pressed Move', () => cs().moveCredit === 30);
+          await drag(4);
+          await settled('20ft under a pressed Move', () => cs().moveSpent === 20);
+          assert.equal(state(), '20ft of 30, 2 AP, [move:1]', 'a pressed Move covers the drag that follows');
+          await fighter.sheet.close();
+
+          // Not on its turn: counted, never charged.
+          await actors.blocker.update({ 'system.actionLog': [] });
+          await drag(2, tok.blocker, home.blocker.y - 2 * size);
+          await until(() => (actors.blocker.system.combatState?.movedFeet ?? 0) > 0, { what: "the Blocker's move to be counted" });
+          await sleep(400);
+          assert.deepEqual([actors.blocker.system.actionLog.length, actors.blocker.system.combatState.moveSpent], [0, 0], 'a creature moved out of turn pays nothing');
+
+          // And with the setting off, nobody is charged.
+          await resetActionEconomy(fighter);
+          await game.settings.set('sacadia', 'chargeMove', false);
+          await drag(0);
+          await until(() => (cs().movedFeet ?? 0) > 0, { what: 'the move to be counted' });
+          await sleep(400);
+          assert.equal(rows(), '', 'with the setting off, a drag is only counted');
+        } finally {
+          await game.settings.set('sacadia', 'chargeMove', true);
+          await fighter.sheet.close();
+          await tok.fighter.update(home.fighter);
+          await tok.blocker.update(home.blocker);
+          await combat.delete();
+        }
       });
     });
   }, { displayName: 'Sacadia: reactions, Boosts, effects, kills, Insanity' });

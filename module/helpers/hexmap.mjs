@@ -8,7 +8,7 @@
  *     the hex's stats on the map)
  *   grid:  { size, columns, even }  only when the scene's own grid isn't hexagonal (the overlay is then a grid of its own)
  *   buildings: { buildingId: { hex: hexId, type, name, hidden } }  (phase 3: helpers/hex-buildings.mjs)
- *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …] } }  (phase 4: helpers/hex-roads.mjs)
+ *   roads: { roadId: { from: buildingId, to: buildingId, via: [hexId, …], at?: [[dx, dy], …] } }  (phase 4: helpers/hex-roads.mjs)
  *   townships: { townshipId: { name, faction, hexes: [hexId, …], base, pins } }  (phase 6: helpers/hex-townships.mjs)
  * A hex's data keys on its minted id, never on its offset, so a re-sized or re-gridded map re-places the hexes
  * (remapHexes) without orphaning their data. A hex left without a cell keeps its data, with `i` and `j` null.
@@ -131,6 +131,12 @@ export function parseOffsetKey(key) {
 
 /** An empty hex map. */
 export const emptyHexMap = () => ({ ids: {}, hexes: {}, buildings: {}, roads: {}, townships: {} });
+
+/**
+ * Whether a scene's map has been started: a hex has been placed. Buildings, roads, cities and townships all stand on
+ * hexes, so nothing else needs asking. The tools that only make sense on a map are offered only then.
+ */
+export const mapStarted = (map) => Object.keys(map?.hexes ?? {}).length > 0;
 
 /**
  * What the rules see of the map besides its hexes, all given by the caller but the buildings (rules/city/store.mjs

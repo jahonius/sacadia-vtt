@@ -89,3 +89,34 @@ export function toHitParts(actor, category, catalogId) {
   const total = (sys.bonuses?.toHit?.all ?? 0) + (category ? (sys.bonuses?.toHit?.[category] ?? 0) : 0) + (sys.abilityToHit?.[catalogId] ?? 0);
   return [...lines, ...remainder(lines, total, 'value')].filter((l) => l.value);
 }
+
+/**
+ * A card's modifier receipts, one line per thing that applied. A use gathers a receipt per activity, so the same
+ * modifier turns up once for each roll it touched: those repeats collapse. Two different sources with the same label,
+ * though, are two things (Bigger Stones taken twice for the same weapon is two die-steps): their numbers add into one
+ * line, where the old label-and-value key showed "+1 Step" for a roll that had stepped twice.
+ * `src` names the modifier a receipt came from (item id and index); receipts without one keep the old key.
+ * @param {{label: string, target: string, mode?: string, value: any, src?: string}[]} notes
+ * @returns {object[]} the receipts to show, in first-seen order
+ */
+export function mergeReceipts(notes) {
+  const seen = new Set();
+  const groups = new Map();
+  const out = [];
+  for (const n of notes ?? []) {
+    const key = `${n.label}|${n.target}|${n.value}|${n.src ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const group = `${n.label}|${n.target}|${n.mode ?? ''}`;
+    const prior = groups.get(group);
+    if (n.src && typeof n.value === 'number' && prior && !prior.srcs.has(n.src) && typeof prior.note.value === 'number') {
+      prior.note.value += n.value;
+      prior.srcs.add(n.src);
+      continue;
+    }
+    const note = { ...n };
+    out.push(note);
+    if (n.src && !prior) groups.set(group, { note, srcs: new Set([n.src]) });
+  }
+  return out;
+}

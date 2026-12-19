@@ -12,6 +12,8 @@ import { isWeaponItem, isVersatile, grantWeaponAttack, removeWeaponAttack } from
 import { staleItems } from './helpers/refresh.mjs';
 import { keepOwnership } from './helpers/adventure-import.mjs';
 import { deleteKey, replaceWith } from './helpers/update-ops.mjs';
+import { tallyMove } from './helpers/moved-feet.mjs';
+import { chargeOwnMove } from './rules/move-charge.mjs';
 import { syncFocus } from './helpers/focus.mjs';
 import { prestigePreUpdate, prestigePostUpdate, temperedAuraSweep, onAnchorEnded } from './helpers/prestige.mjs';
 import { deathThreshold } from './helpers/derivation.mjs';
@@ -19,24 +21,30 @@ import { GmManualLauncher, ManualLauncher } from './helpers/manual.mjs';
 import { ZoneConfig } from './sheets/zone-config.mjs';
 import { defineZoneBehavior, configureZones, resizeMadnessZones, zonesOf, deleteZone, carryZones } from './helpers/zones.mjs';
 import { revealHidden } from './helpers/conditions.mjs';
-import { abilityItem, ownsAbility } from './helpers/actor-utils.mjs';
+import { abilityItem, opposed, ownsAbility } from './helpers/actor-utils.mjs';
+import { footGap, moveWindowOpens } from './helpers/move-reactions.mjs';
 import { postRollCard, styleInitiativeMessage } from './helpers/chat-cards.mjs';
 import { migratePicks } from './helpers/legacy-picks.mjs';
-import { TravelLedger } from './apps/travel-ledger.mjs';
+import { TravelLedger, onTravelArrive } from './apps/travel-ledger.mjs';
+import { bindTravelRoll, logTravelRoll, onTravelAsk, pruneTravelButtons } from './rules/travel-roles.mjs';
 import { PrepCheck } from './apps/prep-check.mjs';
+import { MapStage } from './apps/map-stage.mjs';
+import { STAGE_TOOL, followCalendarWeather, newMapVersion, offerCalendarFx, onCalendarSceneSwitch, onSceneWeather, preloadMapVersions, setMapVersionImage, setWeather, showCalendarWeather, showMapVersion, stageTool } from './rules/map-stage.mjs';
 // Import DataModel classes
 import * as models from './data/_module.mjs';
 // In-Foundry tests: registered only when the Quench module is active.
 import './tests/quench.mjs';
 // GM-side rules (module/rules/): the hooks below call into them.
 import { applyBladeAuraTurnStart, turnAutomation, woadFacepaint, brassHorn } from './rules/turn.mjs';
-import { createItemMacro, rollItemMacro } from './rules/macros.mjs';
+import { createItemMacro, filePlayerMacro, filePlayerMacros, rollItemMacro } from './rules/macros.mjs';
 import { drawConditionLevels, reflectStatusToSchema, syncConditionEffects } from './rules/token-display.mjs';
 import { endInsane, goInsane, onMindMap } from './rules/madness.mjs';
 import { hasGmRequest, pendingRequests, reportError, resolveRequests } from './rules/requests.mjs';
 import { onApplyCondition, onApplyHp, onCallOfTheDying, onCritSelf, onGiveEffect, onMarkDead } from './rules/card-actions.mjs';
 import { onPostRoll } from './rules/reactions.mjs';
-import { onSaveRoll, zoneDamage, zoneSaveCard } from './rules/saves.mjs';
+import { markSaveButton, onSaveRoll, zoneDamage, zoneSaveCard } from './rules/saves.mjs';
+import { ASK_TOOL, askCheckTool, askForCheck } from './rules/ask-check.mjs';
+import { fall, fallFormula } from './rules/fall.mjs';
 import { reapOrphanGrants, removeSacadiaEffects } from './rules/grants.mjs';
 import { reconcileBasicGrants, reconcileProfessionGrants, refreshWorldItems, refreshableActors } from './rules/world.mjs';
 import { adoptOrigin, moveHeritageHp, queueIdentity, reconcileIdentityGrants } from './rules/identity.mjs';
@@ -64,7 +72,30 @@ Hooks.once('init', function () {
     prepCheck: (scene) => PrepCheck.open(scene),
     // File the imported adventure in Augur: Nexus, or fill in what's missing there (the Prologue macro).
     fileInNexus,
+    // Ask for a check (GM): a Trait Check for the creatures targeted, selected, or the party. A macro can pass what to
+    // ask, and `{ prompt: false }` to post it without the dialog.
+    askForCheck,
+    // A fall (p.245): `fall(token, { feet })` lands a creature Prone and rolls the book's damage for its size;
+    // `{ formula }` rolls something else ('' for none). `fallFormula(actor, feet)` only says what the book's dice are.
+    fall,
+    fallFormula,
+    // The map and its weather (GM): `mapStage()` opens the window. `setWeather({ weather, light })` sets the viewed
+    // scene's weather effect ('fog', 'rain', 'rainStorm', 'snow', 'blizzard', 'leaves', '' for none) and its light
+    // ('day', 'dusk', 'night'). `showMapVersion(name)` shows one of the map's kept versions; `newMapVersion(scene, name)`
+    // keeps the map as it stands as another; `setMapVersionImage(id, levelId, path)` gives one another picture.
+    mapStage: () => MapStage.open(),
+    setWeather,
+    showMapVersion,
+    newMapVersion,
+    setMapVersionImage,
   };
+  // The Gamemaster's Ask for a Check button, with the tokens' tools.
+  Hooks.on('getSceneControlButtons', (controls) => {
+    if (game.user.isGM && controls.tokens?.tools) {
+      controls.tokens.tools[ASK_TOOL] = askCheckTool(21);
+      controls.tokens.tools[STAGE_TOOL] = stageTool(22, () => MapStage.open());
+    }
+  });
   // City Building (phase 1): the hex layer, the per-hex store and the inspector; off until its world setting is on.
   registerCityBuilding();
 
@@ -124,6 +155,38 @@ Hooks.once('init', function () {
     type: Number,
     default: 100,
   });
+
+  // A creature dragged on its own turn in combat is charged for it (rules/move-charge.mjs): the first 5ft a 5 Foot
+  // Adjust, further a Move. Off, movement is only counted and the players press Move themselves.
+  game.settings.register('sacadia', 'chargeMove', {
+    name: 'SACADIA.Settings.ChargeMove.Name',
+    hint: 'SACADIA.Settings.ChargeMove.Hint',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  // With Calendaria: the active scene shows its weather with Foundry's own effect where there is one (rules/map-stage.mjs
+  // showCalendarWeather); FXMaster, through Calendaria, has the rest. Turned on again, it shows the calendar's weather
+  // at once and asks again about Calendaria's FXMaster effects (offerCalendarFx).
+  game.settings.register('sacadia', 'calendarSceneWeather', {
+    name: 'SACADIA.Settings.CalendarSceneWeather.Name',
+    hint: 'SACADIA.Settings.CalendarSceneWeather.Hint',
+    scope: 'world',
+    config: !!game.modules.get('calendaria')?.active,
+    type: Boolean,
+    default: true,
+    onChange: (on) => {
+      if (!on || game.users.activeGM !== game.user) return;
+      (async () => {
+        await game.settings.set('sacadia', 'calendarFxAsked', false);
+        await showCalendarWeather(undefined, { force: true });
+        await offerCalendarFx();
+      })().catch((err) => console.error('Sacadia | calendar weather', err));
+    },
+  });
+  game.settings.register('sacadia', 'calendarFxAsked', { scope: 'world', config: false, type: Boolean, default: false });
 
   game.settings.register('sacadia', 'conditionStacking', {
     name: 'SACADIA.Settings.ConditionStacking.Name',
@@ -250,6 +313,9 @@ Hooks.once('ready', function () {
     createItemMacro(data, slot);
     return false;
   });
+  // The players' hotbar macros, out of the GM's Macros tab (rules/macros.mjs).
+  Hooks.on('createMacro', (macro) => { filePlayerMacro(macro); });
+  filePlayerMacros();
 });
 
 /* -------------------------------------------- */
@@ -347,18 +413,16 @@ Hooks.on('deleteActiveEffect', (effect) => {
 
 Hooks.on('deleteToken', () => reapOrphanGrants());
 
-// Track token movement into the `moved-feet` auto-counter (see docs/conditional-modifiers.md) while a
-// combat is running. `preUpdateToken` still sees the *old* coordinates on the document, so we measure
-// the path from there to the incoming position. One GM client mutates, to avoid double-counting.
 // Swarm clouds move with their token (Clouded Foe: "all tiles move together"). The mover's client records where the
 // token was; the GM's client shifts every cloud carried by it by the same amount once the move lands.
 Hooks.on('preUpdateToken', (tokenDoc, changes, options) => {
-  if ('x' in changes || 'y' in changes) options.sacadiaFrom = { x: tokenDoc.x, y: tokenDoc.y };
+  // `_source`: where the token is recorded. Its own x and y follow the animation while it's on the way somewhere.
+  if ('x' in changes || 'y' in changes) options.sacadiaFrom = { x: tokenDoc._source.x, y: tokenDoc._source.y };
 });
 Hooks.on('updateToken', async (tokenDoc, changes, options) => {
   if (game.users.activeGM !== game.user || !options.sacadiaFrom) return;
-  const dx = (changes.x ?? tokenDoc.x) - options.sacadiaFrom.x;
-  const dy = (changes.y ?? tokenDoc.y) - options.sacadiaFrom.y;
+  const dx = (changes.x ?? tokenDoc._source.x) - options.sacadiaFrom.x;
+  const dy = (changes.y ?? tokenDoc._source.y) - options.sacadiaFrom.y;
   await carryZones(tokenDoc, dx, dy);
   await temperedAuraSweep(); // Tempered Aura: Panic and Taunt drop on entering it
   // Blade Aura: a creature walking into one mid-combat checks then, not only at its turn start.
@@ -369,22 +433,26 @@ Hooks.on('updateToken', async (tokenDoc, changes, options) => {
   }
 });
 
-Hooks.on('preUpdateToken', (tokenDoc, changes) => {
+// Count token movement into the `moved-feet` auto-counter (see docs/conditional-modifiers.md) while a combat is
+// running. `moveToken` reaches every client for every mover, with the path Foundry measured; a pre-update hook runs
+// only on the client that moved, so there a player's own drag never counted. One GM client writes, one move at a time
+// per actor (keyboard moves arrive faster than the write comes back).
+const moveTally = new Map();
+Hooks.on('moveToken', (tokenDoc, movement) => {
   if (game.users.activeGM !== game.user) return;
   if (!game.combat?.started) return;
-  if (!('x' in changes) && !('y' in changes)) return;
   const actor = tokenDoc.actor;
   if (!actor) return;
-  const from = { x: tokenDoc.x, y: tokenDoc.y };
-  const to = { x: changes.x ?? tokenDoc.x, y: changes.y ?? tokenDoc.y };
-  const dist = canvas.grid?.measurePath?.([from, to])?.distance ?? 0;
-  if (dist > 0) {
+  const straight = movement?.method === 'undo' ? canvas.grid?.measurePath?.([movement.origin, movement.destination])?.distance ?? 0 : 0;
+  const write = async () => {
     const cur = actor.system.combatState?.movedFeet ?? 0;
-    const update = { 'system.combatState.movedFeet': cur + Math.round(dist) };
+    const { movedFeet, shifted } = tallyMove({ moved: cur, movement, straight });
+    const update = {};
+    if (movedFeet !== cur) update['system.combatState.movedFeet'] = movedFeet;
     // Moving breaks Focus for abilities whose Focus ends when you leave your square (Stood Ground):
     // drop their maintenance streak so per-round ramps (Fight Reflex) stop this turn.
     const fr = actor.system.combatState?.focusRounds ?? {};
-    if (Object.keys(fr).length) {
+    if (shifted && Object.keys(fr).length) {
       const breakers = new Set(actor.items
         .filter((i) => i.type === 'ability' && i.system?.focus?.breaksOnMove)
         .map((i) => i.flags?.sacadia?.catalogId ?? i.id));
@@ -394,8 +462,13 @@ Hooks.on('preUpdateToken', (tokenDoc, changes) => {
       const still = actor.getFlag('sacadia', 'stillFocus') ?? {};
       for (const [cid, n] of Object.entries(fr)) if (n > 0 && still[cid] && !still[cid].moved) update[`flags.sacadia.stillFocus.${cid}.moved`] = true;
     }
-    actor.update(update);
-  }
+    if (Object.keys(update).length) await actor.update(update);
+    // Its own move on its own turn is paid for: a 5 Foot Adjust, then Moves.
+    await chargeOwnMove(tokenDoc, movement, { straight });
+  };
+  const queued = (moveTally.get(actor.uuid) ?? Promise.resolve()).then(write).catch((err) => console.error(`Sacadia | counting ${actor.name}'s move`, err));
+  moveTally.set(actor.uuid, queued);
+  queued.finally(() => { if (moveTally.get(actor.uuid) === queued) moveTally.delete(actor.uuid); });
 });
 
 /* -------------------------------------------- */
@@ -672,6 +745,48 @@ Hooks.on('createChatMessage', (message) => {
   resolveRequests(message);
 });
 
+// Travel roles (rules/travel-roles.mjs): the day's ask opens each roller's prompt on their own client; the active
+// Gamemaster's logs each check as its card arrives; and an open ledger follows its journey.
+Hooks.on('createChatMessage', (message) => {
+  const s = message.flags?.sacadia;
+  if (s?.travelAsk) onTravelAsk(message).catch((e) => reportError('travel ask', e));
+  if ((s?.travelRoll || s?.travelFates) && game.users.activeGM === game.user) logTravelRoll(message);
+});
+Hooks.on('updateScene', (scene, changes, options) => {
+  if (foundry.utils.hasProperty(changes, 'flags.sacadia.travel')) {
+    TravelLedger.refresh(scene);
+    pruneTravelButtons(scene);
+  }
+  // The map and its weather (rules/map-stage.mjs): a journey's day follows the scene's weather effect; the GM's
+  // window follows the scene. A scene made active shows Calendaria's weather, unless its Calendaria settings say not.
+  onSceneWeather(scene, changes, options);
+  MapStage.refresh(scene);
+  if (changes.active === true) calendarWeather(scene);
+  else if (foundry.utils.hasProperty(changes, 'flags.calendaria.weatherFxOverride')) {
+    onCalendarSceneSwitch(scene).catch((err) => console.error('Sacadia | calendar weather', err));
+  }
+});
+// A level's picture changed (a map version shown, or given another): the window names it. Opening a map loads the
+// pictures of its other versions, so a swap doesn't wait for them.
+Hooks.on('updateLevel', (level) => MapStage.refresh(level.parent));
+// Calendaria's weather (rules/map-stage.mjs): a journey's day follows it, and the active scene shows it with Foundry's
+// own effects, when it changes and once the calendar is up. Up, it asks once about Calendaria's FXMaster effects.
+function calendarWeather(scene) {
+  (async () => {
+    await followCalendarWeather();
+    await showCalendarWeather(scene?.documentName === 'Scene' ? scene : undefined);
+  })().catch((err) => console.error('Sacadia | calendar weather', err));
+}
+Hooks.on('calendaria.weatherChange', () => calendarWeather());
+Hooks.on('calendaria.ready', () => {
+  calendarWeather();
+  offerCalendarFx().catch((err) => console.error('Sacadia | calendar weather', err));
+});
+Hooks.on('canvasReady', () => {
+  MapStage.refresh();
+  preloadMapVersions();
+});
+
 // Focus lifetime (helpers/focus.mjs): when an actor's Focus counters change, tear down what hung off any Focus that ended
 // (its anchor and the grants it gave, its mark, its zone and cloud layers) — whichever path ended it.
 Hooks.on('updateActor', (actor, changes) => {
@@ -707,22 +822,43 @@ Hooks.on('preCreateChatMessage', (message) => {
 // Sluggish Feeling, Come and Heal, Vaulter, Reposition…). One GM client posts, to avoid duplicates. A
 // broad 30ft range (the largest common reaction range) bounds the search; the player judges whether their
 // specific reaction's range/direction actually applies, consistent with the attack-prompt philosophy.
-Hooks.on('updateToken', (tokenDoc, changes) => {
+// The basic reactions every creature has (the Opportunity Attacks, Grab) say which move they answer
+// (`flags.sacadia.moveWindow`), and are offered only against an enemy whose move fits it (helpers/move-reactions.mjs):
+// offered like the rest, they would come up on every step anyone took.
+Hooks.on('updateToken', (tokenDoc, changes, options) => {
   if (game.users.activeGM !== game.user) return;
   if (!game.combat?.started) return;
   if (!('x' in changes) && !('y' in changes)) return;
   const mover = tokenDoc.object;
   if (!mover?.actor) return;
   const gs = canvas.grid?.size ?? 100;
-  const center = (doc) => ({ x: doc.x + (doc.width * gs) / 2, y: doc.y + (doc.height * gs) / 2 });
+  const grid = { size: gs, distance: canvas.grid?.distance ?? 5 };
+  // Where each token is recorded (`_source`), not where its animation has got to: in this hook the mover's own x and y
+  // are still where it set out from.
+  const center = (doc) => ({ x: doc._source.x + (doc.width * gs) / 2, y: doc._source.y + (doc.height * gs) / 2 });
+  const box = (doc, at = doc._source) => ({ x: at.x, y: at.y, width: doc.width, height: doc.height });
   const moverCenter = center(tokenDoc);
   for (const t of canvas.tokens?.placeables ?? []) {
     if (!t?.actor || t.id === mover.id) continue;
     if ((t.actor.system.reaction?.value ?? 0) < 1) continue;
-    const reactions = t.actor.items.filter((i) => i.type === 'ability' && i.system?.tag === 'reaction' && i.system?.reactionTrigger === 'move');
-    if (!reactions.length) continue;
+    const owned = t.actor.items.filter((i) => i.type === 'ability' && i.system?.tag === 'reaction' && i.system?.reactionTrigger === 'move');
+    if (!owned.length) continue;
     const d = canvas.grid?.measurePath?.([center(t.document), moverCenter])?.distance;
-    if (d == null || d > 30) continue;
+    const near = d != null && d <= 30;
+    // What a basic reaction needs to know: the gap before and after, and what the reactor has to hand.
+    let fit = null;
+    if (options.sacadiaFrom && opposed(t, mover)) {
+      const weapons = t.actor.items.filter((i) => i.type === 'gear' && i.system?.weaponType && i.system?.equipped);
+      const melee = weapons.filter((w) => w.system.range?.type !== 'ranged');
+      fit = { before: footGap(box(tokenDoc, options.sacadiaFrom), box(t.document), grid), after: footGap(box(tokenDoc), box(t.document), grid),
+        reach: Math.max(5, ...melee.map((w) => Number(w.system.range?.value) || 5)), melee: true,
+        ranged: weapons.some((w) => w.system.range?.type === 'ranged'), steadied: t.actor.statuses?.has('steadied') ?? false };
+    }
+    const reactions = owned.filter((i) => {
+      const window = i.flags?.sacadia?.moveWindow;
+      return window ? !!fit && moveWindowOpens(window, fit) : near;
+    });
+    if (!reactions.length) continue;
     whisperReactions(t.actor, reactions, game.i18n.format('SACADIA.Reaction.MovePrompt', { mover: tokenDoc.name }));
   }
 });
@@ -731,7 +867,7 @@ Hooks.on('updateToken', (tokenDoc, changes) => {
 /*  Chat card interactions                      */
 /* -------------------------------------------- */
 
-// Bind chat-card buttons: "Roll Save" (any clicker) and the GM-only apply controls.
+// Bind chat-card buttons: "Roll Save" (for the creatures the card names, else any clicker) and the GM-only apply controls.
 Hooks.on('renderChatMessageHTML', (message, html) => {
   // A card the GM's client never applied (posted while no GM was connected): an Apply button, for the GM.
   // (Not on a card just posted: the active GM's client is claiming it.)
@@ -745,8 +881,11 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
     (html.querySelector('.message-content') ?? html).append(btn);
   }
   styleInitiativeMessage(message, html);
+  // What a card keeps for the GM (an enemy's Check DC on a save's result).
+  if (!game.user.isGM) for (const el of html.querySelectorAll('.gm-secret')) el.remove();
   for (const btn of html.querySelectorAll('[data-action="rollSave"]')) {
     btn.addEventListener('click', onSaveRoll);
+    markSaveButton(btn);
   }
   for (const btn of html.querySelectorAll('[data-action="mindMap"]')) {
     btn.addEventListener('click', onMindMap);
@@ -771,5 +910,12 @@ Hooks.on('renderChatMessageHTML', (message, html) => {
   }
   for (const btn of html.querySelectorAll('[data-action="callOfTheDying"]')) {
     btn.addEventListener('click', onCallOfTheDying);
+  }
+  // The Travel Ledger's ask: a hero's Roll button is its owners', until the check is logged.
+  for (const btn of html.querySelectorAll('[data-action="travelRoll"]')) bindTravelRoll(btn);
+  // The Travel Ledger's arrival card: activating the next scene is the GM's.
+  for (const btn of html.querySelectorAll('[data-action="travelArrive"]')) {
+    if (game.user.isGM) btn.addEventListener('click', onTravelArrive);
+    else btn.remove();
   }
 });

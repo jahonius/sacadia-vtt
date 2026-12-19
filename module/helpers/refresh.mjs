@@ -26,7 +26,7 @@ export const KEEP_SYSTEM = {
 export const STATIC_FLAGS = ['catalogId', 'buildHash', 'selfScaling', 'opportunity', 'transcribed', 'mastery', 'basic', 'postRoll',
   'steadiedCrit', 'feature', 'level', 'legendary', 'prestige', 'tome', 'research', 'lore', 'kind', 'armorPrereq',
   'heritage', 'heritageChoice', 'culture', 'grantsSpecialty', 'expertise', 'resistance', 'hulinariForm', 'inheritance', 'talentBonus', 'business',
-  'goods', 'bargain'];
+  'goods', 'bargain', 'moveWindow'];
 
 /** Is an owned item out of date against its compendium entry (`{buildHash}` from the index)? */
 export function isStale(owned, entry) {

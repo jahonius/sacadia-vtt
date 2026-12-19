@@ -5,10 +5,13 @@
  * die + Proficiency + Trait (+ flat Trait bonuses), against the attacker's Check DC; every failed die is
  * one level taken. The Make Trait Check action is the same pool in reverse: every *success* removes a level.
  *
- * Advantage / disadvantage use the playtest owner's house rule (see docs/NEXT-STEPS.md #2), shared by the
- * Resist popup and the initial save so both read the same:
- *  - net advantage Y  → roll (L+Y) dice and keep the best L (the rest are shown struck through);
- *  - net disadvantage Y → Y of the L checks are automatic failures; roll the other L−Y normally.
+ * Advantage / disadvantage follow the book (p.258, "Adversarial Check Advantage": "X Advantage: The target rolls X
+ * additional trait checks and removes the lowest X rolls. X Disadvantage: The target rolls X additional trait checks,
+ * and removes the highest X rolls"), shared by the Resist popup and the initial save so both read the same. They
+ * cancel one for one first, then:
+ *  - net advantage Y    → roll (L+Y) dice and keep the best L;
+ *  - net disadvantage Y → roll (L+Y) dice and keep the worst L.
+ * The dice that don't count are shown struck through.
  * A Fumble applies to the *first* check of the sequence only (book p.257), then is spent.
  *
  * Pure (no Foundry globals) so the planning/scoring is unit-tested; callers roll the dice.
@@ -17,30 +20,30 @@
 import { evaluatePredicate, resolveModifierValue, predicateAtoms } from './derivation.mjs';
 
 /**
- * How many d20s to roll for `levels` checks at net advantage `net`.
- * @returns {{poolCount:number, autoFail:number}}
+ * How many d20s to roll for `levels` checks at net advantage `net`, and which of them count.
+ * @returns {{poolCount:number, keep:'highest'|'lowest'}}
  */
 export function planPool(levels, net) {
   const L = Math.max(1, Math.floor(levels));
-  if (net >= 0) return { poolCount: L + net, autoFail: 0 };
-  const autoFail = Math.min(-net, L);
-  return { poolCount: L - autoFail, autoFail };
+  const n = Math.trunc(Number(net) || 0);
+  return { poolCount: L + Math.abs(n), keep: n < 0 ? 'lowest' : 'highest' };
 }
 
 /**
  * Score rolled d20 results. `mod` is added to every die; `fumble` is subtracted from the first die only.
- * With surplus dice (net advantage), only the best `levels − autoFail` totals count. When `dc` is known,
- * counts failures (each a level taken / a level not removed) and successes.
+ * With surplus dice, only `levels` totals count: the best at net advantage, the worst at net disadvantage. When `dc`
+ * is known, counts failures (each a level taken / a level not removed) and successes.
  * @param {number[]} raws  natural d20 results, in roll order
  * @returns {{entries:{raw:number,total:number,dropped:boolean,pass:boolean|null}[], keptTotals:number[], fails:number|null, successes:number|null}}
  */
 export function scorePool(raws, { levels, net = 0, mod = 0, fumble = 0, dc = null, bonusOne = 0, bonusCount = 0 }) {
-  const { autoFail } = planPool(levels, net);
-  const keepN = Math.max(0, Math.max(1, Math.floor(levels)) - autoFail);
+  const { keep } = planPool(levels, net);
+  const keepN = Math.max(1, Math.floor(levels));
   const entries = raws.map((raw, i) => ({ raw, total: raw + mod - (i === 0 ? fumble : 0), dropped: false, pass: null }));
   if (entries.length > keepN) {
-    const keep = new Set([...entries].sort((a, b) => b.total - a.total).slice(0, keepN));
-    for (const e of entries) if (!keep.has(e)) e.dropped = true;
+    const ranked = [...entries].sort((a, b) => (keep === 'lowest' ? a.total - b.total : b.total - a.total));
+    const counted = new Set(ranked.slice(0, keepN));
+    for (const e of entries) if (!counted.has(e)) e.dropped = true;
   }
   const kept = entries.filter((e) => !e.dropped);
   // A bonus to one roll chosen after rolling (Reactive Mind): it goes where it turns a failure into a success
@@ -58,7 +61,7 @@ export function scorePool(raws, { levels, net = 0, mod = 0, fumble = 0, dc = nul
   if (dc != null) {
     for (const e of kept) e.pass = e.total >= dc;
     successes = kept.filter((e) => e.pass).length;
-    fails = kept.length - successes + autoFail;
+    fails = kept.length - successes;
   }
   return { entries, keptTotals: kept.map((e) => e.total), fails, successes };
 }

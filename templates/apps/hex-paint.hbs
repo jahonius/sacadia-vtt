@@ -1,0 +1,23 @@
+{{!-- City Building: the paint tool's palette (rules/city/hex-paint.mjs): the property a click or drag sets, and its value. --}}
+<div class="hex-paint">
+  <label>{{localize 'SACADIA.City.Brush.Property'}}
+    <select name="key">{{selectOptions props selected=key}}</select></label>
+  {{#if hasChoices}}
+  <label>{{localize 'SACADIA.City.Brush.Value'}}
+    <span class="hp-value">{{#if swatch}}<span class="hx-swatch" style="background: {{swatch}}"></span>{{/if}}
+      <select name="value">{{selectOptions choices selected=value valueAttr="value" labelAttr="label" blank=(localize 'SACADIA.City.Brush.Clear')}}</select></span></label>
+  {{else if isBoolean}}
+  <label class="check"><input type="checkbox" name="value" {{checked value}}/> {{localize 'SACADIA.City.Brush.Yes'}}</label>
+  {{else if isNumber}}
+  <div class="hp-range">
+    <label>{{localize 'SACADIA.City.Brush.Value'}}
+      <input type="number" name="value" value="{{value}}" step="{{step}}" {{#if (ne min undefined)}}min="{{min}}"{{/if}} {{#if (ne max undefined)}}max="{{max}}"{{/if}} placeholder="0"/></label>
+    <label data-tooltip="{{localize 'SACADIA.City.Brush.ToHint'}}">{{localize 'SACADIA.City.Brush.To'}}
+      <input type="number" name="to" value="{{to}}" step="{{step}}" {{#if (ne min undefined)}}min="{{min}}"{{/if}} {{#if (ne max undefined)}}max="{{max}}"{{/if}} placeholder="—"/></label>
+  </div>
+  {{else}}
+  <label>{{localize 'SACADIA.City.Brush.Value'}} <input type="text" name="value" value="{{value}}"/></label>
+  {{/if}}
+  {{#if hint}}<p class="hp-hint">{{hint}}</p>{{/if}}
+  <p class="hp-hint">{{localize 'SACADIA.City.Brush.How'}}</p>
+</div>

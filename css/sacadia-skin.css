@@ -637,10 +637,102 @@
 .application.sacadia-dialog .sac-prompt.roll-prompt .sp-summary .sp-cost {
   color: var(--sac-dim);
 }
+.application.sacadia-dialog .sac-prompt.roll-prompt .sp-summary .sp-charge {
+  display: block;
+  color: var(--sac-dim);
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt .sp-summary.warn {
+  box-shadow: inset 3px 0 0 var(--sac-blood);
+}
 .application.sacadia-dialog .sac-prompt.roll-prompt .sp-hint {
   font-size: 0.72rem;
   line-height: 1.35;
   color: var(--sac-dim);
+}
+
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt input[type=text], .application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 13.5rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .adv-stepper .adv-value {
+  min-width: 3rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .sp-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-pick {
+  flex: 0 0 auto;
+  width: auto;
+  height: 1.9rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.6rem;
+  background: var(--sac-inset);
+  border: 1px solid var(--sac-line);
+  border-radius: 4px;
+  font-size: 0.82rem;
+  color: var(--sac-dim);
+  cursor: pointer;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-pick:hover {
+  border-color: var(--sac-gold-lo);
+  color: var(--sac-gold-lo);
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt .limb-pick[aria-pressed=true] {
+  border-color: var(--sac-gold);
+  background: var(--sac-gold);
+  color: #14100a;
+  font-weight: 700;
+}
+
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt input[type=number] {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  text-align: center;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-who {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.2rem 0.75rem;
+  max-height: 9.5rem;
+  overflow-y: auto;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-one {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--sac-text);
+  cursor: pointer;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-one input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-one span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .ask-against span {
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .sp-block .sp-row > select:first-child, .application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .sp-block .sp-row > input[type=text] {
+  flex: 1 1 0;
+  max-width: none;
+}
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt .sp-block .sp-row > select:last-child {
+  flex: 0 0 8rem;
 }
 
 .adv-prompt {
@@ -797,6 +889,27 @@
   font-weight: 400;
   color: var(--sac-text);
 }
+.application.sacadia-travel .tl-grid label .tl-from {
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sac-dim);
+}
+.application.sacadia-travel .tl-grid label .tl-from i {
+  color: var(--sac-gold-lo);
+}
+.application.sacadia-travel .tl-grid label .tl-read {
+  min-height: 1.75rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 4px;
+  background: var(--sac-inset);
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sac-text);
+}
 .application.sacadia-travel .tl-hint {
   margin: 0.4rem 0 0;
   font-size: 0.75rem;
@@ -804,6 +917,19 @@
 }
 .application.sacadia-travel .tl-hint.warn {
   color: var(--sac-blood);
+}
+.application.sacadia-travel .tl-arrived {
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--sac-gold);
+  border-radius: 0.3rem;
+  background: rgba(212, 165, 60, 0.12);
+  font-size: 0.85rem;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-travel .tl-arrived i {
+  margin-right: 0.3rem;
+  color: var(--sac-gold);
 }
 .application.sacadia-travel .warn {
   color: var(--sac-blood);
@@ -890,6 +1016,149 @@
 }
 .application.sacadia-travel .tl-log tbody tr:first-child td {
   color: var(--sac-gold-hi);
+}
+
+.application.sacadia-travel .tl-party {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.application.sacadia-travel .tl-party thead th {
+  text-align: left;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+  padding: 0.15rem 0.3rem;
+  border-bottom: 1px solid var(--sac-line-strong);
+}
+.application.sacadia-travel .tl-party thead th.num {
+  text-align: right;
+}
+.application.sacadia-travel .tl-party tbody th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--sac-text);
+  white-space: nowrap;
+}
+.application.sacadia-travel .tl-party tbody th, .application.sacadia-travel .tl-party td {
+  padding: 0.2rem 0.3rem;
+  border-bottom: 1px solid var(--sac-line);
+  vertical-align: middle;
+}
+.application.sacadia-travel .tl-party select {
+  width: 100%;
+  min-width: 5.5rem;
+  font-size: 0.82rem;
+}
+.application.sacadia-travel .tl-party td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.application.sacadia-travel .tl-party .tl-check b {
+  font-size: 0.95rem;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-travel .tl-party .ok {
+  color: #7fbf6a;
+}
+.application.sacadia-travel .tl-party .dim {
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--sac-dim);
+}
+.application.sacadia-travel .tl-party tr.stopped th, .application.sacadia-travel .tl-party tr.stopped td:nth-child(-n+3) {
+  opacity: 0.55;
+}
+.application.sacadia-travel .tl-party .tl-clear {
+  width: 1.3rem;
+  height: 1.3rem;
+  min-height: 0;
+  padding: 0;
+  margin-left: 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--sac-dim);
+  line-height: 1;
+}
+.application.sacadia-travel .tl-party .tl-clear i {
+  margin: 0;
+  font-size: 0.7rem;
+}
+.application.sacadia-travel .tl-party .tl-clear:hover, .application.sacadia-travel .tl-party .tl-clear:focus-visible {
+  color: var(--sac-gold-hi);
+  box-shadow: none;
+}
+.application.sacadia-travel .tl-party .tl-notes {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-bottom: 0;
+}
+.application.sacadia-travel .tl-party tr:not(:last-child) .tl-notes {
+  box-shadow: inset 0 -1px 0 var(--sac-line);
+}
+.application.sacadia-travel .tl-party .tl-fire {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #e0934a;
+}
+.application.sacadia-travel .tl-party .tl-fire input[type=number] {
+  width: 3rem;
+  font-size: 0.82rem;
+}
+.application.sacadia-travel .tl-party .tl-fates td {
+  font-size: 0.8rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-travel .tl-party .tl-fates td select {
+  width: auto;
+  min-width: 3.5rem;
+  margin: 0 0.2rem;
+}
+.application.sacadia-travel .tl-party .tl-fates td i {
+  color: var(--sac-gold);
+}
+.application.sacadia-travel .tl-roles-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.45rem;
+}
+.application.sacadia-travel .tl-roles-foot label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-travel .tl-roles-foot button {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 0.7rem;
+}
+
+.sacadia.chat-card.travel-card .travel-roll {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-height: 1.5rem;
+  margin-left: 0.4rem;
+  padding: 0 0.5rem;
+  font-size: 0.8rem;
+}
+.sacadia.chat-card.travel-card .travel-ask-how {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.sacadia.chat-card.travel-card .travel-role small {
+  color: var(--sac-dim);
+}
+.sacadia.chat-card.travel-card .ok {
+  color: #7fbf6a;
 }
 
 .application.sacadia-long-rest .window-content {
@@ -1553,6 +1822,211 @@
   margin: 0;
   font-size: 0.75rem;
   color: var(--sac-dim);
+}
+
+.application.sacadia-hex-paint .window-content {
+  padding: 0.6rem 0.7rem 0.7rem;
+}
+.application.sacadia-hex-paint .hex-paint {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.application.sacadia-hex-paint .hex-paint label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sac-dim);
+}
+.application.sacadia-hex-paint .hex-paint label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sac-text);
+}
+.application.sacadia-hex-paint .hex-paint select, .application.sacadia-hex-paint .hex-paint input[type=number], .application.sacadia-hex-paint .hex-paint input[type=text] {
+  width: 100%;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.application.sacadia-hex-paint .hex-paint .hp-value {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.application.sacadia-hex-paint .hex-paint .hp-value .hx-swatch {
+  flex: 0 0 0.9rem;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.application.sacadia-hex-paint .hex-paint .hp-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.application.sacadia-hex-paint .hex-paint .hp-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+
+.application.sacadia-stage .window-content {
+  padding: 0.7rem 0.85rem 0.85rem;
+}
+.application.sacadia-stage .map-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.application.sacadia-stage fieldset {
+  margin: 0;
+  padding: 0.5rem 0.6rem 0.6rem;
+  border: 1px solid var(--sac-line);
+  border-radius: 5px;
+  background: var(--sac-panel);
+}
+.application.sacadia-stage legend {
+  padding: 0 0.3rem;
+  font-family: var(--sac-font-display);
+  font-weight: 700;
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-stage .ms-hint {
+  margin: 0.45rem 0 0;
+  font-size: 0.75rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-stage .ms-hint.warn {
+  color: var(--sac-blood);
+}
+.application.sacadia-stage button {
+  min-height: 1.9rem;
+  padding: 0 0.6rem;
+  background: var(--sac-panel);
+  border: 1px solid var(--sac-line-strong);
+  border-radius: 4px;
+  color: var(--sac-text);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.application.sacadia-stage button i {
+  color: var(--sac-dim);
+}
+.application.sacadia-stage button:hover:not(:disabled) {
+  border-color: var(--sac-gold-lo);
+  background: rgba(212, 165, 60, 0.1);
+}
+.application.sacadia-stage button:disabled {
+  opacity: 0.45;
+}
+.application.sacadia-stage .ms-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.2rem, 1fr));
+  gap: 0.35rem;
+}
+.application.sacadia-stage .ms-pick {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  background: var(--sac-inset);
+}
+.application.sacadia-stage .ms-pick.active {
+  border-color: var(--sac-gold);
+  background: rgba(212, 165, 60, 0.16);
+  color: var(--sac-gold-hi);
+}
+.application.sacadia-stage .ms-pick.active i {
+  color: var(--sac-gold);
+}
+.application.sacadia-stage .ms-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.application.sacadia-stage .ms-version {
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--sac-line);
+  border-left-width: 3px;
+  border-radius: 5px;
+  background: var(--sac-inset);
+}
+.application.sacadia-stage .ms-version.current {
+  border-color: var(--sac-gold-lo);
+  border-left-color: var(--sac-gold);
+}
+.application.sacadia-stage .ms-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.application.sacadia-stage .ms-row input[type=text] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.application.sacadia-stage .ms-on {
+  flex: 0 0 4.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.9rem;
+  color: var(--sac-gold);
+}
+.application.sacadia-stage .ms-show {
+  flex: 0 0 4.6rem;
+}
+.application.sacadia-stage .ms-icon {
+  flex: 0 0 1.9rem;
+  padding: 0;
+}
+.application.sacadia-stage .ms-image {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+  padding-left: 5rem;
+  font-size: 0.8rem;
+  color: var(--sac-dim);
+}
+.application.sacadia-stage .ms-image .ms-level {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--sac-text);
+}
+.application.sacadia-stage .ms-image .ms-file {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.application.sacadia-stage .ms-image .ms-icon {
+  min-height: 1.6rem;
+  flex-basis: 1.9rem;
+}
+.application.sacadia-stage .ms-new {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.application.sacadia-stage .ms-new input[type=text] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.88rem;
 }
 
 /* Styles limited to sacadia sheets */
@@ -2942,6 +3416,7 @@
   flex-direction: column;
   gap: 0.7rem;
   margin-bottom: 0.7rem;
+  padding-right: 12px;
 }
 .sacadia .bio-section .bio-head {
   display: flex;
@@ -2969,7 +3444,7 @@
   width: 100%;
   min-height: 2.6rem;
   height: 6rem;
-  resize: vertical !important;
+  resize: vertical;
   overflow: auto;
   padding: 0.35rem 0.45rem;
   background: var(--sac-inset);
@@ -3917,6 +4392,11 @@
 .sacadia .combat-panel .log-entry .log-label {
   flex: 1;
 }
+.sacadia .combat-panel .log-entry .log-auto {
+  font-size: 0.8em;
+  opacity: 0.6;
+  margin-left: 0.2rem;
+}
 .sacadia .combat-panel .log-entry .log-ap {
   opacity: 0.8;
   font-variant-numeric: lining-nums tabular-nums;
@@ -4839,6 +5319,15 @@
   background: var(--sac-panel);
   box-shadow: none;
 }
+.sacadia.chat-card .card-save button.not-yours, .sacadia.ability-card .card-save button.not-yours, .sacadia.resist-card .card-save button.not-yours {
+  opacity: 0.5;
+}
+.sacadia.chat-card .card-save .save-for, .sacadia.ability-card .card-save .save-for, .sacadia.resist-card .card-save .save-for {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: var(--sac-dim);
+  text-align: center;
+}
 .sacadia.ability-card .card-roll {
   margin: 0.3rem 0;
 }
@@ -4914,6 +5403,17 @@
   border: 1px solid var(--sac-line);
   border-radius: 0.7rem;
   background: rgba(0, 0, 0, 0.12);
+}
+.sacadia.ability-card .card-notarget, .sacadia.ability-card .card-crew {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--sac-dim);
+}
+.sacadia.ability-card .card-notarget i, .sacadia.ability-card .card-crew i {
+  color: var(--sac-gold);
 }
 .sacadia.ability-card .resolution-row .crit-tag {
   font-family: var(--sac-font-ui);
@@ -5281,13 +5781,6 @@
 .sacadia.resist-card .rc-die.dropped .rc-total {
   text-decoration: line-through;
 }
-.sacadia.resist-card .rc-die.auto .rc-total {
-  font-family: var(--sac-font-ui);
-  font-size: 0.8rem;
-  font-weight: normal;
-  font-style: italic;
-  color: var(--sac-dim);
-}
 .sacadia.resist-card .rc-outcome, .sacadia.resist-card .rc-resolution > span {
   display: block;
   margin-top: 0.3rem;
@@ -5355,6 +5848,19 @@
 }
 .sacadia.rest-card .rest-list .rest-value b {
   color: var(--sac-gold-hi);
+}
+.sacadia.travel-arrived .travel-over {
+  margin: 0.45rem 0 0;
+  font-size: 0.9rem;
+}
+.sacadia.travel-arrived .travel-over b {
+  color: var(--sac-gold-hi);
+}
+.sacadia.travel-arrived button[data-action=travelArrive] {
+  margin-top: 0.45rem;
+  border-color: var(--sac-gold);
+  color: var(--sac-gold-hi);
+  font-weight: bold;
 }
 .sacadia.long-rest-card .rest-list {
   grid-template-columns: 1fr;

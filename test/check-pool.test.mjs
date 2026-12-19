@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planPool, scorePool } from "../module/helpers/check-pool.mjs";
 
-test("planPool: one die per level; advantage adds dice, disadvantage converts to auto-failures", () => {
-  assert.deepEqual(planPool(3, 0), { poolCount: 3, autoFail: 0 });
-  assert.deepEqual(planPool(3, 2), { poolCount: 5, autoFail: 0 });
-  assert.deepEqual(planPool(3, -1), { poolCount: 2, autoFail: 1 });
-  assert.deepEqual(planPool(2, -5), { poolCount: 0, autoFail: 2 });   // capped at the level count
-  assert.deepEqual(planPool(0, 0), { poolCount: 1, autoFail: 0 });    // a simple condition is one check
+test("planPool: one die per level; advantage and disadvantage each add a die per level of it (p.258)", () => {
+  assert.deepEqual(planPool(3, 0), { poolCount: 3, keep: "highest" });
+  assert.deepEqual(planPool(3, 2), { poolCount: 5, keep: "highest" });
+  assert.deepEqual(planPool(3, -1), { poolCount: 4, keep: "lowest" });
+  assert.deepEqual(planPool(2, -5), { poolCount: 7, keep: "lowest" });   // no cap: nothing fails without a roll
+  assert.deepEqual(planPool(0, 0), { poolCount: 1, keep: "highest" });   // a simple condition is one check
 });
 
 test("scorePool: +mod on every die, each failure is a level taken", () => {
@@ -17,14 +17,34 @@ test("scorePool: +mod on every die, each failure is a level taken", () => {
   assert.equal(r.successes, 2);
 });
 
-test("scorePool: advantage keeps the best L; disadvantage auto-failures count as failures", () => {
+test("scorePool: advantage keeps the best L, disadvantage the worst L (p.258)", () => {
   const adv = scorePool([2, 18, 9, 11], { levels: 2, net: 2, mod: 0, dc: 10 });
   assert.deepEqual(adv.keptTotals.sort((a, b) => a - b), [11, 18]);
   assert.equal(adv.fails, 0);
   assert.equal(adv.entries.filter((e) => e.dropped).length, 2);
-  const dis = scorePool([19], { levels: 2, net: -1, mod: 0, dc: 10 });
-  assert.equal(dis.fails, 1);          // the auto-failure
+  // "The target rolls X additional trait checks, and removes the highest X rolls."
+  const dis = scorePool([19, 4, 12], { levels: 2, net: -1, mod: 0, dc: 10 });
+  assert.deepEqual(dis.entries.map((e) => e.dropped), [true, false, false]);   // the 19 is the one removed
+  assert.deepEqual(dis.keptTotals, [4, 12]);
+  assert.equal(dis.fails, 1);
   assert.equal(dis.successes, 1);
+});
+
+test("scorePool: three sizes bigger (3X disadvantage, p.224) is hard to resist, not impossible", () => {
+  // Three levels of Pin: six checks, the worst three count.
+  const grab = scorePool([20, 3, 17, 9, 14, 20], { levels: 3, net: -3, mod: 5, dc: 17 });
+  assert.deepEqual(grab.keptTotals, [8, 14, 19]);
+  assert.equal(grab.fails, 2);
+  // Prone, a single check: four dice, the worst counts, so it is resisted only when all four pass.
+  assert.equal(scorePool([20, 20, 20, 20], { levels: 1, net: -3, mod: 0, dc: 17 }).fails, 0);
+  assert.equal(scorePool([20, 20, 16, 20], { levels: 1, net: -3, mod: 0, dc: 17 }).fails, 1);
+});
+
+test("scorePool: a Fumble on the first check counts before the highest are removed", () => {
+  // 15 − 3 = 12 is now the worst of the two, so it is the one that counts.
+  const r = scorePool([15, 14], { levels: 1, net: -1, mod: 0, fumble: 3, dc: 13 });
+  assert.deepEqual(r.keptTotals, [12]);
+  assert.equal(r.fails, 1);
 });
 
 test("scorePool: a Fumble reduces only the first check of the sequence (p.257)", () => {

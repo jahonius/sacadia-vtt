@@ -56,3 +56,18 @@ What makes an encounter interesting is mostly outside the stat block. *The Breac
 what carries it is a plan ("he walks 20ft south every turn"), things to use (ballistas, oil), a place that changes (the
 wall breaks), and a clock (he reaches the town). Write those down with the enemy. They're yours to run, and the **Prep
 Tracker** has a place for each.
+
+## Things the players crew
+
+A ballista, a winch or a barrel of oil is an NPC actor set to **Neutral** that every player owns, with its own
+abilities at 0 AP. The engine spends nothing: whoever works it pays.
+
+- **The quick way** is to copy one. Drag *The Breach*'s **Wall Ballista** or **Oil Barrel** out of the adventure's
+  **Siege Engines & Hazards** folder, duplicate it, and change its numbers. Its abilities carry the crew's cost (1 AP and both arms), and
+  using one asks who crews it and charges that hero: a player's own hero without asking, and for you whoever's turn
+  it is, or no one.
+- **An ability you add yourself** charges no one. The hero who works it presses **Other** among their basic actions
+  and picks the AP and the limbs.
+- **A mark on the target.** The Oil Barrel's **Pour Oil** leaves *Oil-soaked* on whoever is targeted, shown on their
+  token until fire damage burns it off, and **Ignite** asks first if its target doesn't have it. Copy the pair for
+  anything that is set up with one step and set off with another.

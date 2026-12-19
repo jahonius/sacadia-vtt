@@ -1,7 +1,7 @@
 import { prepareActiveEffectCategories } from '../helpers/effects.mjs';
 import { blackcloudDisadvantage, witchCheckAura } from '../helpers/auras.mjs';
 import { openManual } from '../helpers/manual.mjs';
-import { resolveModifierValue, checkPrerequisites } from '../helpers/derivation.mjs';
+import { resolveModifierValue, checkPrerequisites, resolveLimbSlots, effectiveApCost } from '../helpers/derivation.mjs';
 import { planPool, scorePool, checkContext, foldCheckModifiers, statBlockCheckItems } from '../helpers/check-pool.mjs';
 import { parseStatBlock } from '../helpers/stat-block.mjs';
 import { actorCheckDc } from '../rules/damage.mjs';
@@ -17,11 +17,13 @@ import { toggleLight, useGoods, buyItem, goodsOf, isLightSource, isLanternAddOn 
 import { silverRate } from '../rules/downtime.mjs';
 import { rollInitiative } from '../rules/initiative.mjs';
 import { AbilityUse } from '../rules/ability-use.mjs';
-import { promptCheckSpends } from '../helpers/conditions.mjs';
+import { promptCheckSpends, applyConditionDeltas } from '../helpers/conditions.mjs';
+import { reachFeet, elevationAfter } from '../helpers/height.mjs';
+import { fallFormula } from '../rules/fall.mjs';
 import { gearId, confirmWarn } from '../helpers/actor-utils.mjs';
 import { REND_KEYS } from '../helpers/rend.mjs';
 import { advantageText, cardHead, postRollCard, signed, traitEmblem } from '../helpers/chat-cards.mjs';
-import { standingAdvantage, traitBonusParts } from '../helpers/roll-breakdown.mjs';
+import { mergeReceipts, standingAdvantage, traitBonusParts } from '../helpers/roll-breakdown.mjs';
 import { sacDialog } from '../helpers/dialogs.mjs';
 import { ancestryOf, cultureOf, originChoices, setOrigin } from '../rules/identity.mjs';
 
@@ -1113,7 +1115,29 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   static async #onRoll(event, target) {
     event.preventDefault();
     const { rollType, key } = target.dataset;
+    return this.rollCheck(rollType, key);
+  }
+
+  /**
+   * Roll a Trait Check, a Talent Check or a specialized talent's, as its row on the sheet does: the prompt, then the
+   * card. A caller that asks for the check (the Travel Ledger's roles) can add advantage of its own, a line for the
+   * card, and flags for the card worked out from the roll.
+   * @param {'stat'|'talent'|'specialty'} rollType
+   * @param {string} key  The Trait, the Talent, or the specialty's index.
+   * @param {object} [o]
+   * @param {Array<{label: string, n: number}>} [o.standing]  Advantage it carries besides the sheet's own, by source.
+   * @param {string} [o.note]  A line for the card (what the check is for).
+   * @param {(roll: Roll) => object} [o.flags]  The card's flags, from the roll.
+   * @returns {Promise<{roll: Roll, total: number, d20: number}|null>} The roll, its total and the D20 that counted;
+   *   null when the prompt was closed (or the specialty has no talent).
+   */
+  async rollCheck(rollType, key, { standing: more = [], note = '', flags = null } = {}) {
     const actor = this.actor;
+    const moreNet = more.reduce((t, s) => t + (Number(s.n) || 0), 0);
+    const done = async (roll) => {
+      await this.#use.consumeRollGrants();
+      return { roll, total: roll.total, d20: roll.dice[0]?.total ?? 0 };
+    };
     const loc = (k) => game.i18n.localize(k);
     const tb = actor.system.bonuses?.trait ? ' + @traitBonus' : '';
     const minus = (n) => (n ? ` - ${n}` : '');
@@ -1130,17 +1154,16 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
 
     if (rollType === 'stat') {
       const title = loc(CONFIG.SACADIA.stats[key]);
-      const standing = standingAdvantage(actor, 'trait');
+      const standing = [...more, ...standingAdvantage(actor, 'trait')];
       const level = await AbilityUse.promptAdvantage(title, { img: CONFIG.SACADIA.statArt?.[key], sub: loc('SACADIA.Check.Trait'),
         parts: checkParts(key, true), standing });
-      if (level === null) return;
+      if (level === null) return null;
       const spend = await promptCheckSpends(actor, { ...(actor.system._rollOptions?.() ?? {}), [`self:checking:trait:${key}`]: true });
       const sb = spend.bonus ? ` + ${spend.bonus}` : '';
       const fumble = await this.#spendFumble();
       // Stat rolls are Trait Checks.
-      await this.#postCheck(` + @${key} + @proficiency${tb}${sb}${minus(fumble)}`,
-        { stat: key, title, tag: loc('SACADIA.Check.Trait'), net: level + spend.adv, spend, fumble, standing });
-      return this.#use.consumeRollGrants();
+      return done(await this.#postCheck(` + @${key} + @proficiency${tb}${sb}${minus(fumble)}`,
+        { stat: key, title, tag: loc('SACADIA.Check.Trait'), net: level + spend.adv + moreNet, spend, fumble, standing, flags, meta: [note] }));
     }
 
     if (rollType === 'talent') {
@@ -1156,44 +1179,43 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       const flat = extra.reduce((a, p) => a + p.value, 0);
       // Proficient is a straight d20 + Proficiency; without the talent it's 1X disadvantage "and also do not add
       // proficiency" (book p.146), on top of the chosen level and the actor's advantage/disadvantage sinks.
-      const standing = [...(proficient ? [] : [{ label: loc('SACADIA.Check.Untrained'), n: -1 }]), ...standingAdvantage(actor, 'trait')];
+      const standing = [...(proficient ? [] : [{ label: loc('SACADIA.Check.Untrained'), n: -1 }]), ...more, ...standingAdvantage(actor, 'trait')];
       const level = await AbilityUse.promptAdvantage(title, { img: CONFIG.SACADIA.statArt?.[talent.stat],
         sub: [loc('SACADIA.Check.Talent'), loc(CONFIG.SACADIA.stats[talent.stat]), proficient ? '' : loc('SACADIA.Check.Untrained')].filter(Boolean).join(' · '),
         parts: checkParts(talent.stat, proficient, extra), standing });
-      if (level === null) return;
+      if (level === null) return null;
       const fumble = await this.#spendFumble();
-      await this.#postCheck(` + @${talent.stat}${proficient ? ' + @proficiency' : ''}${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
-        stat: talent.stat, title, tag: loc('SACADIA.Check.Talent'), net: level + (proficient ? 0 : -1), proficient, fumble, standing,
-        meta: [loc(CONFIG.SACADIA.stats[talent.stat]), proficient ? '' : loc('SACADIA.Check.Untrained')],
+      return done(await this.#postCheck(` + @${talent.stat}${proficient ? ' + @proficiency' : ''}${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
+        stat: talent.stat, title, tag: loc('SACADIA.Check.Talent'), net: level + (proficient ? 0 : -1) + moreNet, proficient, fumble, standing, flags,
+        meta: [note, loc(CONFIG.SACADIA.stats[talent.stat]), proficient ? '' : loc('SACADIA.Check.Untrained')],
         extra: extra.map((p) => ({ label: p.label, value: signed(p.value) })),
-      });
-      return this.#use.consumeRollGrants();
+      }));
     }
 
     // A specialized talent: "make a general talent roll, but gain 1X advantage per level of specialization" (p.146).
     if (rollType === 'specialty') {
       const sp = actor.system.specialties?.[Number(key)];
       const talent = CONFIG.SACADIA.talents[sp?.talent];
-      if (!sp || !talent) return ui.notifications.warn(game.i18n.localize('SACADIA.Talent.SpecialtyNoTalent'));
+      if (!sp || !talent) { ui.notifications.warn(game.i18n.localize('SACADIA.Talent.SpecialtyNoTalent')); return null; }
       const label = `${loc(talent.label)}: ${sp.name}`;
       // A rank a cultural talent gives needs no general talent ("even if you do not have Economy").
       if (!sp.source && !(actor.system.talents?.[sp.talent]?.proficient)) ui.notifications.warn(game.i18n.format('SACADIA.Talent.SpecialtyNeedsGeneral', { name: label }));
       const extra = SacadiaActorSheet.#talentBonuses(actor, sp.talent);
       const flat = extra.reduce((a, p) => a + p.value, 0);
       const standing = [...((sp.rank ?? 0) ? [{ label: game.i18n.format('SACADIA.Check.SpecialtyRank', { name: sp.name || loc('SACADIA.Check.Specialty'), n: sp.rank }), n: sp.rank }] : []),
-        ...standingAdvantage(actor, 'trait')];
+        ...more, ...standingAdvantage(actor, 'trait')];
       const level = await AbilityUse.promptAdvantage(sp.name || loc(talent.label), { img: CONFIG.SACADIA.statArt?.[talent.stat],
         sub: game.i18n.format('SACADIA.Check.SpecialtyOf', { talent: loc(talent.label), trait: loc(CONFIG.SACADIA.stats[talent.stat]) }),
         parts: checkParts(talent.stat, true, extra), standing });
-      if (level === null) return;
+      if (level === null) return null;
       const fumble = await this.#spendFumble();
-      await this.#postCheck(` + @${talent.stat} + @proficiency${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
-        stat: talent.stat, title: sp.name || loc(talent.label), tag: loc('SACADIA.Check.Specialty'), net: level + (sp.rank ?? 0), fumble, standing,
-        meta: [game.i18n.format('SACADIA.Check.SpecialtyOf', { talent: loc(talent.label), trait: loc(CONFIG.SACADIA.stats[talent.stat]) })],
+      return done(await this.#postCheck(` + @${talent.stat} + @proficiency${tb}${flat ? ` + ${flat}` : ''}${minus(fumble)}`, {
+        stat: talent.stat, title: sp.name || loc(talent.label), tag: loc('SACADIA.Check.Specialty'), net: level + (sp.rank ?? 0) + moreNet, fumble, standing, flags,
+        meta: [note, game.i18n.format('SACADIA.Check.SpecialtyOf', { talent: loc(talent.label), trait: loc(CONFIG.SACADIA.stats[talent.stat]) })],
         extra: extra.map((p) => ({ label: p.label, value: signed(p.value) })),
-      });
-      return this.#use.consumeRollGrants();
+      }));
     }
+    return null;
   }
 
   /** Abilities' flat bonuses to a talent's checks (`flags.sacadia.talentBonus`: {wilderness: 2}), as roll parts. */
@@ -1207,8 +1229,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * card: the Trait's emblem, the advantage it rolled at, and a labeled chip for each part of the total and each source
    * of standing advantage (`standing`: [{label, n}]).
    * @param {string} tail  the formula after the d20 (" + @power + @proficiency …")
+   * @returns {Promise<Roll>} the roll, evaluated (`flags`: the card's, from the roll)
    */
-  async #postCheck(tail, { stat, title, tag, meta = [], net = 0, proficient = true, spend = null, fumble = 0, extra = [], standing = [] }) {
+  async #postCheck(tail, { stat, title, tag, meta = [], net = 0, proficient = true, spend = null, fumble = 0, extra = [], standing = [], flags = null }) {
     const sys = this.actor.system;
     const rd = this.actor.getRollData();
     const loc = (k) => game.i18n.localize(k);
@@ -1223,8 +1246,10 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     }
     // The advantage shown is what d20FromLevel rolls: the chosen level plus the actor's own Trait sinks.
     const shown = net + (sys.advantage?.trait ?? 0) - (sys.disadvantage?.trait ?? 0);
-    await postRollCard({ actor: this.actor, roll: new Roll(`${this.#use.d20FromLevel(net, 'trait')}${tail}`, rd),
-      ...traitEmblem(stat), title, tag, meta: [...meta, advantageText(shown)], parts });
+    const roll = await new Roll(`${this.#use.d20FromLevel(net, 'trait')}${tail}`, rd).evaluate();
+    await postRollCard({ actor: this.actor, roll, ...traitEmblem(stat), title, tag, meta: [...meta, advantageText(shown)], parts,
+      flags: flags ? flags(roll) : undefined });
+    return roll;
   }
 
   /**
@@ -1252,9 +1277,7 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     event.preventDefault();
     const item = this.actor.items.get(target.closest('[data-item-id]')?.dataset.itemId);
     if (!item) return;
-    // A boost isn't rolled — clicking it arms/disarms it for the next matching action.
-    if (item.system.boost?.appliesTo?.kind) return this.#toggleBoost(item);
-    return this.#use.useAbility(item);
+    return this.activate(item);
   }
 
   /** Arm/disarm a boost ability (toggle its catalogId in `system.armedBoosts`). */
@@ -1264,26 +1287,47 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     if (item) return this.#toggleBoost(item);
   }
 
-  /** Toggle a boost's armed state. */
-  async #toggleBoost(item) {
+  /**
+   * Toggle a boost's armed state. `say`: tell the user which way it went (a hotbar macro, where no sheet shows it).
+   * @returns {Promise<boolean|undefined>} whether it is armed now; undefined when nothing changed.
+   */
+  async #toggleBoost(item, { say = false } = {}) {
     const cid = item.flags?.sacadia?.catalogId;
-    if (!cid) return;
+    if (!cid) return undefined;
     const armed = new Set(this.actor.system.armedBoosts ?? []);
-    if (armed.has(cid)) armed.delete(cid);
+    const arming = !armed.has(cid);
+    if (!arming) armed.delete(cid);
     else {
       // A `once`-per-turn boost can't be re-armed after it's been consumed this turn.
       if (item.system.boost?.once && (this.actor.system.boostsUsed ?? []).includes(cid)) {
-        return ui.notifications.warn(game.i18n.format('SACADIA.Boost.AlreadyUsed', { name: item.name }));
+        ui.notifications.warn(game.i18n.format('SACADIA.Boost.AlreadyUsed', { name: item.name }));
+        return undefined;
       }
       armed.add(cid);
     }
     await this.actor.update({ 'system.armedBoosts': Array.from(armed) });
+    if (say) ui.notifications.info(game.i18n.format(arming ? 'SACADIA.Boost.ArmedNote' : 'SACADIA.Boost.DisarmedNote', { name: item.name, actor: this.actor.name }));
+    return arming;
   }
 
   /**
-   * Public entry point to activate an ability from outside the sheet — e.g. a hotbar macro. Runs the
-   * full flow (AP/limb costs, advantage prompt, attack + damage rolls, the rich chat card) and does
-   * NOT require the sheet to be open. Prompts surface as their own dialogs.
+   * What clicking an ability's card does, from outside the sheet (a hotbar macro): a Boost that rides another action is
+   * armed or disarmed for the next matching one, with a note saying which, since no sheet may be open to show it;
+   * anything else is used in full ({@link useAbility}).
+   * @param {Item} item  An `ability` Item owned by this sheet's actor.
+   * @param {object} [o]
+   * @param {boolean} [o.say]  Say which way a Boost went (the sheet's own click doesn't: its card shows it).
+   */
+  async activate(item, { say = false } = {}) {
+    // A boost isn't rolled — clicking it arms/disarms it for the next matching action.
+    if (item.system.boost?.appliesTo?.kind) return this.#toggleBoost(item, { say });
+    return this.#use.useAbility(item);
+  }
+
+  /**
+   * Use an ability from outside the sheet. Runs the full flow (AP/limb costs, advantage prompt, attack + damage
+   * rolls, the rich chat card) and does NOT require the sheet to be open. Prompts surface as their own dialogs.
+   * A Boost used this way posts its card and arms nothing: a hotbar macro goes through {@link activate}.
    * @param {Item} item  An `ability` Item owned by this sheet's actor.
    */
   async useAbility(item) {
@@ -1344,6 +1388,15 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       const item = own.length === 1 ? own[0] : await SacadiaActorSheet.#pickAbility(own);
       return item ? this.#use.useAbility(item) : undefined;
     }
+    // Other: anything the palette has no button for (crewing an engine, pulling a lever). The player says what it
+    // costs: its AP and the limbs it exhausts.
+    if (target.dataset.basic === 'other') {
+      const picked = await SacadiaActorSheet.#otherActionDialog(this.actor);
+      if (picked) await this.#use.spendAction({ label: picked.label, ap: picked.ap, limbs: picked.limbs, key: 'basic:other' });
+      return;
+    }
+    // Climb and Drop move the token up or down: how far is asked first.
+    if (target.dataset.basic === 'climb' || target.dataset.basic === 'drop') return this.#climbOrDrop(target.dataset.basic);
     const preset = CONFIG.SACADIA.basicActions[target.dataset.basic];
     // Keyed `basic:<id>` so a turn's basic actions are countable / gateable (`self:used:basic:fiveFootAdjust`,
     // `@combat.basic.fiveFootAdjust` — Glidestep, Whisperglide).
@@ -1351,24 +1404,178 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   }
 
   /**
+   * Climb and Drop (book p.237) change how high the token stands, and Height is read from that (helpers/height.mjs):
+   * ask how far, pay the action, then set the token's elevation. A Climb goes up, or down a wall; a Drop goes down,
+   * and one further than 5 × Finesse is a fall: Prone, with the book's dice quoted and the damage left to the Gamemaster. Without a token on
+   * the scene the action is only logged. Which level of a map a token is on stays Foundry's (its stairs).
+   * @param {'climb'|'drop'} key
+   */
+  async #climbOrDrop(key) {
+    const preset = CONFIG.SACADIA.basicActions[key];
+    const tokenDoc = this.actor.token ?? this.actor.getActiveTokens?.()?.[0]?.document ?? null;
+    const reach = reachFeet(key, this.actor.system.stats?.[key === 'climb' ? 'power' : 'finesse']?.value ?? 0);
+    // The stored elevation: the document's own follows its animation.
+    const from = tokenDoc ? Number(tokenDoc._source?.elevation ?? tokenDoc.elevation) || 0 : null;
+    const picked = await SacadiaActorSheet.#elevationDialog({ action: key, reach, elevation: from, name: this.actor.name });
+    if (!picked) return;
+    if (!(await this.#use.spendAction({ label: game.i18n.localize(preset.label), ap: preset.ap, limbs: preset.limbs, key: `basic:${key}` }))) return;
+    if (!tokenDoc) return;
+    const after = elevationAfter({ action: key, feet: picked.feet, elevation: from, down: picked.down, reach });
+    if (after.elevation !== from) await tokenDoc.update({ elevation: after.elevation });
+    if (!after.fell) return;
+    await applyConditionDeltas(this.actor, [{ condition: 'prone', amount: 1, self: true }]);
+    const dice = fallFormula(this.actor, picked.feet);
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ token: tokenDoc }),
+      content: `<div class="sacadia chat-card note-card fall-note">${foundry.utils.escapeHTML(game.i18n.format(dice ? 'SACADIA.Elevation.Fell' : 'SACADIA.Elevation.FellShort',
+        { name: tokenDoc.name, feet: picked.feet, over: after.over, dice: dice.toUpperCase() }))}</div>` });
+  }
+
+  /**
+   * Ask how far a Climb or a Drop goes, in 5ft steps, and for a Climb which way. The line under it says where the
+   * token ends up, and when that is further than the action reaches.
+   * @param {{action: 'climb'|'drop', reach: number, elevation: number|null, name: string}} o  `elevation` null: no token.
+   * @returns {Promise<{feet: number, down: boolean}|null>} null when closed.
+   */
+  static async #elevationDialog({ action, reach, elevation, name }) {
+    const loc = (k) => game.i18n.localize(k);
+    const esc = foundry.utils.escapeHTML;
+    const climb = action === 'climb';
+    const start = reach > 0 ? reach : 5;
+    const read = (root) => ({
+      feet: Math.max(0, Math.round(Number(root.querySelector('[name="feet"]').value) || 0)),
+      down: !climb || root.querySelector('.limb-pick[data-way="down"]')?.getAttribute('aria-pressed') === 'true',
+    });
+    const ways = climb ? `<div class="sp-block"><span class="sac-label">${loc('SACADIA.Elevation.Way')}</span><div class="limb-picks">
+        <button type="button" class="limb-pick" data-way="up" aria-pressed="true">${loc('SACADIA.Elevation.Up')}</button>
+        <button type="button" class="limb-pick" data-way="down" aria-pressed="false">${loc('SACADIA.Elevation.Down')}</button></div></div>` : '';
+    const result = await sacDialog.wait({
+      window: { title: loc(climb ? 'SACADIA.BasicAction.Climb' : 'SACADIA.BasicAction.Drop') },
+      position: { width: 380 },
+      content: `<div class="sac-prompt roll-prompt other-prompt elevation-prompt">
+        <div class="sp-row"><span class="sac-label">${loc('SACADIA.Elevation.Feet')}</span>
+          <div class="adv-stepper">
+            <button type="button" class="step" data-step="-5" aria-label="${loc('SACADIA.Elevation.Less')}"><i class="fa-solid fa-minus"></i></button>
+            <output class="adv-value">${start}ft</output>
+            <button type="button" class="step" data-step="5" aria-label="${loc('SACADIA.Elevation.More')}"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <input type="hidden" name="feet" value="${start}"/></div>
+        ${ways}
+        <div class="sp-summary"></div>
+      </div>`,
+      buttons: [{ action: 'go', label: loc(climb ? 'SACADIA.BasicAction.Climb' : 'SACADIA.BasicAction.Drop'), icon: `fa-solid ${climb ? 'fa-arrows-up-down' : 'fa-arrow-down-long'}`, default: true,
+        callback: (event, button, dialog) => read(dialog.element) }],
+      render: (event, dialog) => {
+        const root = dialog.element;
+        const feet = root.querySelector('[name="feet"]');
+        const update = () => {
+          const now = read(root);
+          root.querySelector('.adv-value').textContent = `${now.feet}ft`;
+          const after = elevationAfter({ action, feet: now.feet, elevation: elevation ?? 0, down: now.down, reach });
+          const lines = [elevation == null ? game.i18n.format('SACADIA.Elevation.NoToken', { name: esc(name) })
+            : game.i18n.format('SACADIA.Elevation.FromTo', { from: `<b>${elevation}</b>`, to: `<b>${after.elevation}</b>` })];
+          lines.push(game.i18n.format(`SACADIA.Elevation.${climb ? 'Climb' : 'Drop'}${after.over ? 'Over' : 'Reach'}`, { reach, over: after.over }));
+          root.querySelector('.sp-summary').innerHTML = lines.join('<br>');
+          root.querySelector('.sp-summary').classList.toggle('warn', after.over > 0);
+        };
+        root.querySelectorAll('.adv-stepper .step').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          feet.value = String(Math.max(5, (Number(feet.value) || 0) + Number(b.dataset.step)));
+          update();
+        }));
+        root.querySelectorAll('.limb-pick').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          root.querySelectorAll('.limb-pick').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+          update();
+        }));
+        update();
+      },
+      rejectClose: false,
+    });
+    if (result == null || result === false) return null;
+    // A stubbed answer (tests) may be a bare value: the action's full reach, a Climb going up.
+    return typeof result === 'object' ? result : { feet: start, down: !climb };
+  }
+
+  /**
+   * Ask what an Other action costs: a name for the turn's log, its AP, and the limbs it exhausts (one arm or two, and
+   * any of the rest). The line under them says what it will cost right now, with the +1 AP for a limb already spent.
+   * @param {Actor} actor
+   * @returns {Promise<{label: string, ap: number, limbs: string[]}|null>} null when closed.
+   */
+  static async #otherActionDialog(actor) {
+    const loc = (k) => game.i18n.localize(k);
+    const esc = foundry.utils.escapeHTML;
+    const other = CONFIG.SACADIA.basicActions.other;
+    const fallback = { label: loc(other.label), ap: other.ap, limbs: [...other.limbs] };
+    const limbs = Object.entries(CONFIG.SACADIA.limbs).map(([key, label]) =>
+      `<button type="button" class="limb-pick" data-limb="${key}" aria-pressed="false">${esc(loc(label))}</button>`).join('');
+    const read = (root) => ({
+      label: root.querySelector('[name="label"]').value.trim() || fallback.label,
+      ap: Math.max(0, Math.round(Number(root.querySelector('[name="ap"]').value) || 0)),
+      limbs: [...root.querySelectorAll('.limb-pick[aria-pressed="true"]')].map((b) => b.dataset.limb),
+    });
+    const result = await sacDialog.wait({
+      window: { title: loc('SACADIA.Other.Title') },
+      position: { width: 430 }, // the six limbs on one row
+      content: `<div class="sac-prompt roll-prompt other-prompt">
+        <div class="sp-row"><span class="sac-label">${loc('SACADIA.Other.What')}</span>
+          <input type="text" name="label" value="" placeholder="${esc(loc('SACADIA.Other.WhatPlaceholder'))}" autofocus/></div>
+        <div class="sp-row"><span class="sac-label">${loc('SACADIA.Economy.Ap')}</span>
+          <div class="adv-stepper">
+            <button type="button" class="step" data-step="-1" aria-label="${loc('SACADIA.Other.LessAp')}"><i class="fa-solid fa-minus"></i></button>
+            <output class="adv-value">${fallback.ap}</output>
+            <button type="button" class="step" data-step="1" aria-label="${loc('SACADIA.Other.MoreAp')}"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <input type="hidden" name="ap" value="${fallback.ap}"/></div>
+        <div class="sp-block"><span class="sac-label">${loc('SACADIA.Other.Limbs')}</span><div class="limb-picks">${limbs}</div></div>
+        <div class="sp-summary"></div>
+      </div>`,
+      buttons: [{ action: 'spend', label: loc('SACADIA.Other.Spend'), icon: 'fa-solid fa-bolt', default: true,
+        callback: (event, button, dialog) => read(dialog.element) }],
+      render: (event, dialog) => {
+        const root = dialog.element;
+        const ap = root.querySelector('[name="ap"]');
+        const update = () => {
+          const now = read(root);
+          root.querySelector('.adv-value').textContent = String(now.ap);
+          const { reused } = resolveLimbSlots(now.limbs, actor.system.exhaustion ?? {});
+          const cost = effectiveApCost(now.ap, reused);
+          root.querySelector('.sp-summary').innerHTML = game.i18n.format(reused ? 'SACADIA.Other.CostReused' : 'SACADIA.Other.Cost',
+            { ap: `<b>${cost}</b>`, limbs: esc(now.limbs.map((l) => loc(CONFIG.SACADIA.limbs[l])).join(', ') || loc('SACADIA.Other.NoLimb')) });
+        };
+        root.querySelectorAll('.adv-stepper .step').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          ap.value = String(Math.max(0, (Number(ap.value) || 0) + Number(b.dataset.step)));
+          update();
+        }));
+        root.querySelectorAll('.limb-pick').forEach((b) => b.addEventListener('click', (e) => {
+          e.preventDefault();
+          const on = b.getAttribute('aria-pressed') !== 'true';
+          b.setAttribute('aria-pressed', String(on));
+          // One arm or two, not both.
+          const twin = { oneArm: 'twoArm', twoArm: 'oneArm' }[b.dataset.limb];
+          if (on && twin) root.querySelector(`.limb-pick[data-limb="${twin}"]`)?.setAttribute('aria-pressed', 'false');
+          update();
+        }));
+        update();
+      },
+      rejectClose: false,
+    });
+    if (result == null || result === false) return null;
+    // A stubbed answer (tests) may be a bare value: the plain 1 AP, no limb.
+    return typeof result === 'object' ? result : fallback;
+  }
+
+  /**
    * Undo a logged action: refund its AP (clamped to Max) and clear the exact limb slots it set,
    * then drop it from the log. Defaults to the last entry.
    */
   static async #onUndoAction(event, target) {
-    const sys = this.actor.system;
-    const log = sys.actionLog.map((e) => ({ label: e.label, key: e.key, choice: e.choice, ap: e.ap, spent: e.spent, exhausted: [...e.exhausted] }));
-    if (!log.length) return;
+    const log = this.actor.system.actionLog ?? [];
     const idx = target.dataset.index != null ? Number(target.dataset.index) : log.length - 1;
-    const [entry] = log.splice(idx, 1);
-    if (!entry) return;
-    const update = {
-      // Refund only what was actually deducted (`spent`), so undoing an over-budget action never
-      // returns AP that was never spent.
-      'system.ap.value': Math.min(sys.ap?.max ?? 0, (sys.ap?.value ?? 0) + entry.spent),
-      'system.actionLog': log,
-    };
-    for (const slot of entry.exhausted) update[`system.exhaustion.${slot}`] = false;
-    await this.actor.update(update);
+    // A Move the system charged for a drag, undone here, is forgiven: the feet it paid for stay paid, so the next
+    // step isn't charged again. (Foundry's own undo, Ctrl+Z, takes the move back and the charge with it.)
+    await this.#use.undoAction(idx, { keepCredit: !!log[idx]?.auto });
   }
 
   /** Reset the turn economy manually: AP back to Max, all limbs un-exhausted, log cleared (rules/turn.mjs). */
@@ -1475,8 +1682,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * Roll-preview tooltip (HTML for `data-tooltip-html`) for an ability's Use button: the to-hit and
    * damage formulas exactly as the chat card will roll them — `@refs` and formula counts folded to
    * concrete numbers (so `ceil(@proficiency/2)d8` reads `1d8`), the target defense, any standing
-   * advantage/disadvantage, and the self-scoped conditional modifiers that ride along. Self-only:
-   * target-contextual modifiers need a target, so they surface on the card at roll time, not here.
+   * advantage/disadvantage, and the self-scoped conditional modifiers that ride along, with those that read only the
+   * weapon the attack uses (Bigger Stones). Self-only: target-contextual modifiers need a target, so they surface on
+   * the card at roll time, not here.
    * @returns {string} tooltip HTML, or '' when the ability makes no roll.
    */
   #abilityRollTip(item, weapon) {
@@ -1500,15 +1708,19 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     // Resolve @refs to their numeric value for display, leaving dice untouched.
     const disp = (f) => esc(String(f).replace(/@([\w.]+)/g, (_, r) => String(Number(numbers[r] ?? 0))));
     const rows = [];
+    const weaponNotes = []; // what the attack's weapon adds (a die-step for a picked weapon type …)
 
     for (const act of activities) {
       const category = act.type === 'attack' ? act.attack.category : '';
-      const flatToHit = (bonuses.toHit?.all ?? 0) + (category ? (bonuses.toHit?.[category] ?? 0) : 0) + abilityToHit;
-      const flatDamage = (bonuses.damage?.all ?? 0) + (category ? (bonuses.damage?.[category] ?? 0) : 0) + abilityDamage;
+      const wmod = act.type === 'attack' && weapon ? this.#use.weaponBoundModifiers(weapon, numbers, category, catalogId) : null;
+      if (wmod) weaponNotes.push(...wmod.notes.filter((n) => ['toHit', 'damage', 'damageDice', 'dieStep'].includes(n.target)));
+      const flatToHit = (bonuses.toHit?.all ?? 0) + (category ? (bonuses.toHit?.[category] ?? 0) : 0) + abilityToHit + (wmod?.toHit ?? 0);
+      const flatDamage = (bonuses.damage?.all ?? 0) + (category ? (bonuses.damage?.[category] ?? 0) : 0) + abilityDamage + (wmod?.damage ?? 0);
       const dd = this.actor.system.damageDiceBonus ?? {};
       const diceBonus = [
         ...(dd.all ?? []), ...(category ? (dd[category] ?? []) : []),
         ...(this.actor.system.abilityDamageDice?.[catalogId] ?? []),
+        ...(wmod?.dice ?? []),
       ].map((d) => ({ label: d.label, formula: AbilityUse.resolveDiceLabel(d.formula, numbers) }));
 
       if (act.type === 'attack') {
@@ -1532,7 +1744,8 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
       if (['attack', 'save', 'damage'].includes(act.type)) {
         const weaponPart = (weapon && act.type === 'attack' && weapon.system.weaponDamage?.denomination)
           ? weapon.system.weaponDamage : null;
-        const formula = this.#use.buildDamageFormula(act, bonuses, { ...damageOpts, flatDamage, diceBonus, weaponPart });
+        const formula = this.#use.buildDamageFormula(act, bonuses, { ...damageOpts, extraSteps: damageOpts.extraSteps + (wmod?.dieStep ?? 0),
+          flatDamage, diceBonus, weaponPart });
         if (formula != null) {
           rows.push(`<div class="tip-row"><span class="tip-k">${esc(game.i18n.localize('SACADIA.Card.Damage'))}</span><span class="tip-v">${disp(formula)}</span></div>`);
         }
@@ -1551,15 +1764,20 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     const applicable = (this.actor.system.activeModifiers ?? [])
       .filter((m) => ['all', 'melee', 'ranged', 'magic'].includes(m.scope) || m.scope === catalogId)
       .filter((m) => ['toHit', 'damage', 'damageDice', 'dieStep', 'advantage.toHit'].includes(m.target));
-    if (applicable.length) {
+    const fromWeapon = mergeReceipts(weaponNotes);
+    if (applicable.length || fromWeapon.length) {
       const fmt = (m) => {
         if (m.mode === 'dice') return `+${AbilityUse.resolveDiceLabel(m.value, numbers)} · ${m.label}`;
         const v = resolveModifierValue(m.value, numbers);
-        const step = m.mode === 'step' ? ` ${game.i18n.localize('SACADIA.Roll.Step')}` : '';
+        const step = m.mode === 'step' || m.target === 'dieStep' ? ` ${game.i18n.localize('SACADIA.Roll.Step')}` : '';
         return `${v >= 0 ? '+' : ''}${v}${step} · ${m.label}`;
       };
       rows.push(`<div class="tip-mods"><span class="tip-mods-label">${esc(game.i18n.localize('SACADIA.Roll.Modifiers'))}</span>${
-        applicable.map((m) => `<span class="tip-mod">${esc(fmt(m))}</span>`).join('')}</div>`);
+        [...applicable, ...fromWeapon].map((m) => `<span class="tip-mod">${esc(fmt(m))}</span>`).join('')}</div>`);
+    }
+    // A charging weapon's damage dice wait on the roll's advantage (book p.184), which the preview can't count: say so.
+    if (weapon && activities.some((a) => a.type === 'attack') && (CONFIG.SACADIA.chargingWeapons ?? []).includes(weapon.system.weaponType)) {
+      rows.push(`<div class="tip-note">${esc(game.i18n.localize('SACADIA.Roll.ChargingTip'))}</div>`);
     }
 
     return `<div class="sac-tip sac-rolltip"><div class="tip-title">${esc(game.i18n.localize('SACADIA.Card.Preview'))}</div>${rows.join('')}</div>`;
@@ -1582,20 +1800,14 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
   }
 
   /**
-   * Restore/persist each Backstory prompt box's height, and (attempt to) make it vertically
-   * resizable. Height is a per-user UI preference (never a document write, so a non-owner viewer can
-   * size their own view), keyed by actor + field in localStorage; saved only on `pointerup` — real
-   * user intent — so a programmatic restore or a hidden-tab (zero-height) layout never clobbers it.
-   *
-   * KNOWN ISSUE (see docs/KNOWN-ISSUES.md): the resize grip doesn't work in play despite the inline
-   * `important` below (which should beat Foundry core's `textarea { resize: none }` and its cascade
-   * layering). Left in place — persistence is ready for when the grip is fixed. Boxes scroll
-   * internally meanwhile, so long entries stay usable.
+   * Restore/persist each Backstory prompt box's height (dragged from its corner grip). Height is a
+   * per-user UI preference (never a document write, so a non-owner viewer can size their own view),
+   * keyed by actor + field in localStorage; saved only on `pointerup` — real user intent — so a
+   * programmatic restore or a hidden-tab (zero-height) layout never clobbers it.
    */
   #restoreBioSizes() {
     if (!this.element) return;
     for (const el of this.element.querySelectorAll('.bio-input[data-bio-field]')) {
-      el.style.setProperty('resize', 'vertical', 'important');
       const key = `sacadia.bioH.${this.actor.id}.${el.dataset.bioField}`;
       const saved = Number(localStorage.getItem(key));
       if (saved >= 40) el.style.height = `${saved}px`;
@@ -1766,10 +1978,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
    * each die and the levels auto-apply; with **no target**, the dice are whispered to the GM to
    * assign failures manually.
    *
-   * Advantage handling (house rule): net advantage rolls that many *extra* dice and keeps the highest
-   * N (worst dice drop → fewer fails); net disadvantage becomes that many *automatic* failures (the
-   * rest are rolled normally). The actor's own `trait` advantage/disadvantage sinks (Frenzy, Panic, …)
-   * fold into the net before that split.
+   * Advantage handling (book p.258): net advantage rolls that many *extra* dice and keeps the highest
+   * N; net disadvantage rolls that many extra dice and keeps the lowest N. The actor's own `trait`
+   * advantage/disadvantage sinks (Frenzy, Panic, …) fold into the net before that split.
    * @this {SacadiaActorSheet}
    */
   static async #onResistCondition(event, target) {
@@ -1830,9 +2041,9 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     if (!form) return;
     const reduce = form.mode === 'reduce';
 
-    // Make Trait Check is an action: 1 AP, plus any extra AP spent to roll it consistently.
+    // Make Trait Check is an action: 1 AP and Body (p.239), plus any extra AP spent to roll it consistently.
     if (reduce) {
-      const spent = await this.#use.spendAction({ label: loc('SACADIA.BasicAction.MakeTraitCheck'), ap: 1 + form.extra, limbs: [], key: 'makeTraitCheck' });
+      const spent = await this.#use.spendAction({ label: loc('SACADIA.BasicAction.MakeTraitCheck'), ap: 1 + form.extra, limbs: CONFIG.SACADIA.basicActions.makeTraitCheck.limbs, key: 'makeTraitCheck' });
       if (!spent) return;
     }
     // Bolers Ban: a Make Trait Check against the picked (Drain Tolerant) condition doesn't roll — it simply
@@ -1868,15 +2079,11 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     const cloudDis = blackcloudDisadvantage(this.actor, grp);
     const witchAura = witchCheckAura(this.actor);
     const net = form.adv + own.adv + spend.adv - proneDis - cloudDis + witchAura + (this.actor.system.advantage?.trait ?? 0) - (this.actor.system.disadvantage?.trait ?? 0);
-    const { poolCount, autoFail } = planPool(L, net);
+    const { poolCount } = planPool(L, net);
     const fumble = this.actor.system.conditions?.fumbled?.value ?? 0;
 
-    let roll = null;
-    let raws = [];
-    if (poolCount > 0) {
-      roll = await new Roll(`${poolCount}d20`).evaluate();
-      raws = roll.dice[0].results.map((r) => r.result);
-    }
+    const roll = await new Roll(`${poolCount}d20`).evaluate();
+    const raws = roll.dice[0].results.map((r) => r.result);
     await this.#use.consumeRollGrants();
     if (fumble > 0) await this.actor.update({ 'system.conditions.fumbled.value': 0 });
     // Totals that count (the kept dice) — the GM compares them to the hidden DC; pass/fail isn't decided here.
@@ -1888,14 +2095,14 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
     // --- chat card (dice shown; the outcome slot is filled GM-side) ---
     const traitLabel = loc(CONFIG.SACADIA.stats[form.trait]);
     const notes = [...own.notes, ...spend.notes, ...(proneDis ? [loc('SACADIA.Simple.Prone')] : []), ...(cloudDis ? ['Blackcloud'] : []), ...(fumble ? [`${loc('SACADIA.Condition.Fumbled')} −${fumble}`] : [])];
-    const content = AbilityUse.checkCardHtml({ ...traitEmblem(form.trait), entries: sc.entries, autoFail, notes, title: condLabel,
+    const content = AbilityUse.checkCardHtml({ ...traitEmblem(form.trait), entries: sc.entries, notes, title: condLabel,
       tag: loc(reduce ? 'SACADIA.Check.MakeTraitCheck' : 'SACADIA.Check.Resisting'),
       meta: [traitLabel, game.i18n.format(reduce ? 'SACADIA.Check.ChecksN' : 'SACADIA.Check.LevelsN', { n: L }), advantageText(net)] });
 
     await AbilityUse.postCard({
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
       content,
-      rolls: roll ? [roll] : [],
+      rolls: [roll],
       sound: CONFIG.sounds.dice,
       flags: { sacadia: { resist: {
         resisterUuid: this.actor.uuid,
@@ -1903,7 +2110,6 @@ export class SacadiaActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) 
         condition: form.condition,
         mode: form.mode,
         keptTotals,
-        autoFail,
       } } },
     });
   }

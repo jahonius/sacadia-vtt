@@ -94,6 +94,12 @@ export default class SacadiaActorBase extends SacadiaDataModel {
       ap: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       spent: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       exhausted: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
+      // What else the use took from this sheet (pool points, Lore Points, a once-per count, a consumed Boost), for
+      // Undo to give back: helpers/use-refund.mjs. Empty for an action that took none.
+      refund: new fields.ObjectField(),
+      // Written by the system for a token's own move (rules/move-charge.mjs), not pressed by the player: a move
+      // undone in Foundry takes it back out.
+      auto: new fields.BooleanField({ initial: false }),
     }));
 
     // Pending-attack buffs — one-shot bonuses that ride the actor's *next* attack, then are consumed
@@ -131,6 +137,10 @@ export default class SacadiaActorBase extends SacadiaDataModel {
       newTargetsHitThisTurn: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       attackedTargetsThisTurn: new fields.ArrayField(new fields.StringField({ required: true, blank: false })),
       movedFeet: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      // Its own movement this turn, in feet of movement expended (difficult terrain counts double), and the feet its
+      // Move actions cover: what a drag is charged against (helpers/move-charge.mjs).
+      moveSpent: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
+      moveCredit: new fields.NumberField({ ...requiredInteger, initial: 0, min: 0 }),
       tookDamage: new fields.BooleanField({ initial: false }),
       // Focus-maintenance streak per Focus ability: catalogId → consecutive turns it has been used
       // ("maintained"), counting the turn it was initiated. Incremented on the first use each turn
@@ -207,6 +217,8 @@ export default class SacadiaActorBase extends SacadiaDataModel {
       // Net advantage attackers get against this actor (AE-able; −1 = "attacks against them at 1×
       // disadvantage"). Read by the attacker's #situationalAdvantage.
       incomingAdvantage: 0,
+      // Levels of your to-hit advantage that don't charge a charging weapon (Whitewarden's Blessing, p.63).
+      unchargedAdvantage: 0,
       damagePerAp: 0, // flat damage per AP an effect costs (Call of Effort's grant); read at damage roll
       // ---- Prestige (Magus / Witch) sinks, filled by their grants (AE ADD on these keys) ----
       immune: {},                 // condition → >0: immune (Heroism → Panic)

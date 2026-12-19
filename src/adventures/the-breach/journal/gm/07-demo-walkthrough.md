@@ -61,17 +61,17 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 
 **Do:** press **Start Combat**. The order is already set: the four heroes, then Wanabbul. On each turn, open that hero's sheet (or have the player do it).
 
-1. **Selthimor aims the Wall Ballista:** target Wanabbul, open the ballista's sheet and use **Aim the Ballista**.
-2. **Chunrudar fires it:** **Fire the Ballista**. Press **Apply** on your private note to deal the damage. Each crew member pays for their step on their own sheet: **Other** among the basic actions (1 AP), and both hands marked on the limb tiles.
+1. **Selthimor aims the Wall Ballista:** target Wanabbul, open the ballista's sheet and use **Aim the Ballista**. A prompt asks who crews it, with Selthimor offered because it's his turn: press **Crew it**.
+2. **Chunrudar fires it:** **Fire the Ballista**, crewed by Chunrudar. Press **Apply** on your private note to deal the damage. Each step took 1 AP and both arms from the hero who crewed it: look at their Abilities tab.
 3. **Honnasusara:** use **Call of Fury** on Manchuthara and give her 2 AP.
 4. **Manchuthara**, now with 5 AP: on her Abilities tab, arm **Head Strike**, then use the **Crossbow Attack** on Wanabbul. In the prompt, click four of the AP bolts: one roll at 4X advantage, plus Height.
 5. **Wanabbul's turn:** drag him 20ft south in one move. As he leaves the mist, everyone sees *"A shape looms out of the mist…"*. (Shorter moves don't show it.)
-6. **Skip ahead** a round or two, moving him 20ft each turn, until he's within 30ft of Chunrudar. Then **Chunrudar** targets him and uses **Lucky Break**: a check card appears in chat. Select Wanabbul's token and press **Roll Save** on it. If he fails, a Fumble icon with its level appears on his token. Chunrudar then starts **Targeted Foe** on him.
+6. **Skip ahead** a round or two, moving him 20ft each turn, until he's within 30ft of Chunrudar. Then **Chunrudar** targets him and uses **Lucky Break**: a check card appears in chat, naming Wanabbul. Press **Roll Save** on it: the roll is his. If he fails, a Fumble icon with its level appears on his token. Chunrudar then starts **Targeted Foe** on him.
 
 **Point out:**
 
 - *Sacadia:* the attack prompt: the advantage stepper, the AP bolts for a Consistent Roll, and a live line of what will be rolled and what it costs.
-- *Sacadia:* the card names every modifier and where it came from: Proficiency, Finesse, the Trickshot's Wiles, Height, the Consistent Roll, Boltshot and Pullback's dice, Favoritism against a demon.
+- *Sacadia:* the card names every modifier and where it came from: Proficiency, Finesse, the Trickshot's Wiles, Height, the Consistent Roll, the crossbow's Charging (five dice types at 5X advantage: 1D8 becomes 3D8), Boltshot and Pullback's dice, Favoritism against a demon.
 - *Sacadia:* **Crossbow Mastery**: at 4 AP or more from Height the shot hits whatever the dice say. Her damage applies on its own, while the ballista's waited for your button.
 - *Sacadia:* the Fumble Chunrudar gave is spent on Wanabbul's next roll, and his next card shows it.
 - *Foundry + Sacadia:* the public card says only **Hit** or **Miss**. The comparison (for example "27 vs TD 19") and the damage buttons are in the GM's private note. Show the player window: neither is there.
@@ -92,14 +92,15 @@ Each part has what to **do** and what to **point out**. *Foundry* marks what any
 1. Walk Honnasusara down the **stairs** (east). At their foot Foundry asks whether to change level: yes. View the Ground level, or the player window if she's that player's hero: from the ground the wall hides Wanabbul.
 2. With Wanabbul at the foot of the wall, select his token and run the **Breach Chuni's Wall** macro. (It does nothing for any other token, or before he gets there.) A hole as wide as he is opens in the wall, the walkway is fenced off at both edges, and anyone on the ground in line with the hole can now see him.
 3. Set Selthimor's movement to **Jump** in the token HUD, walk him down from the tower to the walkway, then move him off the wall over the **tents**, on his side of the hole. (The hay is east of it, so he can't reach it now.) Confirm the level change, then toggle **Prone** on him (he lands unhurt).
-4. **Wanabbul:** use **Stomp** with the heroes beneath him targeted. Each player presses **Roll Save** in their own chat log (or select a hero's token and press it for them).
+4. **Wanabbul:** use **Stomp** with the heroes beneath him targeted. The card names them, and only they can roll it: each of their players presses **Roll Save** in their own chat log (or press it yourself and pick the hero).
 5. **Selthimor:** punch Wanabbul with the **Fist Wraps Attack**, again and again. Each hit in a row adds +1 to hit and 1D4 to damage.
 6. **Chunrudar:** keep **Targeted Foe** going (it's a Focus: use it again each turn), and swing the greatsword.
 
 **Point out:**
 
-- *Foundry:* **Change Level** Regions, sight across levels, and a macro that edits the scene's walls live. Re-importing the adventure puts the wall back.
-- *Sacadia:* Stomp can't be resisted by a Medium hero: Wanabbul is three sizes bigger, so every check is at 3X disadvantage and fails even on a 20 (v1.2 p.224). Every hero is knocked **Prone**.
+- *Foundry:* **Change Level** Regions, sight across levels, and a macro that edits the scene's walls live. The **Repair Chuni's Wall** macro puts the wall back.
+- *Sacadia:* Stomp is hard for a Medium hero to resist: Wanabbul is three sizes bigger, so the check is at 3X disadvantage (v1.2 p.224). Four dice are rolled and the lowest counts (p.258), so most heroes end up **Prone**.
+- *Sacadia:* the check card names the heroes Stomp was used on. Nobody else can roll it, and each of them rolls once.
 - *Sacadia:* Selthimor's streak (**Chained Advance**, **Consecutive Threat**), and a miss ending it.
 - *Sacadia:* Chunrudar's greatsword against his Targeted Foe goes against **AD 14**, not PD 19 (**Imbued Fury**), +1 to hit and damage, as Rot damage. His **Resilient Foe** takes 3 off whatever Wanabbul deals him.
 

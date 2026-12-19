@@ -1,0 +1,59 @@
+{{!-- The Map and Weather window (apps/map-stage.mjs): the scene's weather and light, and the map's versions. --}}
+<div class="map-stage">
+  {{#if none}}<p class="ms-hint">{{localize 'SACADIA.Stage.NoScene'}}</p>{{else}}
+  <fieldset class="ms-weather">
+    <legend>{{localize 'SACADIA.Stage.Weather'}}</legend>
+    <div class="ms-picks">
+      {{#each weather as |w|}}
+      <button type="button" class="ms-pick {{#if w.active}}active{{/if}}" data-action="weather" data-weather="{{w.id}}" {{#if w.hint}}data-tooltip="{{w.hint}}"{{/if}}
+        aria-pressed="{{#if w.active}}true{{else}}false{{/if}}"><i class="{{w.icon}}"></i> {{w.label}}</button>
+      {{/each}}
+    </div>
+    {{#if travels}}<p class="ms-hint">{{localize 'SACADIA.Stage.TravelHint'}}</p>{{/if}}
+    {{#if calendar}}<p class="ms-hint ms-calendar">{{localize 'SACADIA.Stage.CalendarHint'}}</p>{{/if}}
+  </fieldset>
+  <fieldset class="ms-light">
+    <legend>{{localize 'SACADIA.Stage.Light.Label'}}</legend>
+    <div class="ms-picks">
+      {{#each lights as |l|}}
+      <button type="button" class="ms-pick {{#if l.active}}active{{/if}}" data-action="light" data-light="{{l.id}}" {{#if ../lightLocked}}disabled{{/if}}
+        aria-pressed="{{#if l.active}}true{{else}}false{{/if}}"><i class="{{l.icon}}"></i> {{l.label}}</button>
+      {{/each}}
+    </div>
+    {{#if lightLocked}}<p class="ms-hint">{{localize 'SACADIA.Stage.LightLocked'}}</p>{{/if}}
+  </fieldset>
+  <fieldset class="ms-versions">
+    <legend>{{localize 'SACADIA.Stage.Versions'}}</legend>
+    {{#if hasVersions}}
+    <ul class="ms-list">
+      {{#each versions as |v|}}
+      <li class="ms-version {{#if v.current}}current{{/if}}" data-version="{{v.id}}">
+        <div class="ms-row">
+          {{#if v.current}}<span class="ms-on" data-tooltip="{{localize 'SACADIA.Stage.OnShow'}}"><i class="fa-solid fa-eye"></i></span>
+          {{else}}<button type="button" class="ms-show" data-action="showVersion" data-tooltip="{{localize 'SACADIA.Stage.ShowHint'}}"><i class="fa-solid fa-right-left"></i> {{localize 'SACADIA.Stage.Show'}}</button>{{/if}}
+          <input type="text" data-version-name="{{v.id}}" value="{{v.name}}" aria-label="{{localize 'SACADIA.Stage.Name'}}"/>
+          <button type="button" class="ms-icon" data-action="deleteVersion" data-tooltip="{{localize 'SACADIA.Stage.Delete'}}" aria-label="{{localize 'SACADIA.Stage.Delete'}}"><i class="fa-solid fa-trash"></i></button>
+        </div>
+        {{#each v.images as |img|}}
+        <div class="ms-image">
+          {{#if img.levelName}}<span class="ms-level">{{img.levelName}}</span>{{/if}}
+          <span class="ms-file" {{#if img.src}}data-tooltip="{{img.src}}"{{/if}}>{{img.file}}</span>
+          <button type="button" class="ms-icon" data-action="pickImage" data-level="{{img.level}}" data-src="{{img.src}}" data-tooltip="{{localize 'SACADIA.Stage.PickImage'}}"
+            aria-label="{{localize 'SACADIA.Stage.PickImage'}}"><i class="fa-solid fa-image"></i></button>
+        </div>
+        {{/each}}
+      </li>
+      {{/each}}
+    </ul>
+    {{#if adrift}}<p class="ms-hint warn">{{localize 'SACADIA.Stage.Adrift'}}</p>{{/if}}
+    {{else}}
+    <p class="ms-hint">{{localize 'SACADIA.Stage.NoVersions'}}</p>
+    {{/if}}
+    <div class="ms-new">
+      <input type="text" name="newName" placeholder="{{localize 'SACADIA.Stage.NewName'}}" aria-label="{{localize 'SACADIA.Stage.NewName'}}"/>
+      <button type="button" data-action="newVersion"><i class="fa-solid fa-plus"></i> {{localize 'SACADIA.Stage.New'}}</button>
+    </div>
+    <p class="ms-hint">{{localize 'SACADIA.Stage.How'}}</p>
+  </fieldset>
+  {{/if}}
+</div>

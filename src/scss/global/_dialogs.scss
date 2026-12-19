@@ -131,8 +131,44 @@
     font-size: 0.85rem; color: var(--sac-text); font-variant-numeric: lining-nums tabular-nums;
     b { color: var(--sac-gold-hi); }
     .sp-cost { color: var(--sac-dim); }
+    // A charging weapon: what the advantage chosen adds to the damage, on a line of its own.
+    .sp-charge { display: block; color: var(--sac-dim); }
+    // Further than the action reaches (a Climb or Drop past its feet).
+    &.warn { box-shadow: inset 3px 0 0 var(--sac-blood); }
   }
   .sp-hint { font-size: 0.72rem; line-height: 1.35; color: var(--sac-dim); }
+}
+
+// --- The Other action, and who crews a siege engine: the roll prompt's rows, with a name, an AP count and limb toggles ---
+.application.sacadia-dialog .sac-prompt.roll-prompt.other-prompt {
+  input[type="text"], select { flex: 1 1 auto; min-width: 0; max-width: 13.5rem; }
+  .adv-stepper .adv-value { min-width: 3rem; }
+  .sp-block { display: flex; flex-direction: column; gap: 0.35rem; }
+  .limb-picks { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  // A limb the action exhausts: outlined until picked, solid gold once it is (as the Consistent Roll's bolts are).
+  .limb-pick {
+    flex: 0 0 auto; width: auto; height: 1.9rem; min-height: 0; margin: 0; padding: 0 0.6rem;
+    background: var(--sac-inset); border: 1px solid var(--sac-line); border-radius: 4px;
+    font-size: 0.82rem; color: var(--sac-dim); cursor: pointer;
+    &:hover { border-color: var(--sac-gold-lo); color: var(--sac-gold-lo); }
+    &[aria-pressed="true"] { border-color: var(--sac-gold); background: var(--sac-gold); color: #14100a; font-weight: 700; }
+  }
+}
+
+// --- Ask for a check (GM): the prompt's rows, a tick list of who rolls, and what a failure brings ---
+.application.sacadia-dialog .sac-prompt.roll-prompt.ask-prompt {
+  input[type="number"] { flex: 0 0 4.5rem; width: 4.5rem; text-align: center; }
+  .ask-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 0.75rem; max-height: 9.5rem; overflow-y: auto; }
+  .ask-one {
+    display: flex; align-items: center; gap: 0.4rem; min-width: 0;
+    font-size: 0.85rem; color: var(--sac-text); cursor: pointer;
+    input { flex: 0 0 auto; margin: 0; }
+    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  .ask-against span { color: var(--sac-gold-hi); }
+  // A failure's two rows: a wide field, then a narrow one.
+  .sp-block .sp-row > select:first-child, .sp-block .sp-row > input[type="text"] { flex: 1 1 0; max-width: none; }
+  .sp-block .sp-row > select:last-child { flex: 0 0 8rem; }
 }
 
 // --- Simple prompts: a label over a field (spend N of a resource, pick a pool, heal from HP pools) ---

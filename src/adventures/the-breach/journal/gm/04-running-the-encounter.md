@@ -13,7 +13,7 @@ The Combat Tracker already holds this order: the four heroes at initiative 4, 3,
 
 **Rolling initiative instead.** Foundry only offers an initiative roll to a combatant that has no initiative yet, so with this order in place there's nothing to roll. To roll, open the **⋮** menu at the top of the Combat Tracker, choose **Reset Initiative**, then press **Roll All** (or let each player press **Initiative** on their sheet). Each combatant rolls a Courage or Finesse Check, whichever is better (v1.2 p.233). To reroll one combatant, right-click it and choose **Re-roll Initiative**.
 
-**Height.** Everyone on the wall walkway or the ballista tower is inside the scene's **Wall Top** Region, which gives friendly tokens the Height status. Height grants 1X advantage on attacks, and with 4+ AP it triggers Manchuthara's Crossbow Mastery. The heroes start with it; it comes and goes as tokens step on and off the wall.
+**Height.** Everyone on the wall walkway or the ballista tower is inside the scene's **Wall Top** Region, which gives friendly tokens the Height status. Height grants 1X advantage on attacks, which also charges Manchuthara's crossbow one dice type, and with 4+ AP it triggers her Crossbow Mastery. The heroes start with it; it comes and goes as tokens step on and off the wall. The wall top is also 40ft up, and Height is read from that: a defender has it over anything 5ft or more below, and not over a demon that has climbed up beside them.
 
 ## Wanabbul the Vast
 
@@ -41,7 +41,11 @@ Wanabbul starts at the top of the map, about 50ft north of the wall: two or thre
 
 ### Act two: the Breach
 
-Wanabbul tears through the wall in a single turn, leaving a wide hole that stops anyone crossing east or west along the wall top. Select his token and run the **Breach Chuni's Wall** macro to open the hole on the map. Point this out to your players as soon as it happens:
+Wanabbul tears through the wall in a single turn, leaving a wide hole that stops anyone crossing east or west along the wall top. Select his token and run the **Breach Chuni's Wall** macro to open the hole on the map.
+
+Anyone standing on that stretch of the wall top comes down with it. The macro lists them before it does anything, each with the rulebook's falling damage for the 40ft drop (16D6 for a Medium hero). Change the dice or clear them, and untick anyone you rule leapt clear; those left ticked land on the ground below, Prone, and take the damage. **Repair Chuni's Wall** undoes the last breach, and puts back anyone who fell and hasn't moved since, healed of the fall.
+
+Point this out to your players as soon as it happens:
 
 - Two characters on the western wall can jump down onto the tents below without taking damage (they land Prone). A third would be stuck on the wall, or would have to jump onto Wanabbul.
 - The hay bales on the east side work the same way. Each tent and hay pile breaks after one use.
@@ -50,11 +54,11 @@ Wanabbul tears through the wall in a single turn, leaving a wide hole that stops
 
 **Grabbed!** A character in Wanabbul's hand who loses all their Pin can cling to him (DC 15 Finesse Check) or drop to the ground (6D6 damage). His **Drop** Boost lets him let go of them as part of another action; they can react with the same DC 15 Finesse Check to cling on.
 
-*Fall damage.* The one-shot's 6D6 for a fall from Wanabbul's grip is gentler than the rulebook's general rule (v1.2 p.245: a 40ft fall is 16D6 for a Medium creature). It's deliberate, so keep it. Full falls from the wall top use the book rule unless the faller lands in hay or a tent.
+*Fall damage.* The one-shot's 6D6 for a fall from Wanabbul's grip is gentler than the rulebook's general rule (v1.2 p.245: a 40ft fall is 16D6 for a Medium creature). It's deliberate, so keep it. Full falls from the wall top use the book rule unless the faller lands in hay or a tent; the Breach macro offers the book's dice, and you can type 6D6 over them if you'd rather keep the one-shot's falls alike.
 
 ## Pacing notes
 
 - Spread Wanabbul's attacks around. Bite plus Punch against a single character can take down Chunrudar or Selthimor in two rounds.
-- **Stomp and Grab can't be resisted by the heroes.** Wanabbul is Gigantic, three sizes above them, and in v1.2 that's 3X disadvantage on every check against a physical effect he gives (p.224): each check fails, even on a 20. Stomp knocks everyone beneath him Prone, and Grab lands its 3 Pin. Use them sparingly, and tell the players why their dice didn't matter.
+- **Stomp and Grab are hard for the heroes to resist.** Wanabbul is Gigantic, three sizes above them, and in v1.2 that's 3X disadvantage on every check against a physical effect he gives (p.224): they roll three extra checks and the three highest are removed (p.258). Against Stomp a hero rolls four dice and stays up only if all four pass. Against Grab they roll six, and the worst three count. Use them sparingly, and tell the players why they are rolling so many dice.
 - The heroes deal roughly 80–100 damage a round once everyone is in reach. With the ballistas and oil, Wanabbul's 600 HP usually lasts six to eight rounds.
 - Healing is scarce. Honnasusara's *Call of Healing* and the heroes' Healing Dates (each removes one Battle Fatigue) are what they have. A character below 0 HP is **Wounded** and gains Battle Fatigue each turn. They die at negative half their maximum HP. (These v1.2 rules replace the one-shot's dying counters.)

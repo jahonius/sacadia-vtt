@@ -14,7 +14,7 @@
  * turned on and off with the button, and hidden from players hex by hex. Everything it makes is deleted afterwards, its organizations and Locations too, and the setting is
  * put back as it was.
  */
-import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer } from './support.mjs';
+import { PREFIX, until, sleep, fixture, recordErrors, scrollingTextDone, stubDialogs, autoAnswer, viewScene } from './support.mjs';
 
 /** Save a screenshot when the runner was started with QUENCH_SCREENSHOTS (the Quench window tucked away meanwhile). */
 async function shot(name) {
@@ -58,9 +58,10 @@ export function registerCity(quench) {
         scene = fx.track(await Scene.create({ name: `${PREFIX} Hex Map`, width: 1200, height: 1000,
           grid: { type: CONST.GRID_TYPES.HEXODDR, size: 100, distance: 5 } }));
         await scrollingTextDone();
-        await scene.view();
-        // A fresh world's first scene can take a while to draw (its shaders compile first).
-        await until(() => canvas.ready && canvas.scene?.id === scene.id && layer(), { timeout: 45000, what: 'the canvas' });
+        // A fresh world's first scene can take a while to draw (its shaders compile first), and Foundry's own starter scene
+        // may be drawing when this asks.
+        await viewScene(scene);
+        await until(() => layer(), { what: 'the hex layer' });
       });
       after(async () => {
         await foundry.applications.instances.get('sacadia-hex-inspector')?.close();
@@ -709,6 +710,68 @@ export function registerCity(quench) {
         }
       });
 
+      it('a road bends where it is clicked: through that very spot in its hex, drawn as a curve; with Shift, through the middle of the hex', async () => {
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'road' });
+        await until(() => ui.controls.tool?.name === 'road', { what: 'the road tool' });
+        const [a, w, b] = [A, W, B].map(centre);
+        await canvas.pan({ x: (a.x + b.x) / 2, y: (a.y + w.y) / 2, scale: 1 });
+        await sleep(300);
+        const size = { x: canvas.grid.sizeX, y: canvas.grid.sizeY };
+        const V = { i: 5, j: 6 };
+        const off = (o, dx, dy) => ({ x: centre(o).x + dx * size.x, y: centre(o).y + dy * size.y });
+        // Two bends in the one hex, the road running on through it (in at its upper left, out at its lower right), and a third
+        // click off the middle of the next hex.
+        const [first, second, third] = [off(W, -0.2, -0.15), off(W, 0.25, 0.1), off(V, 0.2, 0.2)];
+        for (const [spot, o] of [[first, W], [second, W], [third, V]]) assert.isTrue(same(layer().offsetAt(spot), o), 'the spot is in its hex');
+        try {
+          await click({ x: drawnBuilding(city).x, y: drawnBuilding(city).y });
+          await click(first);
+          await click(second);
+          const via = layer().roadDraft.via;
+          assert.equal(via.length, 2, 'two bends in the one hex');
+          assert.isTrue(same(via[0], W) && same(via[1], W));
+          assert.approximately(via[0].at[0], -0.2, 0.03, 'where in the hex it was clicked, as a part of the hex');
+          assert.approximately(via[0].at[1], -0.15, 0.03);
+          // With Shift held (as the tool passes it on): the middle of the hex, wherever in it the click was.
+          await layer().roadClick(third, { centre: true });
+          assert.deepEqual(layer().roadDraft.via[2], V);
+          await click({ x: drawnBuilding(mine).x, y: drawnBuilding(mine).y });
+          const curved = await until(() => roads().find((x) => x.id !== road.id), { what: 'the second road' });
+          assert.deepEqual(curved.via, [hexId(W), hexId(W), hexId(V)], 'the hexes it passes through, for the rules');
+          assert.equal(curved.at.length, 3, 'and where in each');
+          assert.deepEqual(curved.at[2], [0, 0]);
+          const r = await until(() => drawnRoad(curved.id), { what: 'it on the map' });
+          for (const [k, spot] of [[1, first], [2, second]]) {
+            assert.approximately(r.points[k].x, spot.x, 3, 'through the very spot');
+            assert.approximately(r.points[k].y, spot.y, 3);
+          }
+          assert.deepEqual(r.points[3], centre(V));
+          // The curve: through every one of its points, in many more pieces, and never as sharp as the corners between them.
+          for (const pt of r.points) assert.isTrue(r.curve.some((q) => Math.hypot(q.x - pt.x, q.y - pt.y) < 0.01), 'the curve passes through the point');
+          const sharpest = (line) => {
+            let most = 0;
+            for (let k = 2; k < line.length; k++) {
+              const t0 = Math.atan2(line[k - 1].y - line[k - 2].y, line[k - 1].x - line[k - 2].x);
+              const t1 = Math.atan2(line[k].y - line[k - 1].y, line[k].x - line[k - 1].x);
+              most = Math.max(most, Math.abs(Math.atan2(Math.sin(t1 - t0), Math.cos(t1 - t0))));
+            }
+            return most;
+          };
+          assert.isAbove(r.curve.length, r.points.length * 4);
+          assert.isBelow(sharpest(r.curve), sharpest(r.points) / 2, 'no corners');
+          assert.isAbove(drawnRoad(road.id).curve.length, 3, 'the road through the middle of its hex is a curve too');
+          const course = api().roadCourses(scene).find((x) => x.id === curved.id);
+          assert.isTrue(course.cells.some((x) => same(x, W)) && course.cells.some((x) => same(x, V)), 'its course is the hexes, as before');
+          if (window.__quenchScreenshot) await shot('city-roads-curved');
+        } finally {
+          // Whatever happened above, the road being laid and the new road go, so the tests after this one start from one road.
+          layer().cancelRoad();
+          for (const x of roads().filter((x) => x.id !== road?.id)) await api().removeRoad(x.id, scene);
+        }
+        await until(() => roads().length === 1 && !layer().drawnRoads.some((x) => x.id !== road?.id), { what: 'it to go again' });
+        assert.deepEqual(errors.errors, []);
+      });
+
       it('a rule sees the roads, with the cells each crosses', async () => {
         api().registerHexProperty('quenchTraffic', { label: 'Traffic',
           derive: ({ hex, roads: rs }) => rs.filter((x) => x.cells.some((cell) => same(cell, hex))).length });
@@ -1149,15 +1212,20 @@ export function registerCity(quench) {
         await fx.cleanup();
       });
 
-      it('the button is with the tokens\' tools, for everyone, and with the GM\'s; the panel waits for a map with stats', async () => {
-        const { controls } = ui.controls;
-        assert.isTrue(controls.tokens.tools.sacadiaStats.toggle);
-        assert.notStrictEqual(controls.tokens.tools.sacadiaStats.visible, false);
-        assert.exists(controls.sacadiaHexes.tools.sacadiaStats);
-        assert.equal((await until(button, { what: 'the button' })).getAttribute('aria-pressed'), 'true');
+      it('the button comes with the map\'s first hex: with the tokens\' tools, for everyone, and with the GM\'s; the panel waits for stats', async () => {
+        // No hex here yet: only Inspect and the paint tool, which start a map. The road and township tools and the button need one.
+        assert.notExists(ui.controls.controls.tokens.tools.sacadiaStats, 'no map, no button');
+        assert.sameMembers(Object.keys(ui.controls.controls.sacadiaHexes.tools), ['inspect', 'paint']);
+        assert.notExists(button());
         assert.lengthOf(layer().drawnStats.hexes, 0);
         assert.notExists(panel(), 'no stats here yet');
         await api().setHexBase(A, { arableCap: 4, naturalDefense: 1 }, scene);
+        assert.equal((await until(button, { what: 'the button, with the first hex' })).getAttribute('aria-pressed'), 'true');
+        const { controls } = ui.controls;
+        assert.isTrue(controls.tokens.tools.sacadiaStats.toggle);
+        assert.notStrictEqual(controls.tokens.tools.sacadiaStats.visible, false);
+        assert.sameMembers(Object.keys(controls.sacadiaHexes.tools), ['inspect', 'road', 'township', 'paint', 'sacadiaStats']);
+        assert.equal(ui.controls.control?.name, 'tokens', 'and the GM stays on the tool they had');
         await until(panel, { what: 'the panel to open with the first stats' });
       });
 
@@ -1282,6 +1350,7 @@ export function registerCity(quench) {
         await plain.view();
         await until(() => canvas.ready && canvas.scene?.id === plain.id && !panel(), { timeout: 20000, what: 'the panel to go' });
         assert.isTrue(game.settings.get('sacadia', 'cityStatsShown'));
+        assert.notExists(button(), 'and no button where there is no map');
         await api().showStats(false);
         await api().showStats(true);
         const said = await until(() => panel()?.querySelector('.cs-empty'), { what: 'the panel to say so' });
@@ -1435,6 +1504,72 @@ export function registerCity(quench) {
         assert.deepEqual([...new Set(said)], [game.i18n.localize('SACADIA.City.PaintHow')]);
         assert.equal(township().hexes.length, 2, 'nothing painted');
         await ui.controls.activate({ control: 'sacadiaHexes', tool: 'inspect' });
+      });
+
+      it('the paint tool: its palette chooses a property and a value; a click sets it on a hex, a drag on every hex crossed', async () => {
+        const palette = () => document.getElementById('sacadia-hex-paint');
+        const pick = (name, value) => {
+          const f = palette().querySelector(`[name="${name}"]`);
+          f.value = String(value);
+          f.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        const base = (o) => api().hexAt(o, scene).base ?? {};
+        const ROW = [{ i: 6, j: 2 }, { i: 6, j: 3 }, { i: 6, j: 4 }, { i: 6, j: 5 }];
+        // The real mouse where the board shows; by hand, what the mouse would have the layer do.
+        const mouse = async (steps) => {
+          if (foundry.nue?.Tour?.tourInProgress) await foundry.nue.Tour.activeTour?.exit();
+          await window.__quenchMouse(steps);
+          await sleep(400);
+        };
+        const client = (o) => {
+          const c = canvas.clientCoordinatesFromCanvas(centre(o));
+          assert.equal(document.elementFromPoint(c.x, c.y), canvas.app.view, `the board shows at hex ${o.i}, ${o.j}`);
+          return c;
+        };
+        await ui.controls.activate({ control: 'sacadiaHexes', tool: 'paint' });
+        await until(() => palette() && layer().active, { what: 'the palette to open with the tool' });
+        foundry.applications.instances.get('sacadia-hex-paint').setPosition({ left: window.innerWidth - 330, top: 70 });
+        assert.equal(palette().querySelector('[name="key"]').value, 'terrain', 'Terrain is what it paints first');
+        assert.notMatch(palette().closest('.application').textContent, /SACADIA\./, 'every word of it is in the language file');
+        assert.deepEqual([...palette().querySelectorAll('[name="value"] option')].map((o) => o.value), ['', 'open', 'hills', 'forest', 'jungle', 'mountains', 'swamp']);
+        pick('value', 'swamp');
+        await until(() => api().brush().value === 'swamp' && palette().querySelector('.hx-swatch'), { what: 'the brush to hold Swamp' });
+        // A click.
+        if (window.__quenchMouse) { const c = client(ROW[0]); await mouse([['move', c.x, c.y, { steps: 4 }], ['down', { button: 'left' }], ['up', { button: 'left' }]]); }
+        else await layer().paintCells([ROW[0]]);
+        await until(() => base(ROW[0]).terrain === 'swamp', { what: 'the hex clicked to be swamp' });
+        assert.notOk(base(ROW[1]).terrain, 'and only that one');
+        // A drag across three more.
+        if (window.__quenchMouse) {
+          const [from, to] = [client(ROW[1]), client(ROW[3])];
+          await mouse([['move', from.x, from.y, { steps: 4 }], ['down', { button: 'left' }], ['move', to.x, to.y, { steps: 12 }], ['up', { button: 'left' }]]);
+        } else {
+          await layer().paintCells([ROW[1]]);
+          layer()._onDragLeftStart({ interactionData: { origin: centre(ROW[1]), destination: centre(ROW[2]) } });
+          layer()._onDragLeftMove({ interactionData: { destination: centre(ROW[3]) } });
+          layer()._onDragLeftDrop({});
+        }
+        await until(() => ROW.every((o) => base(o).terrain === 'swamp'), { what: 'every hex the drag crossed to be swamp' });
+        assert.isNull(layer().stroke, 'the stroke is over');
+        await shot('city-paint-terrain');
+        // Another property, a number, as a range: each hex gets a whole number from it.
+        pick('key', 'arableCap');
+        await until(() => api().brush().key === 'arableCap' && palette().querySelector('[name="to"]'), { what: 'the brush to take the other property' });
+        assert.equal(api().brush().value, '', "the last property's value isn't carried over");
+        pick('value', 2);
+        pick('to', 5);
+        await until(() => api().brush().to === 5 || api().brush().to === '5', { what: 'the range' });
+        await layer().paintCells(ROW);
+        await until(() => ROW.every((o) => Number.isInteger(base(o).arableCap)), { what: 'the hexes to get their numbers' });
+        for (const o of ROW) assert.isTrue(base(o).arableCap >= 2 && base(o).arableCap <= 5, `hex ${o.i}, ${o.j}: ${base(o).arableCap} is within 2 to 5`);
+        assert.equal(base(ROW[0]).terrain, 'swamp', 'and its terrain is untouched');
+        // Clearing, then a right-click to put the brush down.
+        api().brush({ key: 'terrain', value: '' });
+        await layer().paintCells([ROW[0]]);
+        await until(() => base(ROW[0]).terrain === '', { what: 'the terrain to be cleared' });
+        layer()._onClickRight();
+        await until(() => ui.controls.tool?.name === 'inspect' && !palette(), { what: 'the tool put down and its palette closed' });
+        await api().paintHexes(ROW, { terrain: '', arableCap: 0 });
       });
 
       it('the GM sees it outlined in pieces with its name, while the hex control is on', async () => {

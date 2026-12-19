@@ -132,6 +132,8 @@ export function registerIdentity(quench) {
         select.value = await uuid('culture_cunei');
         select.dispatchEvent(new Event('change'));
         await settleIdentity(a, () => a.items.find((i) => i.type === 'culture')?.name === 'Cunei Myrgha' && owns(a, 'cunei_bushiu'), 'the Cunei');
+        // The specialty rows are the reconcile's last write, one round trip after the abilities change hands.
+        await settleIdentity(a, () => !a.system.specialties.some((s) => s.source === 'tianqi_heibrim_lore'), 'the Demon Lore rank to go back').catch(() => null);
         assert.ok(!owns(a, 'tianqi_heibrim_lore'));
         assert.ok(!a.system.specialties.some((s) => s.source === 'tianqi_heibrim_lore'), 'the Demon Lore rank went back');
         assert.equal(a.system.specialties.find((s) => s.name === 'Demon Lore')?.rank, 1, 'the bought rank stays as the player’s');

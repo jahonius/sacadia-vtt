@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 const PLAYER = 'Seat Player';
 const HERO = 'Honnasusara';
 const DEMON = 'Wanabbul the Vast';
+const OTHER = 'Selthimor';
 
 /**
  * Installed in each page as `window.seat`: forced dice (every d20 shows `dice.d20`, other dice their middle), prompts
@@ -95,6 +96,11 @@ function install() {
       const toHit = card.rolls.find((r) => r.dice.some((d) => d.faces === 20));
       const damage = card.rolls.filter((r) => !r.dice.some((d) => d.faces === 20)).reduce((n, r) => n + r.total, 0);
       return { t, hit: /class="hit"/.test(card.content), toHit: toHit?.total, formula: toHit?.formula, damage, author: card.author?.name, card: text(card.content).slice(-160) };
+    },
+    /** The Roll Save button, in this user's chat log, of the first card posted since `t` that has one. */
+    saveButton(t) {
+      const card = since(t).find((m) => /data-action="rollSave"/.test(m.content));
+      return card ? document.querySelector(`[data-message-id="${card.id}"] [data-action="rollSave"]`) : null;
     },
     /** The chat log's buttons for an action, newest card first (the log, and the cards that float over the canvas). */
     logButtons(action) {
@@ -205,14 +211,24 @@ export async function runSeats({ chromium, openGame }) {
       await G(({ ids }) => window.seat.until(() => game.actors.get(ids.actors.Manchuthara).getFlag('sacadia', 'apBonusNext') === 1, 'the AP banked on Manchuthara'), { ids });
     });
 
-    await check('the player fires the Wall Ballista: the card reads Hit, and the 8D10 lands only when the GM presses the button in their chat log', async () => {
-      const r = await P(async ({ ids, DEMON }) => {
-        const out = await window.seat.attack(ids.actors['Wall Ballista'], 'Fire the Ballista', ids.tokens[DEMON], 15);
-        return { ...out, buttons: window.seat.logButtons('applyHp').length };
-      }, { ids, DEMON });
+    await check('the player fires the Wall Ballista: their hero pays 1 AP and both arms unasked, the card reads Hit, and the 8D10 lands only when the GM presses the button in their chat log', async () => {
+      // A fresh turn's worth for the hero who crews it.
+      await G(({ ids, HERO }) => game.actors.get(ids.actors[HERO]).update({ 'system.ap.value': 3, 'system.exhaustion.leftArm': false, 'system.exhaustion.rightArm': false }), { ids, HERO });
+      const r = await P(async ({ ids, DEMON, HERO }) => {
+        const { seat } = window;
+        const a = game.actors.get(ids.actors[HERO]);
+        await seat.until(() => a.system.ap.value === 3, "the hero's AP on the player's client");
+        const asked = seat.asked.length;
+        const out = await seat.attack(ids.actors['Wall Ballista'], 'Fire the Ballista', ids.tokens[DEMON], 15);
+        const card = seat.since(out.t).find((m) => m.flags?.sacadia?.attack);
+        return { ...out, buttons: seat.logButtons('applyHp').length,
+          crew: { ap: a.system.ap.value, arms: !!(a.system.exhaustion.leftArm && a.system.exhaustion.rightArm), log: a.system.actionLog.at(-1)?.label ?? '',
+            prompts: seat.asked.slice(asked).filter((x) => /crews/i.test(x.title)).length, note: /Crewed by \S+: 1 AP, Two Arms/.test(seat.text(card.content)) } };
+      }, { ids, DEMON, HERO });
       assert.ok(r.hit, `15 + 8 against PD 19 (${r.card})`);
       assert.equal(r.damage, 40, 'eight 5s');
       assert.equal(r.buttons, 0, 'the player has no damage buttons');
+      assert.deepEqual(r.crew, { ap: 2, arms: true, log: 'Wall Ballista: Fire the Ballista', prompts: 0, note: true }, "the player's one hero crews it, and is charged without a prompt");
       const g = await G(async ({ ids, DEMON }) => {
         const { seat } = window;
         const w = game.actors.get(ids.actors[DEMON]);
@@ -226,21 +242,64 @@ export async function runSeats({ chromium, openGame }) {
       assert.equal(g.before, 594, 'not applied before the GM pressed it');
     });
 
-    await check("Wanabbul stomps: the player presses Roll Save on the card in their own chat log, and their hero is Prone on both clients", async () => {
-      await G(async ({ ids, DEMON, HERO }) => { await window.seat.use(ids.actors[DEMON], 'Stomp', ids.tokens[HERO]); }, { ids, DEMON, HERO });
-      const r = await P(async ({ ids, HERO }) => {
+    // A check card names the creatures the ability was used on, and only they roll it, once each.
+    await check("Wanabbul stomps another hero: the card says who it is for, the player's press is refused, and the GM's press rolls it for that hero", async () => {
+      const t0 = await G(async ({ ids, DEMON, OTHER }) => window.seat.use(ids.actors[DEMON], 'Stomp', ids.tokens[OTHER]), { ids, DEMON, OTHER });
+      const p = await P(async ({ ids, HERO, t0 }) => {
         const { seat } = window;
         const a = game.actors.get(ids.actors[HERO]);
-        canvas.tokens.releaseAll(); // nobody selected: the roll is their character's
-        const button = await seat.until(() => seat.logButtons('rollSave')[0], "the Roll Save button in the player's chat log");
-        seat.dice.d20 = 20;
+        canvas.tokens.get(ids.tokens[HERO]).control({ releaseOthers: true }); // their own hero selected: the check still isn't theirs
+        const button = await seat.until(() => seat.saveButton(t0), "the Roll Save button in the player's chat log");
+        seat.dice.d20 = 2;
         const t = Date.now();
         button.click();
-        await seat.until(() => a.statuses.has('prone'), `${HERO} Prone (a Medium hero can't resist a Gigantic stomp)`);
+        await seat.sleep(1500);
+        return { dimmed: button.classList.contains('not-yours'), names: button.parentElement.querySelector('.save-for')?.textContent.trim() ?? '',
+          prone: a.statuses.has('prone'), cards: seat.since(t).filter((m) => /save-card/.test(m.content)).length };
+      }, { ids, HERO, t0 });
+      assert.deepEqual(p, { dimmed: true, names: `For ${OTHER}`, prone: false, cards: 0 });
+      const g = await G(async ({ ids, OTHER, t0 }) => {
+        const { seat } = window;
+        const a = game.actors.get(ids.actors[OTHER]);
+        canvas.tokens.releaseAll(); // nobody selected: the card's one target rolls
+        const button = await seat.until(() => seat.saveButton(t0), "the Roll Save button in the GM's chat log");
+        seat.dice.d20 = 2;
+        const t = Date.now();
+        button.click();
+        await seat.until(() => a.statuses.has('prone'), `${OTHER} Prone on four 2s`);
+        const card = await seat.until(() => seat.since(t).find((m) => /save-card/.test(m.content)), "the GM's check card");
+        return { dice: card.rolls[0].dice[0].number, saver: card.flags.sacadia?.saveOf?.saver === a.uuid };
+      }, { ids, OTHER, t0 });
+      assert.deepEqual(g, { dice: 4, saver: true }, 'one check and three more for his size (3X disadvantage), rolled for the hero the card names');
+    });
+
+    await check("Wanabbul stomps the player's hero: with the ballista still selected, Roll Save in their own chat log rolls their hero, Prone on both clients, and a second press rolls nothing", async () => {
+      const t0 = await G(async ({ ids, DEMON, HERO }) => window.seat.use(ids.actors[DEMON], 'Stomp', ids.tokens[HERO]), { ids, DEMON, HERO });
+      const r = await P(async ({ ids, HERO, t0 }) => {
+        const { seat } = window;
+        const a = game.actors.get(ids.actors[HERO]);
+        canvas.tokens.get(ids.tokens['Wall Ballista']).control({ releaseOthers: true }); // the engine they fired last
+        const button = await seat.until(() => seat.saveButton(t0), "the Roll Save button in the player's chat log");
+        seat.dice.d20 = 2;
+        const t = Date.now();
+        button.click();
+        await seat.until(() => a.statuses.has('prone'), `${HERO} Prone on four 2s`);
         const card = await seat.until(() => seat.since(t).find((m) => /save-card/.test(m.content)), "the player's check card");
-        return { dc: Number(button.dataset.dc), author: card.author?.name };
-      }, { ids, HERO });
-      assert.deepEqual(r, { dc: 17, author: PLAYER });
+        button.click(); // once each
+        await seat.sleep(1500);
+        // An enemy's Check DC is the GM's: the player's button and their own result card don't print it.
+        const shown = await seat.until(() => document.querySelector(`[data-message-id="${card.id}"] .card-header`), "the check's card in the player's chat log");
+        return { dc: Number(button.dataset.dc), author: card.author?.name, dice: card.rolls[0].dice[0].number, dimmed: button.classList.contains('not-yours'),
+          cards: seat.since(t).filter((m) => /save-card/.test(m.content)).length,
+          label: seat.text(button.innerHTML), result: /Check DC/.test(shown.textContent) };
+      }, { ids, HERO, t0 });
+      assert.deepEqual(r, { dc: 17, author: PLAYER, dice: 4, dimmed: false, cards: 1, label: 'Roll Save (Power)', result: false });
+      const seen = await G(({ t0 }) => {
+        const { seat } = window;
+        const result = seat.since(t0).find((m) => /save-card/.test(m.content));
+        return { label: seat.text(seat.saveButton(t0).innerHTML), result: /Check DC 17/.test(document.querySelector(`[data-message-id="${result.id}"] .card-header`)?.textContent ?? '') };
+      }, { t0 });
+      assert.deepEqual(seen, { label: 'Roll Save (Check DC 17 · Power)', result: true }, 'the GM reads the number on both');
       await G(({ ids, HERO }) => window.seat.until(() => game.actors.get(ids.actors[HERO]).statuses.has('prone'), 'Prone on the GM\'s client'), { ids, HERO });
     });
 
@@ -265,6 +324,136 @@ export async function runSeats({ chromium, openGame }) {
         return { secrets: seat.secrets(t), buttons: seat.logButtons('applyHp').length, sees: seat.since(t).some((m) => m.flags?.sacadia?.attack) };
       }, { ids, HERO, t: g.t });
       assert.deepEqual(p, { secrets: [], buttons: 0, sees: true }, "the player sees the demon's roll, and none of the GM's side of it");
+    });
+
+    await check("the player's hotbar macro is filed under their name on the GM's side, out of the GM's way, and stays on the player's bar", async () => {
+      const made = await P(async ({ ids, HERO }) => {
+        const { seat } = window;
+        const item = game.actors.get(ids.actors[HERO]).items.find((i) => i.name === 'Spear Attack');
+        Hooks.call('hotbarDrop', ui.hotbar, { type: 'Item', uuid: item.uuid }, 5);
+        const macro = await seat.until(() => game.macros.find((m) => m.flags?.sacadia?.itemMacro && m.name === item.name && m.author === game.user), 'the macro to be made');
+        await seat.until(() => game.user.hotbar[5] === macro.id, 'it on the bar');
+        return macro.id;
+      }, { ids, HERO });
+      const g = await G(async ({ id }) => {
+        const { seat } = window;
+        window.seatMacro = id;
+        const m = await seat.until(() => game.macros.get(id), "the macro on the GM's client");
+        await seat.until(() => m.folder, "the GM's client to file it");
+        return { folder: m.folder.name, key: m.folder.flags?.sacadia?.playerMacros, parent: m.folder.folder?.flags?.sacadia?.playerMacros, parentName: m.folder.folder?.name };
+      }, { id: made });
+      assert.deepEqual(g, { folder: PLAYER, key: ids.user, parent: 'root', parentName: "Players' Hotbar" });
+      const kept = await P(({ id }) => window.seat.until(() => game.macros.get(id)?.folder && game.user.hotbar[5] === id, "the player's bar still holding it").then(() => true, () => false), { id: made });
+      assert.ok(kept, "it is still in the player's hotbar slot");
+    });
+
+    await check("travel roles: the GM asks for the day's checks, the roll opens on the player's own client with the pace on it, the GM's client logs it, and it can't be rolled twice", async () => {
+      // The journey is on the world map, which neither seat is viewing: the ask goes by chat. Only the player's hero is
+      // a player's, so she is the party.
+      const promptsBefore = await P(() => { window.seat.dice.d20 = 13; return window.seat.asked.length; });
+      const asked = await G(async ({ ids, HERO }) => {
+        const world = window.seatCreated.Scene.find((s) => s.flags.sacadia?.travel);
+        const { askTravelRolls } = await import(foundry.utils.getRoute('systems/sacadia/module/rules/travel-roles.mjs'));
+        await world.update({ 'flags.sacadia.travel.pace': 'slow', [`flags.sacadia.travel.roles.${ids.actors[HERO]}`]: { role: 'navigate', talent: 'talent:perception', helps: '' } });
+        const t = Date.now();
+        const card = await askTravelRolls(world);
+        return { t, world: world.id, card: card?.id ?? null, actors: card?.flags.sacadia.travelAsk.actors ?? [], gmAsked: window.seat.asked.length };
+      }, { ids, HERO });
+      assert.deepEqual(asked.actors, [ids.actors[HERO]], 'the ask names the hero who rolls');
+      const p = await P(async ({ ids, HERO, asked, promptsBefore }) => {
+        const { seat } = window;
+        const mine = await seat.until(() => seat.since(asked.t).find((m) => m.flags?.sacadia?.travelRoll?.actor === ids.actors[HERO]), "the player's check to be rolled");
+        const world = game.scenes.get(asked.world);
+        await seat.until(() => world.flags.sacadia.travel.today?.rolls?.[ids.actors[HERO]], "the GM's client to log it");
+        // The card's button for it is gone from the player's log; pressing the roll again by hand logs nothing more.
+        const { rollTravelRole } = await import(foundry.utils.getRoute('systems/sacadia/module/rules/travel-roles.mjs'));
+        const again = await rollTravelRole({ scene: asked.world, day: 1, actor: ids.actors[HERO] });
+        await seat.sleep(400);
+        // (The dice: one, and one more for each level of advantage or disadvantage left: the slow pace's level, one
+        // against it if she is untrained, and her own.)
+        const hero = game.actors.get(ids.actors[HERO]);
+        const levels = 1 + (hero.system.talents.perception.proficient ? 0 : -1) + (hero.system.advantage?.trait ?? 0) - (hero.system.disadvantage?.trait ?? 0);
+        return { author: mine.author?.name, note: /Navigate, day 1/.test(mine.content), pace: /Pace: Slow/.test(mine.content), dice: mine.rolls[0].dice[0].number,
+          expected: 1 + Math.abs(levels),
+          prompts: seat.asked.length - promptsBefore, logged: world.flags.sacadia.travel.today.rolls[ids.actors[HERO]], total: mine.rolls[0].total,
+          again, cards: seat.since(asked.t).filter((m) => m.flags?.sacadia?.travelRoll).length,
+          button: !!document.querySelector(`[data-message-id="${asked.card}"] [data-action="travelRoll"]`) };
+      }, { ids, HERO, asked, promptsBefore });
+      assert.equal(p.author, PLAYER, 'the player rolled it, on their own client');
+      assert.ok(p.note && p.pace, "the card names the role and the day, and the slow pace's advantage (p.291)");
+      assert.equal(p.dice, p.expected, 'the pace is on the dice rolled');
+      assert.ok(p.prompts >= 1, 'the prompt opened for the player');
+      assert.deepEqual(p.logged, { total: p.total, d20: 13, fates: [] }, "logged by the GM's client as rolled");
+      assert.deepEqual([p.again, p.cards, p.button], [null, 1, false], 'once logged it is not rolled again, and its button is gone');
+      const g = await G(async ({ ids, HERO, asked }) => {
+        const world = game.scenes.get(asked.world);
+        const out = { gmPrompts: window.seat.asked.length - asked.gmAsked, logged: world.flags.sacadia.travel.today.rolls[ids.actors[HERO]] };
+        const { deleteKey, replaceWith } = await import(foundry.utils.getRoute('systems/sacadia/module/helpers/update-ops.mjs'));
+        await world.update({ 'flags.sacadia.travel.pace': 'normal', 'flags.sacadia.travel.today.rolls': replaceWith({}), [`flags.sacadia.travel.roles.${ids.actors[HERO]}`]: deleteKey() });
+        return out;
+      }, { ids, HERO, asked });
+      assert.equal(g.gmPrompts, 0, 'the GM was not asked to roll it');
+      assert.deepEqual(g.logged, p.logged);
+    });
+
+    await check("in combat, on their turn, the player's own drag is counted and paid for: the GM's client adds the feet and logs the free 5 Foot Adjust, and both seats read it", async () => {
+      // The fight the adventure prepared, started as the table starts it: it is the one both trackers show, and the
+      // system reads the combat the tracker shows.
+      const combatId = await G(async ({ ids, HERO }) => {
+        const combat = game.combats.find((c) => c.scene?.id === canvas.scene.id);
+        await combat.startCombat();
+        await window.seat.until(() => game.combat === combat && combat.started, 'the combat to start');
+        await window.seat.sleep(800); // the first turn's start writes its resets
+        // Her turn: a move is charged only to the creature whose turn it is.
+        const hers = combat.turns.findIndex((c) => c.tokenId === ids.tokens[HERO]);
+        if (combat.turn !== hers) {
+          await combat.update({ turn: hers });
+          await window.seat.until(() => game.combat.combatant?.tokenId === ids.tokens[HERO], 'her turn');
+          await window.seat.sleep(800);
+        }
+        return combat.id;
+      }, { ids, HERO });
+      const p = await P(async ({ ids, HERO, combatId }) => {
+        const { seat } = window;
+        await seat.until(() => game.combat?.id === combatId && game.combat.started, "the combat on the player's client");
+        const t = canvas.scene.tokens.get(ids.tokens[HERO]);
+        const size = canvas.grid.size;
+        const hero = game.actors.get(ids.actors[HERO]);
+        await seat.until(() => game.combat.combatant?.tokenId === ids.tokens[HERO], "her turn on the player's client");
+        const before = hero.system.combatState?.movedFeet ?? 0;
+        const ap = hero.system.ap.value;
+        const logged = hero.system.actionLog.length;
+        // One square, whichever way the parapet leaves open: a player's drag, so the walls apply.
+        let moved = false;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const to = { x: t.x + dx * size, y: t.y + dy * size };
+          await t.move([to], { method: 'dragging' }).catch(() => false);
+          await canvas.tokens.get(t.id)?.movementAnimationPromise;
+          if (t.x === to.x && t.y === to.y) { moved = true; break; }
+        }
+        return { moved, before, ap, logged, feet: canvas.grid.distance };
+      }, { ids, HERO, combatId });
+      assert.ok(p.moved, 'the player moved their hero one square');
+      assert.deepEqual([p.before, p.logged], [0, 0], 'nothing counted or logged before the move');
+      const g = await G(async ({ ids, HERO }) => {
+        const a = game.actors.get(ids.actors[HERO]);
+        await window.seat.until(() => (a.system.combatState?.movedFeet ?? 0) > 0 && a.system.actionLog.length > 0, `the GM's client to count the move and log it (moved ${a.system.combatState?.movedFeet})`);
+        await window.seat.sleep(300);
+        return { feet: a.system.combatState.movedFeet, spent: a.system.combatState.moveSpent, ap: a.system.ap.value,
+          rows: a.system.actionLog.map((e) => `${e.key}${e.auto ? '*' : ''}:${e.spent}`).join(' ') };
+      }, { ids, HERO });
+      assert.deepEqual(g, { feet: p.feet, spent: p.feet, ap: p.ap, rows: 'basic:fiveFootAdjust*:0' }, "one square, counted once: her free 5 Foot Adjust, logged by the GM's client");
+      const seen = await P(async ({ ids, HERO, feet }) => {
+        const a = game.actors.get(ids.actors[HERO]);
+        await window.seat.until(() => a.system.combatState?.movedFeet === feet && a.system.actionLog.length === 1, "the count and the row on the player's client");
+        return a.system.actionLog.map((e) => `${e.key}${e.auto ? '*' : ''}:${e.spent}`).join(' ');
+      }, { ids, HERO, feet: p.feet });
+      assert.equal(seen, 'basic:fiveFootAdjust*:0', 'and the player reads the same row in their turn log');
+      // Back to how the adventure left it, for the checks after this one.
+      await G(async ({ ids, HERO, combatId }) => {
+        await game.combats.get(combatId).update({ round: 0, turn: null });
+        await game.actors.get(ids.actors[HERO]).update({ 'system.combatState.movedFeet': 0, 'system.combatState.moveSpent': 0, 'system.combatState.moveCredit': 0, 'system.actionLog': [] });
+      }, { ids, HERO, combatId });
     });
 
     await check('the stairs: the player walks their hero down, is asked to change level, and from the ground the wall hides Wanabbul', async () => {
@@ -300,6 +489,8 @@ export async function runSeats({ chromium, openGame }) {
     // Put the world back: what the adventure imported and the chat since.
     await G(async () => {
       const created = window.seatCreated ?? {};
+      await game.macros.get(window.seatMacro)?.delete().catch(() => {});
+      for (const f of game.folders.filter((x) => x.type === 'Macro' && x.flags?.sacadia?.playerMacros && !x.contents.length).sort((a, b) => b.depth - a.depth)) await f.delete().catch(() => {});
       for (const t of [...game.user.targets]) t.setTarget(false, { releaseOthers: false });
       await foundry.canvas.animation.CanvasAnimation.terminateAll?.();
       const docs = Object.entries(created).filter(([name]) => name !== 'Folder').flatMap(([, list]) => list).concat(created.Folder ?? []);

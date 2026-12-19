@@ -4,6 +4,7 @@
  */
 import { actorCheckDc, applyDamageTo, conditionControl, critControls, fireKillTriggers, hpControls, incomingDr, runOnKill, stripDamage, swarmEffectsCap } from './damage.mjs';
 import { actorToken, ownsAbility, tallyKey, tallyUuid, tokenDistance } from '../helpers/actor-utils.mjs';
+import { forCreatures } from '../helpers/save-targets.mjs';
 import { afterHit, grantsFrom } from '../helpers/prestige.mjs';
 import { applyOnUseInflict, explodeAround } from './effects.mjs';
 import { applySelfDamage, conditionAttemptAllowed, conditionImmune, mergeInflicts } from '../helpers/conditions.mjs';
@@ -101,7 +102,7 @@ export async function hitTriggers({ attacker, subs, prevHits, hitsByTarget, newH
         await ChatMessage.create({
           speaker: ChatMessage.getSpeaker({ actor: attacker }),
           content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Trigger.ExhaustiveRage', { name: t.name })}`
-            + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="power" data-dc="${dc}" data-inflict="${inflict}" data-caster="${attacker.uuid}">`
+            + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="power" data-dc="${dc}" data-inflict="${inflict}" data-caster="${attacker.uuid}"${forCreatures(t)}>`
             + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc})</button></div></div>`,
         });
       }
@@ -249,6 +250,8 @@ export async function resolveAttack(message, req) {
         // Consume any "reduce your next incoming damage" grant on this target (Blessing of the Shield) —
         // its DR already fed the `dr` read above, so it applied to this hit; now it's spent.
         await consumeGrants(target, 'damage-taken');
+        // And what this type of damage ends (oil, once it burns).
+        if (sub.damageType) await consumeGrants(target, `damage-taken:${sub.damageType}`);
       }
 
       // Inflicted conditions — same GM-controlled apply structure as damage: on a hit, the GM clicks
@@ -281,7 +284,9 @@ export async function resolveAttack(message, req) {
             const traitLabel = game.i18n.localize(CONFIG.SACADIA.stats[trait] ?? trait);
             const names = infs.map((i) => i.label).join(', ');
             resultRows.push(`<div class="resolution-row save-negate"><span class="target">${atkPrefix}${target.name}: ${names}</span>`
-              + `<button type="button" data-action="rollSave" data-trait="${trait}" data-dc="${dc}" data-inflict="${foundry.utils.escapeHTML(JSON.stringify(infs))}">`
+              + `<button type="button" data-action="rollSave" data-trait="${trait}" data-dc="${dc}" data-inflict="${foundry.utils.escapeHTML(JSON.stringify(infs))}"`
+              // The attacker isn't this check's caster (no size or mark reads), so the card says whose number it is.
+              + ` data-secretdc="${attacker && attacker.type !== 'character' && !attacker.hasPlayerOwner ? 1 : 0}"${forCreatures(target)}>`
               + `${game.i18n.localize('SACADIA.Card.SaveNegate')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${traitLabel})</button></div>`);
             gmLine += ` · ${names}: ${traitLabel} save (DC ${dc}) to negate`;
           }

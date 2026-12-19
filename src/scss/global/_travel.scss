@@ -19,8 +19,16 @@
     select, input[type="text"], input[type="number"] { font-size: 0.88rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
     &.wide { grid-column: 1 / -1; }
     &.check { flex-direction: row; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0; font-size: 0.85rem; font-weight: 400; color: var(--sac-text); }
+    // Where the day's weather came from, when it wasn't chosen here: the scene's effect, or the calendar's weather.
+    .tl-from { font-size: 0.72rem; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--sac-dim); i { color: var(--sac-gold-lo); } }
+    // The day's terrain as read off the map's hexes, where a list would be.
+    .tl-read { min-height: 1.75rem; padding: 0.25rem 0.45rem; border-radius: 4px; background: var(--sac-inset); font-size: 0.85rem; font-weight: 400;
+      letter-spacing: 0; text-transform: none; color: var(--sac-text); }
   }
   .tl-hint { margin: 0.4rem 0 0; font-size: 0.75rem; color: var(--sac-dim); &.warn { color: var(--sac-blood); } }
+  // The journey is over: said above the buttons, where Travel Day is now switched off.
+  .tl-arrived { margin: 0; padding: 0.35rem 0.55rem; border: 1px solid var(--sac-gold); border-radius: 0.3rem; background: rgba(212, 165, 60, 0.12);
+    font-size: 0.85rem; color: var(--sac-gold-hi); i { margin-right: 0.3rem; color: var(--sac-gold); } }
   .warn { color: var(--sac-blood); }
 
   .tl-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.8rem; margin-top: 0.55rem; padding: 0.4rem 0.55rem;
@@ -43,4 +51,38 @@
     .num { text-align: right; }
     tbody tr:first-child td { color: var(--sac-gold-hi); }
   }
+}
+
+// The party's roles in the ledger: one row a hero (role, what they log it with, today's check, the Role Notes).
+.application.sacadia-travel {
+  .tl-party { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: lining-nums tabular-nums;
+    thead th { text-align: left; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--sac-dim);
+      padding: 0.15rem 0.3rem; border-bottom: 1px solid var(--sac-line-strong); &.num { text-align: right; } }
+    tbody th { text-align: left; font-weight: 700; color: var(--sac-text); white-space: nowrap; }
+    tbody th, td { padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--sac-line); vertical-align: middle; }
+    select { width: 100%; min-width: 5.5rem; font-size: 0.82rem; }
+    td.num { text-align: right; white-space: nowrap; }
+    .tl-check b { font-size: 0.95rem; color: var(--sac-gold-hi); }
+    .ok { color: #7fbf6a; }
+    .dim { font-size: 0.75rem; font-style: italic; color: var(--sac-dim); }
+    tr.stopped th, tr.stopped td:nth-child(-n+3) { opacity: 0.55; }
+    .tl-clear { width: 1.3rem; height: 1.3rem; min-height: 0; padding: 0; margin-left: 0.2rem; border: 0; background: none; color: var(--sac-dim); line-height: 1;
+      i { margin: 0; font-size: 0.7rem; } &:hover, &:focus-visible { color: var(--sac-gold-hi); box-shadow: none; } }
+    .tl-notes { display: flex; align-items: center; gap: 0.3rem; border-bottom: 0; }
+    tr:not(:last-child) .tl-notes { box-shadow: inset 0 -1px 0 var(--sac-line); }
+    .tl-fire { display: inline-flex; align-items: center; gap: 0.25rem; color: #e0934a;
+      input[type="number"] { width: 3rem; font-size: 0.82rem; } }
+    .tl-fates td { font-size: 0.8rem; color: var(--sac-dim); select { width: auto; min-width: 3.5rem; margin: 0 0.2rem; } i { color: var(--sac-gold); } }
+  }
+  .tl-roles-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.45rem;
+    label.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+    button { flex: 0 0 auto; width: auto; padding: 0 0.7rem; } }
+}
+
+// The day's ask on its chat card, and the roles on the day's card.
+.sacadia.chat-card.travel-card {
+  .travel-roll { display: inline-flex; align-items: center; width: auto; min-height: 1.5rem; margin-left: 0.4rem; padding: 0 0.5rem; font-size: 0.8rem; }
+  .travel-ask-how { margin: 0.35rem 0 0; font-size: 0.75rem; color: var(--sac-dim); }
+  .travel-role small { color: var(--sac-dim); }
+  .ok { color: #7fbf6a; }
 }

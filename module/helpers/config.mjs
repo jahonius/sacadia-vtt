@@ -580,25 +580,27 @@ SACADIA.exhaustionIcons = {
  * `weaponAttack` for a weapon's attacks): its palette chip then uses that ability instead of only logging the action.
  * @type {Record<string, {label: string, ap: number, limbs: string[], kind: string, uses?: string}>}
  */
-// The Basic Actions everyone can take (book pp.237–239). AP/limb costs follow the book's action
-// superscripts: most are 1-AP Actions; the two Boosts (5-Foot Adjust, Hurdle) cost 0 AP. The
-// whole-turn/economy specials (Flee, Hold Turn, Consistent Roll) don't fit a fixed spend, so they
-// stay under `other`. Ordered by kind — movement, offense, then utility — for the palette.
+// The Basic Actions everyone can take (book pp.237–239). AP costs follow the book's action superscripts: most are
+// 1-AP Actions; the two Boosts (5-Foot Adjust, Hurdle) cost 0 AP. Limbs follow the limb icon printed beside each
+// name (p.237's legend): Move and Kick use Legs; Climb, Disengage, Drop, Help, Hide, Make Trait Check, Steady and
+// Switch Item use Body; the two Boosts and Hold Action carry no icon and exhaust nothing (a held ability pays its own
+// limbs). The whole-turn/economy specials (Flee, Hold Turn, Consistent Roll) don't fit a fixed spend, so they stay
+// under `other`. Ordered by kind — movement, offense, then utility — for the palette.
 SACADIA.basicActions = {
   move: { label: 'SACADIA.BasicAction.Move', ap: 1, limbs: ['leg'], kind: 'move' },
-  fiveFootAdjust: { label: 'SACADIA.BasicAction.FiveFootAdjust', ap: 0, limbs: ['leg'], kind: 'move' },
-  climb: { label: 'SACADIA.BasicAction.Climb', ap: 1, limbs: ['leg'], kind: 'move' },
-  drop: { label: 'SACADIA.BasicAction.Drop', ap: 1, limbs: ['leg'], kind: 'move' },
-  hurdle: { label: 'SACADIA.BasicAction.Hurdle', ap: 0, limbs: ['leg'], kind: 'move' },
-  disengage: { label: 'SACADIA.BasicAction.Disengage', ap: 1, limbs: ['leg'], kind: 'move' },
+  fiveFootAdjust: { label: 'SACADIA.BasicAction.FiveFootAdjust', ap: 0, limbs: [], kind: 'move' },
+  climb: { label: 'SACADIA.BasicAction.Climb', ap: 1, limbs: ['body'], kind: 'move' },
+  drop: { label: 'SACADIA.BasicAction.Drop', ap: 1, limbs: ['body'], kind: 'move' },
+  hurdle: { label: 'SACADIA.BasicAction.Hurdle', ap: 0, limbs: [], kind: 'move' },
+  disengage: { label: 'SACADIA.BasicAction.Disengage', ap: 1, limbs: ['body'], kind: 'move' },
   attack: { label: 'SACADIA.BasicAction.Attack', ap: 1, limbs: ['oneArm'], kind: 'offense', uses: 'weaponAttack' },
   kick: { label: 'SACADIA.BasicAction.Kick', ap: 1, limbs: ['leg'], kind: 'offense', uses: 'basic_kick' },
   rendArmor: { label: 'SACADIA.BasicAction.RendArmor', ap: 1, limbs: ['oneArm'], kind: 'offense', uses: 'basic_rend_armor' },
-  switchItem: { label: 'SACADIA.BasicAction.SwitchItem', ap: 1, limbs: ['oneArm'], kind: 'offense' },
-  steady: { label: 'SACADIA.BasicAction.Steady', ap: 1, limbs: [], kind: 'utility' },
-  hide: { label: 'SACADIA.BasicAction.Hide', ap: 1, limbs: [], kind: 'utility' },
-  help: { label: 'SACADIA.BasicAction.Help', ap: 1, limbs: [], kind: 'utility', uses: 'basic_help' },
-  makeTraitCheck: { label: 'SACADIA.BasicAction.MakeTraitCheck', ap: 1, limbs: [], kind: 'utility' },
+  switchItem: { label: 'SACADIA.BasicAction.SwitchItem', ap: 1, limbs: ['body'], kind: 'offense' },
+  steady: { label: 'SACADIA.BasicAction.Steady', ap: 1, limbs: ['body'], kind: 'utility' },
+  hide: { label: 'SACADIA.BasicAction.Hide', ap: 1, limbs: ['body'], kind: 'utility' },
+  help: { label: 'SACADIA.BasicAction.Help', ap: 1, limbs: ['body'], kind: 'utility', uses: 'basic_help' },
+  makeTraitCheck: { label: 'SACADIA.BasicAction.MakeTraitCheck', ap: 1, limbs: ['body'], kind: 'utility' },
   focus: { label: 'SACADIA.BasicAction.Focus', ap: 1, limbs: ['focus'], kind: 'utility' },
   holdAction: { label: 'SACADIA.BasicAction.HoldAction', ap: 1, limbs: [], kind: 'utility' },
   other: { label: 'SACADIA.BasicAction.Other', ap: 1, limbs: [], kind: 'utility' },
@@ -636,6 +638,15 @@ SACADIA.damageTypes = {
 };
 /** The Font elements (Elemental Weapon, Corrupted Iron, Corrupting Touch). */
 SACADIA.elements = ['fire', 'water', 'air', 'earth', 'rot', 'salt'];
+
+/** Weapon types that charge (book p.184): a dice type on the damage for each level of advantage on the attack. */
+SACADIA.chargingWeapons = ['crossbow'];
+
+/**
+ * Height from elevation (helpers/height.mjs): how many feet above its target an attacker's token must stand for
+ * Height's advantage. The table's ruling (2026-12-16) in place of p.254's "above the top of the head".
+ */
+SACADIA.heightFeet = 5;
 
 SACADIA.weaponTypes = {
   unarmed: 'SACADIA.Weapon.Unarmed',

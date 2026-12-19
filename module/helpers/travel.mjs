@@ -32,7 +32,84 @@ export const PACES = {
 
 /** What slows a day (p.292), weather and terrain each. */
 export const WEATHER = { 0: 'SACADIA.Travel.Weather.Clear', '-1': 'SACADIA.Travel.Weather.Rain', '-2': 'SACADIA.Travel.Weather.Snow', '-3': 'SACADIA.Travel.Weather.Blizzard' };
+
+/**
+ * What Foundry's own weather effects (a scene's `weather`) do to a day's travel, by the book's table (p.291): storms,
+ * rain and thick fog −1; snow or heavy rainfall −2; blizzards −3. Clear skies and falling leaves slow nothing.
+ */
+export const SCENE_WEATHER = { '': 0, leaves: 0, fog: -1, rain: -1, rainStorm: -2, snow: -2, blizzard: -3 };
+
+/**
+ * The day's weather modifier for a scene's weather effect, or `null` for one the table doesn't cover (a module's own),
+ * which leaves the day's weather to the GM.
+ * @param {string|null|undefined} effect  the effect's id (`CONFIG.weatherEffects`), '' or nothing for clear skies
+ */
+export function sceneWeatherModifier(effect) {
+  const key = effect ?? '';
+  return Object.hasOwn(SCENE_WEATHER, key) ? SCENE_WEATHER[key] : null;
+}
+
+/**
+ * What a calendar module's weather does to a day's travel, by the same table (p.291). It reads what the weather is,
+ * not what it is called, so a weather the GM made up counts too: Calendaria's weather has `precipitation` (`type`:
+ * rain, drizzle, snow, sleet, hail; `intensity` 0 to 1), `wind.speed` (0 to 5) and its preset's `id`.
+ * A blizzard is −3 (snow at its heaviest). Snow or sleet, or anything else falling hard, is −2. Steady rain or hail,
+ * a storm's wind, and fog are −1. A drizzle, a mist or a breeze slows nothing.
+ * @param {object|null} weather  Nothing is clear skies.
+ */
+export function calendarWeatherModifier(weather) {
+  if (!weather) return 0;
+  const type = weather.precipitation?.type ?? null;
+  const falling = type ? Number(weather.precipitation?.intensity) || 0 : 0;
+  const wind = Number(weather.wind?.speed) || 0;
+  const id = String(weather.id ?? '');
+  if (id === 'blizzard' || (type === 'snow' && falling >= 0.9)) return -3;
+  if (((type === 'snow' || type === 'sleet') && falling > 0) || falling >= 0.8) return -2;
+  if (falling >= 0.5 || wind >= 4 || /fog/.test(id)) return -1;
+  return 0;
+}
 export const TERRAIN = { 0: 'SACADIA.Travel.Terrain.Open', '-1': 'SACADIA.Travel.Terrain.Hills', '-2': 'SACADIA.Travel.Terrain.Jungle', '-3': 'SACADIA.Travel.Terrain.Swamp' };
+
+/**
+ * What a hex's terrain is, for the map (City Building's Terrain property), and what each slows a day by (p.291: "Hilly
+ * regions, forests" −1; "Jungle, mountain passes" −2; "Swamps" −3). A hex with none set is open ground.
+ */
+export const HEX_TERRAIN = {
+  open: { modifier: 0, label: 'SACADIA.Travel.HexTerrain.Open', color: '#d6d38a' },
+  hills: { modifier: -1, label: 'SACADIA.Travel.HexTerrain.Hills', color: '#b98a4e' },
+  forest: { modifier: -1, label: 'SACADIA.Travel.HexTerrain.Forest', color: '#4f9a4a' },
+  jungle: { modifier: -2, label: 'SACADIA.Travel.HexTerrain.Jungle', color: '#17705a' },
+  mountains: { modifier: -2, label: 'SACADIA.Travel.HexTerrain.Mountains', color: '#8f8a9c' },
+  swamp: { modifier: -3, label: 'SACADIA.Travel.HexTerrain.Swamp', color: '#55688f' },
+};
+
+/** What a hex's terrain slows a day by (0 for open ground, none set, or a terrain this doesn't know). */
+export const terrainModifier = (key) => HEX_TERRAIN[key]?.modifier ?? 0;
+
+/**
+ * A day's hexes through terrain read off the map, a hex at a time. The book (p.285, "Half on, Half off"): "If a single
+ * day's travel transitions between regions with different speeds of basic travel, you travel at the slowest speed of
+ * different traversed terrain types. This does not count the hex tile players start on each day." So the party enters
+ * the next hex while the hexes entered so far, that one included, still leave it the speed to: it stops at the edge of
+ * a swamp it has no day left for, and crosses it at a swamp's speed from there.
+ * @param {number} speed    The hexes the day covers on open ground (dailyHexes with no terrain: the weather is in it).
+ * @param {number[]} ahead  What each hex ahead along the route slows a day by (0 to −3), nearest first; open past its end.
+ * @returns {{hexes: number, worst: number, stoppedBy: number|null}} The hexes covered; the slowest terrain entered; and
+ *   the index in `ahead` of the hex whose terrain stopped the day short (null when nothing did).
+ */
+export function hexesThrough(speed, ahead = []) {
+  let worst = 0;
+  let hexes = 0;
+  let stoppedBy = null;
+  const reach = Math.max(0, Math.floor(Number(speed) || 0));
+  for (let k = 0; k < reach; k++) {
+    const slowest = Math.min(worst, Math.min(0, Number(ahead[k]) || 0));
+    if (k + 1 > reach + slowest) { stoppedBy = k; break; }
+    worst = slowest;
+    hexes = k + 1;
+  }
+  return { hexes, worst, stoppedBy };
+}
 
 /** The day's Check DC for travel roles (p.293). */
 export const DIFFICULTY = { simple: 12, easy: 16, medium: 20, hard: 24, extreme: 28 };

@@ -163,11 +163,19 @@ export default function build(kit) {
       prototypeToken: token(s.name, `tokens/${key}.webp`, { disposition: DISPOSITION.friendly, actorLink: true, displayName: DISPLAY.hover, vision: true }),
       items,
       // They start the fight on the wall walkway: the Wall Top zone keeps Height in step once they move.
-      effects: [{ _id: id(owner, 'effect', 'height'), name: 'Height', img: 'icons/svg/up.svg', statuses: ['height'], transfer: false,
-        disabled: false, changes: [], flags: {} }],
+      effects: [heightEffect(owner)],
       ownership: { default: OBSERVER },
       flags: { sacadia: { pregen: true, heritageHpMoved: true } },
     };
+  }
+
+  /**
+   * Height from the first moment, for those who start on the wall. `showIcon` 2 (always): an effect with no duration
+   * draws no token icon otherwise, so the table couldn't see who had it until they left the zone and came back.
+   */
+  function heightEffect(owner) {
+    return { _id: id(owner, 'effect', 'height'), name: 'Height', img: 'icons/svg/up.svg', statuses: ['height'], transfer: false,
+      disabled: false, showIcon: 2, changes: [], flags: {} };
   }
 
   function token(name, img, { disposition, actorLink, displayName = DISPLAY.owner, size = 1, scale = 1, vision = false } = {}) {
@@ -329,9 +337,12 @@ export default function build(kit) {
         modifiers: [], // said outright, so a re-import clears the to-hit modifiers abilities carried before 0.3.14
         ...(s.choice ? { choice: s.choice } : {}),
         ...(s.usage ? { usage: { per: '', max: 1, perTarget: false, requires: [], requiresLabel: '', upgrades: [], ...s.usage } } : {}),
+        // An effect the ability leaves on whoever is targeted (Pour Oil's Oil-soaked).
+        ...(s.grant ? { grant: s.grant } : {}),
       },
       effects: s.effects ?? [],
-      flags: { sacadia: { catalogId } },
+      // `crew`: a siege engine's step, paid by whoever works it (rules/ability-use.mjs #askCrew).
+      flags: { sacadia: { catalogId, ...(s.crew ? { crew: s.crew } : {}) } },
     });
   }
 
@@ -374,7 +385,7 @@ export default function build(kit) {
       prototypeToken: token(s.name, s.token ?? `tokens/${key}.webp`, { disposition: s.disposition ?? DISPOSITION.hostile,
         actorLink: s.linked ?? true, size, scale: s.tokenScale ?? 1 }),
       items,
-      effects: [],
+      effects: s.effects ?? [],
       ownership: { default: s.ownership ?? NONE },
       flags: { sacadia: { adventure: 'the-breach' } },
     };
@@ -613,23 +624,26 @@ export default function build(kit) {
     },
   });
 
-  // Siege engines and hazards — "objects": players own the engines and fire them; the operator pays the AP and limbs
-  // (spend them on your own sheet), so the engine's own abilities cost nothing.
-  const operate = (cost) => `<em>Operating it costs you (the crew member) ${cost} — spend it on your own sheet.</em>`;
+  // Siege engines and hazards — "objects": players own the engines and fire them. The engine's own abilities cost it
+  // nothing; each is crewed (`crew`), so using it asks who works the engine and spends the step from that character.
+  const CREW = { ap: 1, limbs: ['twoArm'] };
+  const operate = (cost) => `<em>Operating it costs the crew member ${cost}, spent from their sheet when this is used.</em>`;
   const ballista = npc('wall_ballista', {
     name: 'Wall Ballista', icon: 'icons/weapons/artillery/ballista-wood-green.webp', folder: F.props._id, sort: 100,
     role: 'Siege engine', size: 'large', hp: 1, ap: 0, speed: 0, checkDc: 10, linked: true, disposition: DISPOSITION.neutral, ownership: OWNER,
     defenses: { ad: 10, pd: 10, td: 10, md: 10, dr: 0 }, stats: { power: 0, finesse: 8, wiles: 0, courage: 0, fate: 0 },
     biography: p('The great ballista atop the tower (map key 1). It begins the one-shot loaded. If a demon deals damage to it, it breaks.',
       'It can only be fired at targets north of the wall — it cannot be aimed south of the front gate. Range 150ft.'),
+    // It stands on the wall and never moves; the Wall Top zone passes Neutral tokens by, so its Height is its own.
+    effects: [heightEffect('actor:wall_ballista')],
     abilities: {
-      aim: { name: 'Aim the Ballista', ap: 0, img: 'icons/skills/targeting/crosshair-pointed-orange.webp',
+      aim: { name: 'Aim the Ballista', ap: 0, crew: CREW, img: 'icons/skills/targeting/crosshair-pointed-orange.webp',
         text: ['Aim the ballista at a target north of the wall. It must be aimed again each time its target moves, or it automatically misses.', operate('1 AP and both arms')] },
-      fire: { name: 'Fire the Ballista', ap: 0, range: ranged(150), img: 'icons/weapons/ammunition/arrow-broadhead-glowing-orange.webp',
+      fire: { name: 'Fire the Ballista', ap: 0, crew: CREW, range: ranged(150), img: 'icons/weapons/ammunition/arrow-broadhead-glowing-orange.webp',
         attack: { category: 'ranged', defense: 'pd', toHit: 8, damage: '8d10', type: 'piercing' },
         text: ['To-Hit 1D20+8 against PD; deals 8D10 Piercing Damage if it hits. 150ft range. It must be loaded, and aimed at a target that '
           + 'hasn\'t moved since.', operate('1 AP and both arms')] },
-      reload: { name: 'Reload the Ballista', ap: 0, img: 'icons/weapons/ammunition/arrows-bodkin-yellow-red.webp',
+      reload: { name: 'Reload the Ballista', ap: 0, crew: CREW, img: 'icons/weapons/ammunition/arrows-bodkin-yellow-red.webp',
         text: ['Load a bolt into the ballista.', operate('1 AP and both arms')] },
     },
   });
@@ -641,13 +655,14 @@ export default function build(kit) {
     biography: p('The wagon-mounted ballista south of the wall (map key 4). It cannot be aimed — it only points at the pit trap — and can '
       + 'only be fired once. It begins the one-shot loaded. If an enemy deals damage to it, it breaks.'),
     abilities: {
-      fire: { name: 'Fire the Fixed Ballista', ap: 0, usage: { per: 'combat', max: 1 }, img: 'icons/weapons/ammunition/arrow-broadhead-glowing-orange.webp',
+      fire: { name: 'Fire the Fixed Ballista', ap: 0, crew: CREW, usage: { per: 'combat', max: 1 }, img: 'icons/weapons/ammunition/arrow-broadhead-glowing-orange.webp',
         attack: { category: 'ranged', defense: 'pd', toHit: 8, damage: '12d10', type: 'piercing' },
         text: ['To-Hit 1D20+8 against PD; deals 12D10 Piercing Damage if it hits. It only fires at a creature at the pit trap, and only once.',
           operate('1 AP and both arms')] },
     },
   });
   fixedBallista.prototypeToken.texture.src = 'icons/weapons/artillery/ballista-wood-green.webp';
+  const OIL_ICON = 'icons/magic/acid/pouring-gas-smoke-liquid.webp';
   const oil = npc('oil_barrel', {
     name: 'Oil Barrel', icon: 'icons/containers/barrels/barrel-drum-steel-oil.webp', folder: F.props._id, sort: 300,
     role: 'Hazard', size: 'medium', hp: 1, ap: 0, speed: 0, checkDc: 10, linked: false, disposition: DISPOSITION.neutral, ownership: OWNER,
@@ -655,14 +670,20 @@ export default function build(kit) {
     biography: p('Barrels of oil on the wall and by the picnic table (map key 2). Pour one down on creatures below the wall or onto the ground. '
       + 'If oil is poured on a creature and they are then set alight with a torch, that creature immediately takes 6D10 Fire Damage.'),
     abilities: {
-      pour: { name: 'Pour Oil', ap: 0, img: 'icons/magic/acid/pouring-gas-smoke-liquid.webp',
-        text: ['Pour the barrel down onto a creature below the wall, or onto the ground. The creature (or the ground) is soaked in oil until it '
-          + 'burns. Each barrel can be poured once.', operate('1 AP and both arms')] },
+      // The pour marks whoever is targeted: an Oil-soaked effect on their token, there until fire damage burns it off
+      // (or the fight ends). The barrel's token stays on the walkway. Once per combat for each barrel.
+      pour: { name: 'Pour Oil', ap: 0, crew: CREW, img: 'icons/magic/acid/pouring-gas-smoke-liquid.webp',
+        usage: { per: 'combat', max: 1 },
+        grant: { scope: 'ally', label: 'Oil-soaked', marker: true, statuses: ['oiled'], img: OIL_ICON,
+          duration: { type: 'consumed', on: 'damage-taken:fire' } },
+        text: ['Pour the barrel down onto a creature below the wall, or onto the ground. Target the creature first: it is marked '
+          + '<strong>Oil-soaked</strong> until it burns. Each barrel can be poured once.', operate('1 AP and both arms')] },
       ignite: { name: 'Ignite', ap: 0, img: 'icons/magic/fire/flame-burning-campfire-orange.webp',
         attack: { category: 'ranged', defense: 'pd', autoHit: true, damage: '6d10', type: 'fire' },
+        usage: { requires: [{ atom: 'target:condition:oiled' }], requiresLabel: 'its target is Oil-soaked' },
         text: ['When an oil-soaked creature is set alight with a torch, it immediately takes 6D10 Fire Damage. Target it and use this when the '
-          + 'torch lands (lighting or throwing the torch is the crew member\'s action).', 'The rulebook\'s Fire in Combat rules (p.246) cover '
-          + 'what happens to burning ground afterwards.'] },
+          + 'torch lands (lighting or throwing the torch is the crew member\'s action). The fire burns the oil off: the mark goes.',
+        'The rulebook\'s Fire in Combat rules (p.246) cover what happens to burning ground afterwards.'] },
     },
   });
   oil.prototypeToken.texture.src = 'icons/containers/barrels/barrel-drum-steel-oil.webp';
@@ -944,7 +965,7 @@ export default function build(kit) {
         prologue: { road: id('route', 'road'), smoke: id('route', 'smoke'),
           site: { name: 'Chuni\'s Wall', x: WALL_FORT[0], y: WALL_FORT[1], iconSize: 48 }, nexus },
         // The Travel Ledger's journey (apps/travel-ledger.mjs), ready on the road.
-        travel: { ...JOURNEY, routeId: id('route', 'road'), tokenId: partyToken._id, travelled: 0, log: [] } },
+        travel: { ...JOURNEY, routeId: id('route', 'road'), tokenId: partyToken._id, arriveScene: sceneId, travelled: 0, log: [] } },
       'indy-route': { routes: [
         route('road', 'The Road to the Wall', ROAD, ROAD_STYLE),
         route('smoke', 'Smoke Along the Wall', SMOKE, SMOKE_STYLE),
@@ -963,6 +984,10 @@ export default function build(kit) {
   F.macros = folder('macros', 'The Breach', 'Macro', null, 0, '#2f4f8f');
   const macros = [{ _id: id('macro', 'breach'), name: 'Breach Chuni\'s Wall', type: 'script', scope: 'global', folder: F.macros._id,
     img: 'icons/environment/settlement/building-rubble.webp', command: fs.readFileSync(path.join(HERE, 'macros', 'breach-the-wall.js'), 'utf8'),
+    ownership: { default: NONE }, flags: { sacadia: { adventure: 'the-breach' } } },
+  // And the way back: the last breach undone.
+  { _id: id('macro', 'repair'), name: 'Repair Chuni\'s Wall', type: 'script', scope: 'global', folder: F.macros._id, sort: 1,
+    img: 'icons/environment/settlement/city-wall.webp', command: fs.readFileSync(path.join(HERE, 'macros', 'repair-the-wall.js'), 'utf8'),
     ownership: { default: NONE }, flags: { sacadia: { adventure: 'the-breach' } } },
   // The prologue: the world map for everyone (and the area filed in Augur: Nexus, if importing didn't).
   { _id: id('macro', 'prologue'), name: 'Prologue: The Ardus Yauga', type: 'script', scope: 'global', folder: F.macros._id, sort: -2,

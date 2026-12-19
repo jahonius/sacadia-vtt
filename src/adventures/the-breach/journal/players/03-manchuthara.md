@@ -6,17 +6,17 @@ Manchuthara is a **charged-attack** ranged combatant and the party's main source
 
 ## The charged shot
 
-Your **Crossbow** (120ft, vs TD) hits at **+5**, or **+7** with **Skilled Warrior** (once per turn, add your Wiles). Spend extra AP on one shot (a *consistent* attack) and each extra AP is 1X advantage. With **Boltshot** and **Pullback**, each advantage also adds 2D4 damage:
+Your **Crossbow** (120ft, vs TD) hits at **+5**, or **+7** with **Skilled Warrior** (once per turn, add your Wiles). Spend extra AP on one shot (a *consistent* attack) and each extra AP is 1X advantage. A crossbow **charges**: each 1X advantage on the shot makes its damage dice one type bigger, up to 6X. With **Boltshot** and **Pullback**, each advantage also adds 2D4 damage. On the wall you have **Height**, which is 1X advantage before you spend anything more:
 
-| AP spent | Advantage | Damage |
+| AP spent, on the wall | Advantage | Damage |
 | --- | --- | --- |
-| 1 | — | 1D8+2 |
-| 2 | 1X | 1D8+2 + 2D4 |
-| 3 | 2X | 1D8+2 + 4D4 |
-| 4 (with Call of Fury) | 3X | 1D8+2 + 6D4 |
-| 5 (with Call of Fury) | 4X | 1D8+2 + 8D4 |
+| 1 | 1X | 1D10+2 + 2D4 |
+| 2 | 2X | 2D6+2 + 4D4 |
+| 3 | 3X | 2D8+2 + 6D4 |
+| 4 (with Call of Fury) | 4X | 2D10+2 + 8D4 |
+| 5 (with Call of Fury) | 5X | 3D8+2 + 10D4 |
 
-On the wall you have **Height**, which adds another 1X advantage, and with it another 2D4. Against demons, **Favoritism** adds +2 damage. At **4 AP or more** from the wall, **Crossbow Mastery** means the shot **hits even if it would miss**. Ask Honnasusara for her Call of Fury.
+Off the wall, read one row up: a 1 AP shot is 1D8+2. Your sheet works the dice out; the roll prompt says how many dice types the advantage you've chosen will add. Against demons, **Favoritism** adds +2 damage. At **4 AP or more** from the wall, **Crossbow Mastery** means the shot **hits even if it would miss**. Ask Honnasusara for her Call of Fury.
 
 ## Trickshots (6 points, back after a quick rest)
 

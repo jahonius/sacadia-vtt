@@ -12,6 +12,8 @@
  *  - `flags.postRoll` — a defender-side post-roll reaction (Block/Dodge) resolved GM-side against an
  *    incoming hit (see module/helpers/post-roll.mjs); the item itself is the reference + reaction spend.
  *  - `baseDamageOnly` (activity) — roll only the bound weapon's base dice, no trait/bonuses (Base Clobber).
+ *  - `flags.moveWindow` — the move a reaction answers (helpers/move-reactions.mjs): the GM's client reminds a creature
+ *    of it when an enemy's move fits. The build marks these `reactionTrigger: 'move'`.
  *
  * Movement-only basics (Move, 5-Foot Adjust, Climb, Drop, Hurdle, Disengage, Sidestep) are not items —
  * displacement on the canvas is the GM's (forced-movement / movement policy); their AP/limb cost stays
@@ -36,7 +38,7 @@ export const BASICS = [
       damage: [], noDamage: true, inflict: [{ condition: 'rended', amount: '1' }] }],
   },
   {
-    id: 'basic_help', name: 'Help', tag: 'action', ap: 1, limbs: [],
+    id: 'basic_help', name: 'Help', tag: 'action', ap: 1, limbs: ['body'],
     description: 'Choose one targeted ally within 5ft of you and declare a specific action you wish to help them undertake. When your ally rolls to take that action, they roll with 1X advantage.',
     // A one-shot grant on the targeted ally: +1 advantage on their next d20 roll (attack or Trait
     // Check), consumed by whichever comes first.
@@ -57,24 +59,25 @@ export const BASICS = [
     id: 'basic_grab', name: 'Grab', tag: 'reaction', ap: 0, limbs: [],
     description: '(Prerequisite: Heavy Armor). You may use a reaction when you have Steadied to grab an enemy who tries to move from 5ft away to further. They make a Finesse Check against your Check DC or their Move ends.',
     activities: [{ type: 'save', label: '', attack: noAtk, save: { trait: 'finesse', dc: null }, damage: [], inflict: [] }],
+    flags: { moveWindow: 'grab' },
   },
   {
     id: 'basic_dont_leave', name: "Don't Leave", tag: 'reaction', ap: 0, limbs: [],
     description: 'Short weapons (daggers, fists, hand axes). If you are wielding a short weapon and an enemy attempts to move within that range or uses a ranged attack when inside your melee range, you may attempt to make a melee attack against them. If you Steady and then use this reaction while Steadied, treat this attack as a critical hit.',
     activities: [{ type: 'attack', label: '', attack: { category: 'melee', trait: '', defense: '' }, save: noSave, damage: [], inflict: [] }],
-    flags: { opportunity: true, steadiedCrit: true },
+    flags: { opportunity: true, steadiedCrit: true, moveWindow: 'within' },
   },
   {
     id: 'basic_reaction_attack', name: 'Reaction Attack', tag: 'reaction', ap: 0, limbs: [],
     description: 'Medium weapons. Make a single melee attack against a target seeking to move out of your melee weapon reach. If you are Steadied and then use this reaction while Steadied, treat this attack as a critical hit. Reaction attacks cannot be used against an enemy making a ranged attack within 5ft of you - only Don\'t Leave can be used on a target who makes such an attack within range.',
     activities: [{ type: 'attack', label: '', attack: { category: 'melee', trait: '', defense: '' }, save: noSave, damage: [], inflict: [] }],
-    flags: { opportunity: true, steadiedCrit: true },
+    flags: { opportunity: true, steadiedCrit: true, moveWindow: 'leave' },
   },
   {
     id: 'basic_ticket_to_enter', name: 'Ticket to Enter', tag: 'reaction', ap: 0, limbs: [],
     description: 'Long weapons (10ft range). When an enemy moves from 15ft away from you to 10ft away from you and you are wielding a 10ft range weapon, you may use a reaction to attempt to make a melee attack against them with that weapon. If you are Steadied and then use this reaction while Steadied, treat this attack as a critical hit.',
     activities: [{ type: 'attack', label: '', attack: { category: 'melee', trait: '', defense: '' }, save: noSave, damage: [], inflict: [] }],
-    flags: { opportunity: true, steadiedCrit: true },
+    flags: { opportunity: true, steadiedCrit: true, moveWindow: 'enter10' },
   },
   {
     id: 'basic_base_clobber', name: 'Base Clobber', tag: 'reaction', ap: 0, limbs: [],
@@ -82,6 +85,6 @@ export const BASICS = [
     // Damage-only: the bound weapon's base dice, nothing added. "Treat as a critical hit" on a damage
     // roll = the crit baseline (Maximize) — applied in #useAbility when Steadied.
     activities: [{ type: 'damage', label: '', attack: noAtk, save: noSave, damage: [], inflict: [], baseDamageOnly: true }],
-    flags: { opportunity: true, steadiedCrit: true },
+    flags: { opportunity: true, steadiedCrit: true, moveWindow: 'enter5' },
   },
 ];

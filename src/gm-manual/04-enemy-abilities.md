@@ -42,8 +42,10 @@ Three buttons add what the system can run. An ability can have several.
 2. Press the ability's icon on its card.
 3. For an **attack**, the card says Hit or Miss and your private note has the numbers. Damage to heroes waits for your
    **Apply**.
-4. For a **check**, each player presses **Roll Save** on the card. For a creature of yours, select its token and press it
-   yourself.
+4. For a **check**, the card names the creatures you targeted, and only they can roll it, once each. Each of their
+   players presses **Roll Save** on the card. For a creature of yours, press it yourself: with several still to roll, it
+   asks which one. Used with nothing targeted, the card is open, and whoever presses it rolls for the token they have
+   selected.
 
 ## Phases and tricks
 

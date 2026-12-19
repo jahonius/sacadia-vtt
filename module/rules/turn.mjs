@@ -4,6 +4,7 @@
  */
 import { actorCheckDc } from './damage.mjs';
 import { actorToken, findGear, ownsAbility, tokenDistance } from '../helpers/actor-utils.mjs';
+import { forCreatures } from '../helpers/save-targets.mjs';
 import { applyConditionDeltas, applySelfDamage, conditionEndures } from '../helpers/conditions.mjs';
 import { bladeAuraRadius, hostileAuraSources, hostileTokensNear } from '../helpers/auras.mjs';
 import { casterZoneTurn, pruneZones, refreshCloudLayers } from '../helpers/zones.mjs';
@@ -110,7 +111,7 @@ export async function applyBladeAuraTurnStart(actor, { entering = false } = {}) 
       await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: src }), rolls: [r],
         content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Aura.BladeAura', { name: actor.name })}`
           + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="finesse" data-dc="${dc}" data-damage="${r.total}" data-onsuccess="none"`
-          + ` data-casterpc="${src.type === 'character' ? 1 : 0}" data-caster="${src.uuid}">`
+          + ` data-casterpc="${src.type === 'character' ? 1 : 0}" data-caster="${src.uuid}"${forCreatures(actor)}>`
           + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · Finesse)</button></div></div>` });
     }
   }
@@ -146,7 +147,7 @@ export async function sphereInsaniumCheck(actor) {
   const dc = actorCheckDc(actor);
   await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }),
     content: `<div class="sacadia chat-card note-card">${game.i18n.localize('SACADIA.Madness.SphereCheck')}`
-      + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="wiles" data-dc="${dc}">`
+      + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="wiles" data-dc="${dc}"${forCreatures(actor)}>`
       + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · Wiles)</button></div></div>` });
 }
 
@@ -218,8 +219,8 @@ export async function rageTurnEnd(actor) {
     const dc = (typeof cd === 'number' ? cd : cd?.primary) ?? 10;
     const inf = foundry.utils.escapeHTML(JSON.stringify([{ condition: 'fatigue', level: n, self: true, label: game.i18n.localize('SACADIA.Condition.Fatigue') }]));
     return ChatMessage.create({ speaker, content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Rage.EndedCheck', { name: actor.name, n })}`
-      + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="power" data-dc="${dc}" data-inflict="${inf}" data-caster="${actor.uuid}">`
-      + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Power')})</button></div></div>` });
+      + `<div class="card-save"><button type="button" data-action="rollSave" data-trait="power" data-dc="${dc}" data-inflict="${inf}" data-caster="${actor.uuid}"${forCreatures(actor)}>`
+      + `${game.i18n.localize('SACADIA.Card.RollSave')} (${game.i18n.localize('SACADIA.Defense.CheckDC')} ${dc} · ${game.i18n.localize('SACADIA.Stat.Power.long')})</button></div></div>` });
   }
   await applyConditionDeltas(actor, [{ condition: 'fatigue', amount: n, self: true }]);
   await ChatMessage.create({ speaker, content: `<div class="sacadia chat-card note-card">${game.i18n.format('SACADIA.Rage.Ended', { name: actor.name, n })}</div>` });
@@ -320,6 +321,8 @@ export async function resetActionEconomy(actor) {
   update['system.combatState.newTargetsHitThisTurn'] = 0;
   update['system.combatState.attackedTargetsThisTurn'] = [];
   update['system.combatState.movedFeet'] = 0;
+  update['system.combatState.moveSpent'] = 0;
+  update['system.combatState.moveCredit'] = 0;
   update['system.combatState.tookDamage'] = false;
   update['system.combatState.consecutiveHits'] = 0;
   // Armed-but-unused boosts fizzle at turn start — you never took the action, so nothing was spent.

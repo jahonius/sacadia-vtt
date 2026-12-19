@@ -3,7 +3,7 @@
  * anyone's; writing is the GM's (a scene update). Writes go by dotted path, so each touches only what it changes, and a
  * removal uses the v14 deletion operator: an object field's update merges, so writing a trimmed object removes nothing.
  */
-import { coerce, emptyHexMap, hexProperties, mapContext, offsetKey, placeHexUpdate, remapHexes, resolveHexes, territories } from '../../helpers/hexmap.mjs';
+import { coerce, emptyHexMap, hexProperties, mapContext, mapStarted, offsetKey, placeHexUpdate, remapHexes, resolveHexes, territories } from '../../helpers/hexmap.mjs';
 import { cleanBuilding } from '../../helpers/hex-buildings.mjs';
 import { cleanRoad, roadCourses, roadsOf } from '../../helpers/hex-roads.mjs';
 import { cityList, cityStats, isCity, resolveCities } from '../../helpers/hex-cities.mjs';
@@ -14,6 +14,9 @@ const ROOT = 'flags.sacadia.hexMap';
 
 /** The scene's hex map (an empty one when it has none). */
 export const hexMapOf = (scene) => foundry.utils.mergeObject(emptyHexMap(), scene?.flags?.sacadia?.hexMap ?? {}, { inplace: false });
+
+/** Whether the scene has a hex map on it yet (a hex placed): the stats button and the map tools show only where it has. */
+export const hasHexMap = (scene) => mapStarted(scene?.flags?.sacadia?.hexMap);
 
 /**
  * The hex grid the map uses: the scene's own when it's hexagonal; otherwise an overlay grid of the map's own (pointy-top,
@@ -162,6 +165,48 @@ export async function setHexBase(scene, offset, values) {
   return writeHex(scene, offset, Object.fromEntries(Object.entries(update).map(([k, v]) => [`base.${k}`, v])));
 }
 
+/**
+ * Set base values on many hexes in one update (the paint tool): `values` is `{ <property>: value }`, or a function of a
+ * cell that gives them (one drawn from a range for each). Cells with no record get one. A cell with no data that's only
+ * given what it has anyway is left alone. Returns the ids of the hexes written.
+ */
+export async function paintHexes(scene, offsets, values) {
+  assertGM();
+  const props = new Map(hexProperties().map((p) => [p.key, p]));
+  const map = hexMapOf(scene);
+  const update = {};
+  const place = placing(map, update);
+  const seen = new Set();
+  const out = [];
+  for (const o of offsets ?? []) {
+    const key = offsetKey(o);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const given = (typeof values === 'function' ? values(o) : values) ?? {};
+    const clean = Object.entries(given).filter(([k]) => props.has(k)).map(([k, v]) => [k, coerce(props.get(k), v)]);
+    const held = map.ids[key];
+    if (!clean.length || (!held && clean.every(([k, v]) => v === props.get(k).base))) continue;
+    const id = place.idOf(o);
+    for (const [k, v] of clean) {
+      if (held) update[`${ROOT}.hexes.${id}.base.${k}`] = v;
+      else update[`${ROOT}.hexes.${id}`].base[k] = v; // its record, placed in this same update
+    }
+    out.push(id);
+  }
+  if (Object.keys(update).length) await scene.update(update);
+  return out;
+}
+
+/** The terrain (a helpers/travel.mjs HEX_TERRAIN key; '' when none is set) of the hex under a point on the scene. */
+export function terrainAt(scene, point) {
+  const { i, j } = hexGridOf(scene).getOffset(point);
+  const h = hexRecordAt(scene, { i, j });
+  return String(h.pins?.terrain ?? h.base?.terrain ?? '');
+}
+
+/** Whether any hex of the scene's map has a terrain set (the Travel Ledger reads the map only then). */
+export const hasTerrain = (scene) => Object.values(scene?.flags?.sacadia?.hexMap?.hexes ?? {}).some((h) => h?.pins?.terrain || h?.base?.terrain);
+
 /** Pin a property of the hex in a cell to a value (the GM's override of its derived value). Returns the hex's id. */
 export async function pinHex(scene, offset, key, value) {
   const prop = hexProperties().find((p) => p.key === key);
@@ -250,15 +295,16 @@ export async function removeBuilding(scene, id) {
 
 /**
  * Lay a road from one building to another (their ids), through the hexes in the cells given as waypoints (placing those
- * that have no record yet, in the same update). Returns the road's id.
- * @param {{from: string, to: string, via?: Array<{i: number, j: number}>}} road
+ * that have no record yet, in the same update). A waypoint may say where in its hex the road passes (`at`: how far
+ * from the middle, as a part of the hex's width and height); without it, through the middle. Returns the road's id.
+ * @param {{from: string, to: string, via?: Array<{i: number, j: number, at?: [number, number]}>}} road
  */
 export async function addRoad(scene, { from, to, via = [] }) {
   assertGM();
   const update = {};
   const place = placing(hexMapOf(scene), update);
   const viaIds = via.map(place.idOf);
-  const road = cleanRoad(place.map(), { from, to, via: viaIds });
+  const road = cleanRoad(place.map(), { from, to, via: viaIds, at: via.map((v) => v.at ?? [0, 0]) });
   const id = foundry.utils.randomID();
   update[`${ROOT}.roads.${id}`] = road;
   await scene.update(update);

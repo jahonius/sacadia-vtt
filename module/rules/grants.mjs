@@ -7,7 +7,7 @@ import { everyActor } from '../helpers/actor-utils.mjs';
 // Apply an ally-grant request (from a card flag): place a `grantedBy`-tagged Active Effect on each
 // target. Focus grants also anchor to a caster-side effect (reaped when it dies); consumed grants have
 // no anchor and persist until their trigger fires (see consumeGrants) or combat ends. GM-side.
-export async function applyGrant({ casterUuid, ability, label, targets, changes, changesByTarget, duration, onEnd, statuses }) {
+export async function applyGrant({ casterUuid, ability, label, targets, changes, changesByTarget, duration, onEnd, statuses, img }) {
   const casterDoc = await fromUuid(casterUuid);
   const caster = casterDoc?.actor ?? casterDoc;
   if (!caster) return;
@@ -29,7 +29,8 @@ export async function applyGrant({ casterUuid, ability, label, targets, changes,
       await anchor.update({ 'flags.sacadia.onEnd': { ...onEnd, targets: Array.from(new Set([...prior, ...targets])) } });
     }
   }
-  // Focus grants are anchor-reaped; consumed grants are trigger-reaped (`on` = 'attack'/'damage-taken').
+  // Focus grants are anchor-reaped; consumed grants are trigger-reaped (`on` = 'attack' / 'damage-taken', or
+  // 'damage-taken:<type>' for damage of one type: oil burns off with fire).
   const grantedBy = focus
     ? { casterUuid, ability, kind: 'focus' }
     : { casterUuid, ability, kind: duration?.type === 'rounds' ? 'rounds' : 'consumed', on: duration?.on || '' };
@@ -44,7 +45,8 @@ export async function applyGrant({ casterUuid, ability, label, targets, changes,
     }).map((e) => e.id);
     if (stale.length) await target.deleteEmbeddedDocuments('ActiveEffect', stale);
     await target.createEmbeddedDocuments('ActiveEffect', [{
-      name: label, img: 'icons/svg/aura.svg',
+      // A grant with an icon of its own is a mark for the table: drawn on the token whether or not it has a duration.
+      name: label, img: img || 'icons/svg/aura.svg', ...(img ? { showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS } : {}),
       // A grant that puts the creature in a state (Catnap: Unconscious) while it lasts.
       ...(statuses?.length ? { statuses } : {}),
       changes: (changesByTarget?.[uuid] ?? changes ?? []).map((c) => ({ key: c.key, mode: c.mode, value: c.value })),
@@ -57,7 +59,7 @@ export async function applyGrant({ casterUuid, ability, label, targets, changes,
   }
 }
 
-/** Delete an actor's consumed grants whose trigger matches `on` ('attack' / 'damage-taken'). GM-side. */
+/** Delete an actor's consumed grants whose trigger matches `on` ('attack' / 'damage-taken' / 'damage-taken:fire'). GM-side. */
 export async function consumeGrants(actor, on) {
   if (!actor) return;
   const ids = actor.effects.filter((e) => {

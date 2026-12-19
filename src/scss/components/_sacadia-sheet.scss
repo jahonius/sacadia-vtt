@@ -686,6 +686,10 @@
   flex-direction: column;
   gap: 0.7rem;
   margin-bottom: 0.7rem;
+  // Keeps the boxes' resize grips clear of the tab's scrollbar. Where scrollbars overlay the page (Firefox on Linux) they
+  // take no room and lie over the right edge of the tab's content: a box reaching that edge had its grip under the
+  // scrollbar, so a drag there scrolled the tab and the box never resized. In px, as scrollbars are (a thin one is 6px).
+  padding-right: 12px;
 }
 
 .bio-section {
@@ -718,9 +722,8 @@
     width: 100%;
     min-height: 2.6rem;
     height: 6rem;
-    // `!important` beats Foundry core's `textarea { resize: none }` — cross-layer, specificity alone
-    // can't, since our styles sit in `layer(system)`. `overflow: auto` keeps the grip active.
-    resize: vertical !important;
+    // Core's `textarea` rule allows the same; said here as the box depends on it. `overflow: auto` keeps the grip active.
+    resize: vertical;
     overflow: auto;
     padding: 0.35rem 0.45rem;
     background: var(--sac-inset);
@@ -1137,6 +1140,8 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
   .log-entry {
     display: flex; align-items: center; gap: 0.4rem; font-size: var(--sac-fs-sm); padding: 0.05rem 0;
     .log-label { flex: 1; }
+    // A row the system wrote for the token's own move (rules/move-charge.mjs).
+    .log-auto { font-size: 0.8em; opacity: 0.6; margin-left: 0.2rem; }
     .log-ap { opacity: 0.8; font-variant-numeric: lining-nums tabular-nums; }
     a { display: inline-grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; cursor: pointer; opacity: 0.7; &:hover { opacity: 1; } }
   }
@@ -1613,7 +1618,11 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
     background: var(--sac-inset); border: 1px solid var(--sac-gold-lo); border-radius: 4px;
     color: var(--sac-gold-hi); font-weight: 600;
     &:hover, &:focus-visible { border-color: var(--sac-gold); background: var(--sac-panel); box-shadow: none; }
+    // A check this player's creatures aren't named on.
+    &.not-yours { opacity: 0.5; }
   }
+  // Who the check is for (the tokens targeted when the ability was used).
+  .card-save .save-for { margin-top: 0.2rem; font-size: 0.78rem; color: var(--sac-dim); text-align: center; }
 }
 
 &.ability-card {
@@ -1628,6 +1637,9 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
   // On-use inflict receipts (Predator and Prey, That Sluggish Feeling) — the conditions applied on use.
   .card-onuse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.78rem; i { color: var(--sac-gold); }
     .onuse-note { padding: 0.05rem 0.35rem; border: 1px solid var(--sac-line); border-radius: 0.7rem; background: rgba(0,0,0,0.12); } }
+  // An attack rolled with nothing targeted: nothing was resolved.
+  // … and a crewed engine's card: who worked it, and what the step cost them.
+  .card-notarget, .card-crew { display: flex; align-items: baseline; gap: 0.3rem; margin-top: 0.3rem; font-size: 0.78rem; color: var(--sac-dim); i { color: var(--sac-gold); } }
   .resolution-row .crit-tag { font-family: var(--sac-font-ui); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sac-gold-hi); }
   // Reaction opportunity prompt — whispered to a defender when an attack opens their reaction window.
   &.reaction-prompt {
@@ -1753,7 +1765,6 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
     &.pass { background: rgba(111, 191, 133, 0.08); border-color: rgba(111, 191, 133, 0.3); .rc-mark { color: #6fbf85; } }
     &.fail { background: rgba(192, 80, 85, 0.09); border-color: rgba(192, 80, 85, 0.32); .rc-mark { color: var(--sac-blood); } }
     &.dropped { opacity: 0.5; .rc-total { text-decoration: line-through; } }
-    &.auto .rc-total { font-family: var(--sac-font-ui); font-size: 0.8rem; font-weight: normal; font-style: italic; color: var(--sac-dim); }
   }
   // What the dice came to: a save's per-condition result and damage, and the GM-filled outcome slot of a check.
   .rc-outcome, .rc-resolution > span {
@@ -1778,6 +1789,11 @@ h3 .h-add { display: inline-grid; place-items: center; min-width: 1.5rem; min-he
   li { display: contents; }
   .rest-label { font-size: 0.7rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sac-dim); }
   .rest-value { font-size: 0.85rem; font-variant-numeric: lining-nums tabular-nums; b { color: var(--sac-gold-hi); } }
+}
+// The Travel Ledger's arrival card: the journey is over, and (for the GM) the scene to open next.
+&.travel-arrived {
+  .travel-over { margin: 0.45rem 0 0; font-size: 0.9rem; b { color: var(--sac-gold-hi); } }
+  button[data-action="travelArrive"] { margin-top: 0.45rem; border-color: var(--sac-gold); color: var(--sac-gold-hi); font-weight: bold; }
 }
 // A Long Rest's weeks say more: each label over its line, the full width.
 &.long-rest-card .rest-list {
